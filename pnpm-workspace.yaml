@@ -1,0 +1,5 @@
+# pnpm 11 fails installs when a dependency has an unreviewed build script.
+# esbuild (pulled in by drizzle-kit) only runs a postinstall check; its binary comes from a
+# platform package and drizzle-kit works without it, so the build script is explicitly denied.
+allowBuilds:
+  esbuild: false
