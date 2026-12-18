@@ -37,6 +37,6 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "validate": "pnpm lint && pnpm typecheck && pnpm format:check && pnpm test && pnpm build && pnpm test:e2e"
+    "validate": "node scripts/validate.mjs"
   }
 }

@@ -22,3 +22,9 @@ Decisões técnicas tomadas na implementação:
 - Sem JSON-LD no bootstrap: nenhum dado estruturado verdadeiro e útil a emitir ainda. Sitemap simples (somente a home) e, quando houver catálogo, evoluir para sitemaps segmentados.
 - Sem Drizzle, Zod ou helpers sem uso imediato.
 - Node local 22.14.0 está desatualizado (versão atual da linha 22: 22.24.0, com várias versões de segurança desde então). Recomendado atualizar para a última 22.x; o projeto aceita `>=22.12.0`.
+
+## Ajustes após a revisão do PR #1
+- Proteção contra indexação acidental: com `SITE_INDEXING_ENABLED=true` o build falha se a URL não for https, se o host for localhost, IP, nome sem ponto ou contiver rótulo de ambiente não público (dev, staging, test, qa, preview, sandbox, homolog, local, internal). É salvaguarda de melhor esforço pelo nome do host, não substitui autenticação do staging nem o noindex; o comportamento de produção (https com domínio público e a variável igual a `true`) não mudou. `next.config.ts` passou a reutilizar `isIndexingEnabled` de `src/lib/site.ts`. Há testes unitários da regra e do `.env.example` (indexação desabilitada por padrão).
+- GitHub Actions fixadas por SHA de commit verificado nos repositórios oficiais (checkout v4.4.0, setup-node v4.4.0, upload-artifact v4.6.2). Atualizar por PR, conferindo o SHA da tag.
+- `pnpm validate` agora é um script Node que usa o gerenciador que o iniciou, funcionando no Windows sem `corepack enable`.
+- README atualizado: estado do projeto e instruções para Windows/PowerShell.
