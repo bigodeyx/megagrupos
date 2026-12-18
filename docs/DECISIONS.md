@@ -28,3 +28,7 @@ Decisões técnicas tomadas na implementação:
 - GitHub Actions fixadas por SHA de commit verificado nos repositórios oficiais (checkout v4.4.0, setup-node v4.4.0, upload-artifact v4.6.2). Atualizar por PR, conferindo o SHA da tag.
 - `pnpm validate` agora é um script Node que usa o gerenciador que o iniciou, funcionando no Windows sem `corepack enable`.
 - README atualizado: estado do projeto e instruções para Windows/PowerShell.
+
+## Estado após o bootstrap
+- PR #1 (feat/bootstrap) integrado na main com merge commit (cb69c15), preservando os commits; CI da main verde. Testes: 28 unitários e 10 E2E.
+- Próxima etapa: banco de dados (roadmap 2). Aguarda aprovação do plano técnico; Docker/PostgreSQL ainda não instalados.
