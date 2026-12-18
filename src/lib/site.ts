@@ -10,6 +10,38 @@ export const siteConfig = {
 
 const DEFAULT_SITE_URL = "http://localhost:3000";
 
+// Host name tokens that mark a non-public environment (split on "." and "-").
+const NON_PUBLIC_TOKENS = new Set([
+  "localhost",
+  "local",
+  "internal",
+  "dev",
+  "development",
+  "stage",
+  "staging",
+  "test",
+  "qa",
+  "preview",
+  "sandbox",
+  "homolog",
+]);
+
+/**
+ * Best-effort guard against enabling indexing on a non-public deployment by mistake.
+ * It complements, and never replaces, authentication and noindex on staging.
+ */
+function assertPublicHost(url: URL): void {
+  const host = url.hostname.toLowerCase();
+  const isIpAddress = /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith("[");
+  const tokens = host.split(/[.-]/);
+  if (isIpAddress || !host.includes(".") || tokens.some((token) => NON_PUBLIC_TOKENS.has(token))) {
+    throw new Error(
+      `SITE_INDEXING_ENABLED=true is not allowed for a non-public host (${host}). ` +
+        "Use it only on the public production deployment.",
+    );
+  }
+}
+
 /**
  * Indexing is opt-in: only the exact value "true" enables it.
  * It must not be derived from NODE_ENV, which cannot tell staging from production.
@@ -34,6 +66,7 @@ export function getSiteUrl(env: Env = process.env): string {
   if (isIndexingEnabled(env) && url.protocol !== "https:") {
     throw new Error("SITE_INDEXING_ENABLED=true requires an https NEXT_PUBLIC_SITE_URL.");
   }
+  if (isIndexingEnabled(env)) assertPublicHost(url);
   return url.origin;
 }
 

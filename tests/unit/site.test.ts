@@ -44,6 +44,38 @@ describe("getSiteUrl", () => {
   });
 });
 
+describe("indexing guard for non-public hosts", () => {
+  const enable = (url: string) => ({ SITE_INDEXING_ENABLED: "true", NEXT_PUBLIC_SITE_URL: url });
+
+  it.each([
+    "https://localhost",
+    "https://app.localhost",
+    "https://127.0.0.1",
+    "https://[::1]",
+    "https://intranet",
+    "https://staging.megagrupos.example",
+    "https://dev.megagrupos.example",
+    "https://megagrupos-staging.example",
+    "https://pr-12.preview.megagrupos.example",
+    "https://qa.megagrupos.example",
+  ])("refuses to enable indexing on %s", (url) => {
+    expect(() => getSiteUrl(enable(url))).toThrow(/non-public host/);
+  });
+
+  it.each(["https://megagrupos.example", "https://www.megagrupos.example"])(
+    "allows indexing on the public host %s",
+    (url) => {
+      expect(getSiteUrl(enable(url))).toBe(url);
+    },
+  );
+
+  it("does not restrict hosts while indexing is disabled", () => {
+    expect(getSiteUrl({ NEXT_PUBLIC_SITE_URL: "https://staging.megagrupos.example" })).toBe(
+      "https://staging.megagrupos.example",
+    );
+  });
+});
+
 describe("absoluteUrl", () => {
   const env = { NEXT_PUBLIC_SITE_URL: "https://megagrupos.example" };
 

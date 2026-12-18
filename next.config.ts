@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
+import { isIndexingEnabled } from "./src/lib/site";
 
-const indexingEnabled = process.env.SITE_INDEXING_ENABLED === "true";
+const indexingEnabled = isIndexingEnabled();
 
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
