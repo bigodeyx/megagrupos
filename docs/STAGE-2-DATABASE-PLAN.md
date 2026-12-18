@@ -347,7 +347,7 @@ Critérios de aceitação da etapa: migrations reproduzíveis do zero; todas as 
 ## 16. Requisitos adicionais: categorias dinâmicas, classificação etária e conteúdo adulto
 
 Requisitos do proprietário acrescentados ao plano (proposta; nada implementado):
-categorias e subcategorias dinâmicas; comunidade em várias categorias; categoria **Adultos (+18)** com estrutura dedicada; classificação etária independente da categoria; separação entre conteúdo adulto e geral; controle de visibilidade, aprovação e moderação; slugs únicos e estáveis; metadados por categoria; índices para consultas por categoria e classificação etária; preparação para páginas de grupos e canais por categoria. A categoria Adultos recebe atenção especial em arquitetura, SEO, segurança e moderação.
+categorias e subcategorias dinâmicas; comunidade em várias categorias; categoria **Adultos (+18)** com estrutura dedicada; classificação etária independente da categoria; separação entre conteúdo adulto e geral; controle de visibilidade, aprovação e moderação; slugs únicos e estáveis; metadados por categoria; índices para consultas por categoria e classificação etária; preparação para páginas de grupos e canais por categoria. A categoria Adultos recebe atenção especial em arquitetura, SEO, segurança e moderação. **Decisão definitiva:** Adultos (+18) fica dentro de `megagrupos.com`, em `/adultos/`, sem domínio ou subdomínio separado; ativação pública condicionada a conformidade jurídica, aferição etária e moderação (16.13).
 
 **Princípio:** a separação adulto/geral é garantida em **três camadas independentes**: (1) o banco impede combinações inválidas; (2) a camada de consulta exige um escopo explícito em toda leitura pública; (3) as rotas, os cabeçalhos e o sitemap tratam o conteúdo adulto num espaço de URLs próprio. Falha em uma camada não deve expor conteúdo adulto ao público geral.
 
@@ -383,7 +383,7 @@ categorias e subcategorias dinâmicas; comunidade em várias categorias; categor
 - **Rotas:** o conteúdo adulto vive em um espaço de URLs próprio, `/adultos/...`:
   - geral: `/categoria/[slug]`, `/grupo/[slug]`, `/canal/[slug]` (como em `SEO.md`);
   - adulto: `/adultos`, `/adultos/categoria/[slug]`, `/adultos/grupo/[slug]`, `/adultos/canal/[slug]`.
-  Um slug de comunidade adulta aberto no caminho geral responde **404** (não redireciona nem revela existência). Um espaço de URLs próprio permite aplicar por caminho: portão etário, cabeçalhos, política de indexação e rate limit, sem lógica espalhada em cada página.
+  Um slug de comunidade adulta aberto no caminho geral responde **404** (não redireciona nem revela existência). Um espaço de URLs próprio permite aplicar por caminho: portão etário, cabeçalhos, política de indexação e rate limit, sem lógica espalhada em cada página. **Decisão definitiva do proprietário:** esse espaço de URLs fica no domínio principal; sem domínio separado nem subdomínio (16.13).
 - **Slugs reservados** (`adultos`, `grupos`, `canais`, `categorias`, `categoria`, `grupo`, `canal`, `guias`, `adicionar`, `sobre`, `contato`, `politica-de-privacidade`, `termos`, `api`, `admin`, entre outros) não podem ser usados por categorias nem comunidades: validação no serviço, com teste que cruza a lista com as rotas existentes.
 - **Nada adulto no espaço geral:** busca geral, páginas iniciais, relacionados, "recentes", sitemap geral, Open Graph, mensagens de erro e contadores públicos. Um único link de entrada para a área adulta (por exemplo, no rodapé) é decisão do proprietário, e o texto do link é neutro.
 - **Interruptor de seção:** `ADULT_SECTION_ENABLED` (padrão `false`). Desligado, `/adultos/**` responde 404 e nada adulto aparece em lugar algum, mesmo que existam dados no banco. Mesmo padrão de segurança do `SITE_INDEXING_ENABLED` (padrão fechado, valor exato `true`, lido no build). A seção adulta **permanece desligada até a revisão jurídica** (16.7).
@@ -468,6 +468,59 @@ Substituem e detalham os índices de listagem da seção 7 (os predicados usam *
 - SEO: rótulo `adult` apenas em `/adultos/**`; `noindex` adulto por padrão; sitemap geral sem URL adulta; metadados nulos usam modelo padrão único.
 - `EXPLAIN` nas consultas por categoria e escopo, com 10k linhas sintéticas (sem varredura sequencial).
 - Dados sintéticos adultos usam **apenas texto neutro e sintético** ("Comunidade sintética adulta 0001"), sem conteúdo real nem explícito.
+
+### 16.13 Decisão definitiva do proprietário: Adultos (+18) dentro de megagrupos.com
+
+**Decisão:** a categoria Adultos (+18) permanece **dentro do domínio principal** `megagrupos.com`, no espaço de URLs `/adultos/`. **Não** serão criados domínio separado nem subdomínio para ela. A categoria adulta faz parte do planejamento **permanente** do MegaGrupos; sua **ativação pública** continua condicionada a (1) conformidade jurídica, (2) aferição etária adequada e (3) moderação operante. Enquanto as três condições não forem atendidas, `ADULT_SECTION_ENABLED` permanece `false`.
+
+Consequência: como domínio, subdomínio e hospedagem **não** isolam o conteúdo adulto, o isolamento é **técnico e interno**, em todas as camadas abaixo. A decisão não altera o modelo de dados de 16.1 a 16.12.
+
+**Separação mantida em cada camada**
+
+| Camada | Medida |
+|---|---|
+| Banco de dados | `age_rating` na comunidade, `age_scope` na categoria, FKs compostas, índices parciais por escopo (16.3 e 16.9). Sem tabelas duplicadas: o isolamento é por restrição, não por cópia. |
+| Consultas | Escopo obrigatório em toda leitura pública, sem valor padrão; teste que varre todas as funções públicas (16.4). |
+| Rotas | Tudo que é adulto sob `/adultos/**`; o mesmo slug fora desse prefixo responde 404; interruptor `ADULT_SECTION_ENABLED` (16.4). |
+| Caches | Ver abaixo. |
+| Segurança | Ver abaixo. |
+| Indexação | `noindex` por padrão, rótulo `adult` só em `/adultos/**`, sitemap separado ou ausente (16.7). |
+
+**Caches (cache de dados, cache de páginas e CDN)**
+- **Chaves e tags separadas por escopo:** toda entrada de cache de dados e de páginas usa o escopo na chave e nas tags de revalidação (`scope:general`, `scope:adult`, além das tags por entidade). Uma reclassificação invalida as duas tags. Nenhuma tag, chave ou entrada é compartilhada entre os escopos.
+- **CDN e caches compartilhados:** `/adultos/**` **não** é servido de cache compartilhado a visitantes que ainda não passaram pela aferição etária: respostas com `Cache-Control: private, no-store` até o método de aferição ser definido (o resultado da aferição é por usuário). Com o portão definido, só então se avalia cache por caminho, nunca misturado às regras do conteúdo geral. Regras de cache da CDN, quando houver, são configuradas **por prefixo de caminho** e testadas.
+- **Cache de busca e de contadores:** buscas e contagens usam o escopo na chave; contadores públicos gerais não somam conteúdo adulto.
+- **Sitemaps e feeds:** gerados por escopo, em arquivos distintos.
+- **Testes:** com cache ligado, uma entidade reclassificada some do escopo antigo e não aparece em respostas em cache do geral; resposta de `/adultos/**` nunca carrega cabeçalho de cache compartilhável.
+
+**Políticas de segurança e indexação (reforço, mesmo domínio)**
+- **Cookies e sessão** da aferição etária com `Path=/adultos`, `Secure`, `HttpOnly`, `SameSite`, sem identificadores de rastreamento; não enviados às rotas gerais.
+- **Cabeçalhos por prefixo:** em `/adultos/**`: `X-Robots-Tag: noindex, nofollow` (enquanto a opção B valer), `Rating: adult` (ou meta equivalente), `Referrer-Policy: no-referrer` e `Cache-Control` privado. Fora do prefixo: nenhum desses.
+- **Limites de taxa, logs e métricas** com dimensão de escopo; alertas separados; nenhum conteúdo adulto em logs públicos ou mensagens de erro.
+- **Robots.txt:** não bloquear `/adultos/` (o Google precisa ler o `noindex`); a proteção é `noindex` mais portão.
+- **Nada compartilhado por engano:** testes de contrato garantem que páginas gerais não contêm links, títulos, miniaturas nem metadados adultos (16.4).
+
+**Registro de riscos: SafeSearch e conteúdo adulto no mesmo domínio**
+
+| # | Risco | Probabilidade/impacto (avaliação qualitativa) | Mitigações |
+|---|---|---|---|
+| R1 | O Google **classificar o domínio inteiro** como explícito por haver conteúdo adulto no mesmo site, filtrando também o conteúdo geral do SafeSearch. Pesquisa nas diretrizes do Google indica que um portão que bloqueia o Googlebot pode levar o site todo a ser tratado como explícito, e que o rótulo `adult` filtra todas as páginas que o usam. **Como o conteúdo adulto estará no mesmo domínio, não há garantia de que a separação por caminho evite isso.** | Incerta; impacto **alto** no SEO geral | (a) **Opção B:** `/adultos/**` com `noindex`, fora do sitemap e sem links a partir do conteúdo geral, até a decisão jurídica e de produto; (b) rótulo `adult` somente em `/adultos/**` e nunca no geral, com teste; (c) portão que **não bloqueia** o Googlebot verificado, se um dia for indexável, com validação no teste ao vivo da Search Console; (d) nenhum link adulto no conteúdo geral, exceto uma entrada neutra única, se aprovada; (e) sem imagens, miniaturas, descrições explícitas ou texto adulto em páginas gerais; (f) monitoramento do SafeSearch e da cobertura na Search Console antes e depois de ligar a seção. |
+| R2 | Páginas gerais **filtradas por engano** (rótulo aplicado a conteúdo geral) | Baixa se houver testes; impacto alto | Teste automatizado: nenhuma página geral emite o rótulo; revisão do cabeçalho em CI; procedimento de correção descrito nas diretrizes do Google para sites sinalizados incorretamente. |
+| R3 | **Vazamento** de conteúdo adulto no geral (busca, relacionados, Open Graph, caches, sitemap) | Média sem testes; impacto alto | Três camadas (banco, consulta, rotas) mais caches separados e testes de varredura (16.4, 16.11 e esta seção). |
+| R4 | Associação de marca: o domínio principal passa a ser associado a conteúdo adulto (impacto em parceiros, anunciantes, links editoriais e plataformas) | Média; impacto de reputação e de aquisição de links | Decisão consciente do proprietário; nomenclatura e entrada neutras; avaliar impacto em parcerias antes de ligar a seção; plano de contingência (R5). |
+| R5 | Necessidade futura de **mover** a seção adulta para outro domínio, se R1 ou R4 se materializarem | Possível; custo médio | A separação por prefixo, escopo e cache **reduz o custo de migração**: bastaria rota/host novo, redirects 301 de `/adultos/**` e atualização de sitemap. **Nenhum domínio ou subdomínio separado é criado ou planejado agora**; o item registra apenas a viabilidade técnica de recuo, sem alterar a decisão. |
+| R6 | Não conformidade (ECA Digital, LGPD, regras do Telegram) | Incerta; impacto alto | Seção desligada até a revisão jurídica e o método de aferição etária aprovado (16.7); retenção mínima de dados; procedimento para material ilícito. |
+| R7 | Menores acessando a área adulta | Depende da aferição | Aferição etária **eficaz** (abstração `AgeGate`, método definido com a assessoria jurídica); a seção só liga quando houver; nenhuma preferência de idade herdada da área geral. |
+| R8 | Moderação insuficiente do volume adulto | Média | Fila adulta separada e priorizada, `suspended`, dupla aprovação opcional, rate limit, e a seção permanece desligada se não houver capacidade de moderar. |
+
+Limitação deste registro: as avaliações de probabilidade e impacto são **qualitativas**; a base são as diretrizes públicas do Google e análises de terceiros consultadas por busca, não observação do comportamento do Google com este site. Nenhuma garantia de ranking ou de classificação pelo SafeSearch é prometida. Os riscos serão reavaliados antes de ligar `ADULT_SECTION_ENABLED` e acompanhados na Search Console depois.
+
+**Condições de ativação pública (todas obrigatórias)**
+1. Parecer jurídico sobre a Lei 15.211/2025, o Decreto 12.880/2026 e as orientações da ANPD, e sobre as regras do Telegram.
+2. Método de aferição etária eficaz implementado e testado, com política de privacidade e retenção definidas.
+3. Moderação operante: fila adulta, `suspended`, procedimento para material ilícito e capacidade humana de revisar antes de publicar.
+4. Testes de separação (consulta, rota, cache, cabeçalhos, sitemap) verdes no CI.
+5. Revisão dos riscos R1 a R8 e aprovação explícita do proprietário.
 
 ### 16.12 Impacto nas etapas e no escopo
 - **Etapa 2 (banco):** modelo e restrições de 16.1 a 16.9, `slug_redirects`, `moderation_events`, `category_type_metadata`, índices e testes. **Sem interface, sem rotas, sem portão etário, sem páginas.**

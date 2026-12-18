@@ -40,3 +40,8 @@ Decisões técnicas tomadas na implementação:
 ## Requisitos adicionais da etapa 2 (proposta, aguardando revisão)
 - Categorias e subcategorias dinâmicas, comunidade em várias categorias, categoria Adultos (+18) com estrutura dedicada, classificação etária independente da categoria, separação adulto/geral, slugs estáveis, metadados por categoria e páginas por tipo preparadas. Detalhes e pontos de decisão em `docs/STAGE-2-DATABASE-PLAN.md` (seção 16). Nada implementado.
 - Proposta de segurança: a seção adulta nasce desligada (`ADULT_SECTION_ENABLED=false`) e sem indexação (`ADULT_INDEXING_ENABLED=false`), até revisão jurídica (Lei 15.211/2025, Decreto 12.880/2026, orientações da ANPD) e decisão do proprietário.
+
+## Decisão definitiva: Adultos (+18) no domínio principal
+- A categoria Adultos (+18) permanece dentro de megagrupos.com, no espaço /adultos/. **Sem domínio separado e sem subdomínio.** Decisão do proprietário.
+- Faz parte do planejamento permanente do MegaGrupos. A ativação pública permanece condicionada a conformidade jurídica, aferição etária adequada e moderação (`ADULT_SECTION_ENABLED=false` até lá).
+- A separação técnica é mantida no banco, nas consultas, nas rotas, nos caches e nas políticas de segurança e indexação. Riscos de SafeSearch (classificação do domínio inteiro, rótulo indevido, vazamento, reputação) e mitigações registrados em `docs/STAGE-2-DATABASE-PLAN.md`, seção 16.13. Os demais ajustes do plano no PR #3 foram preservados.
