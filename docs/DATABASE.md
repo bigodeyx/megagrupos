@@ -1,0 +1,5 @@
+# Modelo lógico inicial
+communities: id, type (group/channel), slug único, title, description, normalized_telegram_url único, language, status (pending/published/rejected/archived), verification_status, last_verified_at, created_at, updated_at. Contagem de membros opcional com fonte e timestamp; nunca inventar.
+categories: id, slug único, name, description, parent_id opcional. community_categories: community_id/category_id, chave composta e FKs.
+submissions: id, dados propostos, status, timestamps; contato opcional minimizado e privado. reports: id, community_id, reason, status, timestamps. verification_logs: community_id, outcome, checked_at, evidence resumida. admin_audit_logs: actor_id, action, target_id, timestamp. users/roles: definir com provedor de autenticação escolhido; evitar armazenar senhas diretamente.
+Índices: slug e URL normalizada únicos; status/type/updated_at conforme consultas; GIN para busca textual; índices de FKs. Validar planos com dados sintéticos. Usar migrations versionadas e transações; retenção e exclusão conforme LGPD. Nunca importar registros do outro projeto automaticamente.
