@@ -36,3 +36,7 @@ Decisões técnicas tomadas na implementação:
 ## Decisão estratégica: base de comunidades do zero
 - O MegaGrupos será desenvolvido integralmente do zero, incluindo a sua base de comunidades. **Não haverá importação ou migração de dados do TeleGruposBrasil.** Os dois projetos permanecem independentes. Decisão do proprietário.
 - Efeitos: sem scripts, tabelas ou campos de importação; sem deduplicação contra outro projeto; comunidades reais entram por submissão ou curadoria própria, com moderação; seeds apenas sintéticos e marcados, nunca publicados. Detalhes em `docs/STAGE-2-DATABASE-PLAN.md` (seção 0). Esta decisão reforça e supera a regra de `docs/DATABASE.md` sobre importação automática.
+
+## Requisitos adicionais da etapa 2 (proposta, aguardando revisão)
+- Categorias e subcategorias dinâmicas, comunidade em várias categorias, categoria Adultos (+18) com estrutura dedicada, classificação etária independente da categoria, separação adulto/geral, slugs estáveis, metadados por categoria e páginas por tipo preparadas. Detalhes e pontos de decisão em `docs/STAGE-2-DATABASE-PLAN.md` (seção 16). Nada implementado.
+- Proposta de segurança: a seção adulta nasce desligada (`ADULT_SECTION_ENABLED=false`) e sem indexação (`ADULT_INDEXING_ENABLED=false`), até revisão jurídica (Lei 15.211/2025, Decreto 12.880/2026, orientações da ANPD) e decisão do proprietário.
