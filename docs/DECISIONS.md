@@ -45,3 +45,9 @@ Decisões técnicas tomadas na implementação:
 - A categoria Adultos (+18) permanece dentro de megagrupos.com, no espaço /adultos/. **Sem domínio separado e sem subdomínio.** Decisão do proprietário.
 - Faz parte do planejamento permanente do MegaGrupos. A ativação pública permanece condicionada a conformidade jurídica, aferição etária adequada e moderação (`ADULT_SECTION_ENABLED=false` até lá).
 - A separação técnica é mantida no banco, nas consultas, nas rotas, nos caches e nas políticas de segurança e indexação. Riscos de SafeSearch (classificação do domínio inteiro, rótulo indevido, vazamento, reputação) e mitigações registrados em `docs/STAGE-2-DATABASE-PLAN.md`, seção 16.13. Os demais ajustes do plano no PR #3 foram preservados.
+
+## Integração do plano da etapa 2 e pendências
+- PR #3 integrado na main (merge commit dca2d73); plano técnico da etapa 2 aprovado, incluindo Adultos (+18) em megagrupos.com/adultos/ sem domínio ou subdomínio separado. CI da main verde.
+- `ADULT_SECTION_ENABLED=false` e `ADULT_INDEXING_ENABLED=false` permanecem como padrão; as variáveis ainda não existem no código.
+- Pendências registradas: (1) consolidar as referências jurídicas (Lei 15.211/2025, Decreto 12.880/2026, ANPD, regras do Telegram) com assessoria jurídica; (2) validar durante a implementação as restrições do banco (FKs compostas deferíveis, colunas geradas com unaccent, índices parciais, drizzle-kit com SQL customizado, formato de username do Telegram); (3) reconfirmar preços e requisitos de provedores antes da etapa 8.
+- Próxima entrega proposta: `docs/STAGE-2-DELIVERY-1-PLAN.md` (PostgreSQL local, conexão Drizzle e testes de integração), aguardando autorização.
