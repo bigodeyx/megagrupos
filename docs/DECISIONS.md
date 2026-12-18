@@ -51,3 +51,9 @@ Decisões técnicas tomadas na implementação:
 - `ADULT_SECTION_ENABLED=false` e `ADULT_INDEXING_ENABLED=false` permanecem como padrão; as variáveis ainda não existem no código.
 - Pendências registradas: (1) consolidar as referências jurídicas (Lei 15.211/2025, Decreto 12.880/2026, ANPD, regras do Telegram) com assessoria jurídica; (2) validar durante a implementação as restrições do banco (FKs compostas deferíveis, colunas geradas com unaccent, índices parciais, drizzle-kit com SQL customizado, formato de username do Telegram); (3) reconfirmar preços e requisitos de provedores antes da etapa 8.
 - Próxima entrega proposta: `docs/STAGE-2-DELIVERY-1-PLAN.md` (PostgreSQL local, conexão Drizzle e testes de integração), aguardando autorização.
+
+## Etapa 2, entrega 1: fundação do banco (branch feat/db-foundation)
+- PostgreSQL 17 local (winget `PostgreSQL.PostgreSQL.17`, instalador oficial EDB); Drizzle `drizzle-orm@0.45.4` e `drizzle-kit@0.31.11`, `pg@8.23.1`, `@types/pg@8.23.1` (versões exatas). Sem `dotenv` (usa `process.loadEnvFile`), sem `tsx` (scripts TypeScript com `node --experimental-strip-types`; `erasableSyntaxOnly` e `allowImportingTsExtensions` no tsconfig).
+- Guarda: hosts não locais são recusados salvo `DATABASE_ALLOW_REMOTE=true`. Testes de migrations usam bancos `megagrupos_test_<16 hex>` e uma verificação de nome impede criar ou remover qualquer outro banco.
+- Migration `0000_extensions` (pg_trgm, unaccent); nenhuma tabela de domínio. Migrations nunca rodam no build nem no start.
+- Scripts de build do esbuild (dependência do drizzle-kit) permanecem **bloqueados** pelo pnpm 11 e o drizzle-kit funciona sem eles.
