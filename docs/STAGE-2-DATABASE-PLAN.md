@@ -469,6 +469,13 @@ Substituem e detalham os índices de listagem da seção 7 (os predicados usam *
 - `EXPLAIN` nas consultas por categoria e escopo, com 10k linhas sintéticas (sem varredura sequencial).
 - Dados sintéticos adultos usam **apenas texto neutro e sintético** ("Comunidade sintética adulta 0001"), sem conteúdo real nem explícito.
 
+### 16.12 Impacto nas etapas e no escopo
+- **Etapa 2 (banco):** modelo e restrições de 16.1 a 16.9, `slug_redirects`, `moderation_events`, `category_type_metadata`, índices e testes. **Sem interface, sem rotas, sem portão etário, sem páginas.**
+- **Etapa 3 (catálogo):** rotas por categoria e por tipo; escopo geral; área adulta atrás de `ADULT_SECTION_ENABLED=false`.
+- **Etapa 5 (administração):** RBAC com permissão separada para moderação adulta; fila adulta; `admin_audit_logs` completo.
+- **Etapa 6 (SEO):** política de indexação adulta, sitemaps separados, rótulos e testes.
+- **Etapa 8 (lançamento):** **não** ligar a seção adulta sem fechar os bloqueios de lançamento de 16.7.
+
 ### 16.13 Decisão definitiva do proprietário: Adultos (+18) dentro de megagrupos.com
 
 **Decisão:** a categoria Adultos (+18) permanece **dentro do domínio principal** `megagrupos.com`, no espaço de URLs `/adultos/`. **Não** serão criados domínio separado nem subdomínio para ela. A categoria adulta faz parte do planejamento **permanente** do MegaGrupos; sua **ativação pública** continua condicionada a (1) conformidade jurídica, (2) aferição etária adequada e (3) moderação operante. Enquanto as três condições não forem atendidas, `ADULT_SECTION_ENABLED` permanece `false`.
@@ -521,13 +528,6 @@ Limitação deste registro: as avaliações de probabilidade e impacto são **qu
 3. Moderação operante: fila adulta, `suspended`, procedimento para material ilícito e capacidade humana de revisar antes de publicar.
 4. Testes de separação (consulta, rota, cache, cabeçalhos, sitemap) verdes no CI.
 5. Revisão dos riscos R1 a R8 e aprovação explícita do proprietário.
-
-### 16.12 Impacto nas etapas e no escopo
-- **Etapa 2 (banco):** modelo e restrições de 16.1 a 16.9, `slug_redirects`, `moderation_events`, `category_type_metadata`, índices e testes. **Sem interface, sem rotas, sem portão etário, sem páginas.**
-- **Etapa 3 (catálogo):** rotas por categoria e por tipo; escopo geral; área adulta atrás de `ADULT_SECTION_ENABLED=false`.
-- **Etapa 5 (administração):** RBAC com permissão separada para moderação adulta; fila adulta; `admin_audit_logs` completo.
-- **Etapa 6 (SEO):** política de indexação adulta, sitemaps separados, rótulos e testes.
-- **Etapa 8 (lançamento):** **não** ligar a seção adulta sem fechar os bloqueios de lançamento de 16.7.
 
 ## Fontes consultadas (pesquisa web; qualidade mista, confirmar nas páginas oficiais)
 - Neon: [preços](https://neon.com/pricing) e [plano gratuito](https://neon.com/docs/introduction/free-plan)
