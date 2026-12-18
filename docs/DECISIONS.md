@@ -56,4 +56,4 @@ Decisões técnicas tomadas na implementação:
 - PostgreSQL 17 local (winget `PostgreSQL.PostgreSQL.17`, instalador oficial EDB); Drizzle `drizzle-orm@0.45.4` e `drizzle-kit@0.31.11`, `pg@8.23.1`, `@types/pg@8.23.1` (versões exatas). Sem `dotenv` (usa `process.loadEnvFile`), sem `tsx` (scripts TypeScript com `node --experimental-strip-types`; `erasableSyntaxOnly` e `allowImportingTsExtensions` no tsconfig).
 - Guarda: hosts não locais são recusados salvo `DATABASE_ALLOW_REMOTE=true`. Testes de migrations usam bancos `megagrupos_test_<16 hex>` e uma verificação de nome impede criar ou remover qualquer outro banco.
 - Migration `0000_extensions` (pg_trgm, unaccent); nenhuma tabela de domínio. Migrations nunca rodam no build nem no start.
-- Scripts de build do esbuild (dependência do drizzle-kit) permanecem **bloqueados** pelo pnpm 11 e o drizzle-kit funciona sem eles.
+- Script de build do esbuild (dependência do drizzle-kit) negado explicitamente em pnpm-workspace.yaml (`allowBuilds`), pois o pnpm 11 falha a instalação se não for permitido nem negado; o drizzle-kit funciona sem ele.
