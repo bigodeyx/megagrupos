@@ -1,7 +1,7 @@
 # Roadmap
-0. Documentação compartilhada (esta entrega).
-1. Bootstrap: ambiente local, Next.js/TypeScript, lint, typecheck, testes, CI e README de instalação; PR sem deploy.
-2. Banco: schema, migrations locais, seeds sintéticos claramente identificados, testes de integridade.
+0. Documentação compartilhada. **Concluída.**
+1. Bootstrap: ambiente local, Next.js/TypeScript, lint, typecheck, testes, CI e README de instalação; PR sem deploy. **Concluída** (PR #1, integrado na main em cb69c15; CI da main verde).
+2. Banco (**próxima etapa; plano técnico em revisão, nada implementado**): schema, migrations locais, seeds sintéticos claramente identificados, testes de integridade.
 3. Catálogo: home minimalista, grupos/canais, categorias, fichas, paginação, responsividade.
 4. Busca: full-text, filtros, relevância, testes de latência e acessibilidade.
 5. Administração: autenticação, RBAC, submissões, denúncias, auditoria e verificação autorizada.
