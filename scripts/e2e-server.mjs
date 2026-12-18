@@ -1,0 +1,32 @@
+// Builds and serves the app for E2E tests with a given indexing mode, in one process
+// (so the test runner can stop it cleanly on every OS). Usage: node e2e-server.mjs <on|off> <port>
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { createServer } from "node:http";
+
+const [mode, portArg] = process.argv.slice(2);
+if ((mode !== "on" && mode !== "off") || !portArg) {
+  console.error("Usage: node scripts/e2e-server.mjs <on|off> <port>");
+  process.exit(1);
+}
+const port = Number(portArg);
+
+process.env.NEXT_DIST_DIR = `.next-e2e-${mode}`;
+process.env.SITE_INDEXING_ENABLED = mode === "on" ? "true" : "false";
+process.env.NEXT_PUBLIC_SITE_URL =
+  mode === "on" ? "https://megagrupos.example" : `http://localhost:${port}`;
+process.env.NEXT_TELEMETRY_DISABLED = "1";
+
+const require = createRequire(import.meta.url);
+execFileSync(process.execPath, [require.resolve("next/dist/bin/next"), "build"], {
+  stdio: "inherit",
+  env: process.env,
+});
+
+const { default: next } = await import("next");
+const app = next({ dev: false, dir: process.cwd(), hostname: "localhost", port });
+await app.prepare();
+const handle = app.getRequestHandler();
+createServer((req, res) => handle(req, res)).listen(port, () => {
+  console.log(`E2E server (indexing ${mode}) on http://localhost:${port}`);
+});
