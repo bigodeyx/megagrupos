@@ -3,6 +3,16 @@
 Status: **proposta para revisão. Nada deste plano foi implementado.** Nenhum serviço foi contratado, nenhum banco foi instalado e o site não foi publicado.
 Base: `docs/DATABASE.md`, `docs/ARCHITECTURE.md`, `docs/SEO.md`, `docs/ROADMAP.md` e `AGENTS.md`. Onde este plano refina ou diverge dos documentos, a divergência está marcada como **[DIVERGÊNCIA]** e deve ser decidida pelo proprietário (`CLAUDE.md`).
 
+## 0. Decisão estratégica do proprietário (registrada)
+
+O MegaGrupos será desenvolvido **integralmente do zero, incluindo a sua base de comunidades**. **Não haverá importação nem migração de dados do TeleGruposBrasil**; os dois projetos permanecem independentes. Consequências para esta etapa:
+
+- Não existem, e não serão criados, scripts, tabelas, colunas ou formatos de importação de outro catálogo (nem de dumps, exportações ou raspagem de outro site). O schema não carrega campos de origem externa.
+- **Nenhuma deduplicação contra outro projeto**: a unicidade vale apenas dentro do próprio banco do MegaGrupos.
+- Toda comunidade real entra por **submissão** (formulário público, etapa 5) ou por **curadoria editorial** própria, sempre com moderação. Os únicos dados em massa são os **sintéticos** de desenvolvimento e benchmark (`is_synthetic = true`), que nunca são publicados.
+- Em produção o catálogo **começa vazio**. Impactos já considerados: sitemap e páginas indexáveis só com conteúdo real e publicado (`SEO.md`: sem páginas rasas); a estratégia de aquisição das primeiras comunidades é decisão de produto, fora do escopo do banco (ver riscos, seção 14).
+- A regra anterior de `DATABASE.md` ("Nunca importar registros do outro projeto automaticamente") fica **superada por uma regra mais forte**: nenhuma importação, automática ou manual.
+
 Convenção de confiança: o que foi **medido ou verificado** neste ambiente está dito como tal. O que é **hipótese** (tamanhos, desempenho, custos) está marcado como hipótese e só vira fato com os benchmarks da seção 9.
 
 ---
@@ -33,7 +43,7 @@ A RAM de 7,7 GB pesa na escolha do banco local (seção 8).
 | Enumerações | `text` + `CHECK (... IN (...))`, e não `CREATE TYPE ... ENUM`. | Alterar enum no Postgres é pior de migrar; CHECK é trivial de evoluir por migration. |
 | Tempo | `timestamptz` sempre, em UTC. `created_at`/`updated_at` com `DEFAULT now()`; `updated_at` mantido por **trigger** (não depende de cada caminho de código). | Consistência e prevenção de esquecimento. |
 | Exclusão | Comunidades **não** são apagadas pela aplicação: usam `status` (`archived`/`rejected`). Exclusão física só por exigência LGPD ou ordem legal, via procedimento documentado. | Preserva URLs e permite responder 410/301 no SEO; mantém auditoria. |
-| Seeds | Apenas sintéticos, marcados (`is_synthetic`), bloqueados fora de ambiente local. | `AGENTS.md`: não inventar comunidades; `DATABASE.md`: não importar do outro projeto. |
+| Seeds | Apenas sintéticos, marcados (`is_synthetic`), bloqueados fora de ambiente local. Nenhum dado real de outro projeto. | `AGENTS.md`: não inventar comunidades; decisão estratégica do proprietário (seção 0): base construída do zero, sem importação. |
 
 ## 3. Modelo de dados
 
@@ -88,6 +98,7 @@ Escopo de links: o modelo aceita **apenas** links públicos `https://t.me/<usern
 ### 3.2 Fora da etapa 2
 - **`users`, roles e `admin_audit_logs`**: dependem do provedor de autenticação, que ainda está pendente (`DECISIONS.md`). Ficam para a etapa 5. **[DIVERGÊNCIA leve]** `DATABASE.md` lista `admin_audit_logs` no modelo inicial; o plano adia a tabela para evitar um `actor_id` sem chave estrangeira. Alternativa: criar já com `actor_id` nulo e sem FK. **[DECISÃO DO PROPRIETÁRIO]**
 - Contadores materializados, favoritos, avaliações e métricas de cliques.
+- **Qualquer mecanismo de importação** de dados de outro projeto ou site (decisão estratégica, seção 0).
 
 ### 3.3 Esboço do DDL central (ilustrativo)
 
@@ -224,7 +235,7 @@ Com linhas de cerca de 1 a 2 KB (título, descrição curta, metadados), 1 milh�
 
 ### 9.2 Plano de benchmark sintético (cenários 10k, 100k, 1M)
 - Gerador em **SQL com `generate_series`** (não via ORM) para criar volumes grandes rapidamente, com texto em português sintético variado (distribuição de palavras realista, acentos, categorias distribuídas de forma não uniforme).
-- Todas as linhas com `is_synthetic = true`; o script **recusa executar** se `DATABASE_URL` não for local/CI.
+- Dados **inteiramente gerados**, sem nomes, textos ou links copiados de nenhum site ou projeto. Todas as linhas com `is_synthetic = true`; o script **recusa executar** se `DATABASE_URL` não for local/CI.
 - Consultas medidas: ficha por slug; listagem recente por tipo e por categoria (primeira página e páginas profundas); busca por termo comum, raro, com acento e com erro de digitação; fila de moderação.
 - Instrumentos: `EXPLAIN (ANALYZE, BUFFERS)`, `pg_stat_statements`, tamanhos de tabelas/índices (`pg_total_relation_size`), tempo de `INSERT` em lote e de `VACUUM`/`ANALYZE`.
 - Carga: ferramenta de carga leve (`autocannon` ou `k6`; **dependência de desenvolvimento a aprovar**) com concorrência e duração definidas no relatório. Meta de referência já documentada: **p95 ≤ 200 ms** na busca sob carga definida.
@@ -272,7 +283,7 @@ Em linha com `ARCHITECTURE.md` e a decisão do proprietário: **Redis, Typesense
 
 ## 13. Estrutura de código e entregas da etapa 2 (quando aprovada)
 
-Criado **somente** na etapa 2:
+Criado **somente** na etapa 2 (sem nenhum código de importação):
 ```
 src/db/
   schema/            # tabelas Drizzle (communities, categories, ...)
@@ -307,6 +318,7 @@ Critérios de aceitação da etapa: migrations reproduzíveis do zero; todas as 
 | RAM local limitada (7,7 GB) | Postgres nativo; benchmarks de 1M podem exigir máquina maior ou serem adiados e declarados |
 | Regras de formato de username do Telegram | Confirmar na documentação oficial antes de fixar o CHECK |
 | Dados sintéticos com usernames reais por coincidência | `is_synthetic`, nunca renderizar em produção, sem requisição de rede; faixa de nomes claramente sintética |
+| Catálogo começa vazio em produção (sem importação) | Aquisição das primeiras comunidades por submissões e curadoria própria é decisão de produto/editorial (fora do banco); até lá, publicar só páginas com conteúdo real, home e institucionais indexáveis, e sitemap só com URLs populadas; planejar conteúdo original e curadoria na etapa 9 |
 | Escolha de hospedagem ainda aberta | Decidir banco e hospedagem juntos na etapa 8; nada contratado agora |
 | Preços e requisitos desta pesquisa são de fontes mistas | Reconfirmar nas páginas oficiais na hora da decisão |
 
@@ -319,6 +331,7 @@ Critérios de aceitação da etapa: migrations reproduzíveis do zero; todas as 
 5. Autorizar as dependências novas listadas na seção 13 e uma ferramenta de carga de desenvolvimento.
 6. Confirmar que o Drizzle permanece na linha estável 0.45.x até a 1.0 ser estável.
 7. Instalar o PostgreSQL local (a instalação só ocorre após a aprovação deste plano).
+8. **Já decidido (seção 0):** base de comunidades construída do zero, sem importação de dados do TeleGruposBrasil. Em aberto apenas a estratégia de curadoria e submissões iniciais (produto).
 
 ## Fontes consultadas (pesquisa web; qualidade mista, confirmar nas páginas oficiais)
 - Neon: [preços](https://neon.com/pricing) e [plano gratuito](https://neon.com/docs/introduction/free-plan)

@@ -32,3 +32,7 @@ Decisões técnicas tomadas na implementação:
 ## Estado após o bootstrap
 - PR #1 (feat/bootstrap) integrado na main com merge commit (cb69c15), preservando os commits; CI da main verde. Testes: 28 unitários e 10 E2E.
 - Próxima etapa: banco de dados (roadmap 2). Aguarda aprovação do plano técnico; Docker/PostgreSQL ainda não instalados.
+
+## Decisão estratégica: base de comunidades do zero
+- O MegaGrupos será desenvolvido integralmente do zero, incluindo a sua base de comunidades. **Não haverá importação ou migração de dados do TeleGruposBrasil.** Os dois projetos permanecem independentes. Decisão do proprietário.
+- Efeitos: sem scripts, tabelas ou campos de importação; sem deduplicação contra outro projeto; comunidades reais entram por submissão ou curadoria própria, com moderação; seeds apenas sintéticos e marcados, nunca publicados. Detalhes em `docs/STAGE-2-DATABASE-PLAN.md` (seção 0). Esta decisão reforça e supera a regra de `docs/DATABASE.md` sobre importação automática.
