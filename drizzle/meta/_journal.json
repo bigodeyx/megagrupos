@@ -29,6 +29,20 @@
       "when": 1797681917935,
       "tag": "0003_catalog_integrity",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797689101294,
+      "tag": "0004_submissions_reports_verification",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797689119913,
+      "tag": "0005_workflow_integrity",
+      "breakpoints": true
     }
   ]
 }

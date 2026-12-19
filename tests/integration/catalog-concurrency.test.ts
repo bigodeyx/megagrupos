@@ -91,8 +91,13 @@ const addLink = (cid: unknown, catId: unknown, primary: boolean) =>
     [cid, catId, primary],
   );
 
-const PUBLISH =
-  "UPDATE communities SET status = 'published', published_at = now(), age_rating_reviewed_at = now() WHERE id = $1";
+// One statement: the UPDATE creates the pending change and the event in the same statement
+// consumes it, as the mandatory-event mechanism requires (docs 14.3).
+const PUBLISH = `WITH changed AS (
+  UPDATE communities SET status = 'published', published_at = now(), age_rating_reviewed_at = now()
+  WHERE id = $1 RETURNING id
+) INSERT INTO moderation_events (community_id, action, from_value, to_value)
+  SELECT id, 'approve', 'pending', 'published' FROM changed`;
 
 async function assertNoBrokenPublishedCommunity(id: unknown): Promise<void> {
   const row = await one(
