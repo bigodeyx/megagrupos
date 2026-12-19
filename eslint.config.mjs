@@ -42,6 +42,13 @@ export default defineConfig([
       ],
     },
   },
+  {
+    // Services take the (still always null) actor as a reserved parameter (pending item P2).
+    files: ["src/services/**/*.ts"],
+    rules: {
+      "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_" }],
+    },
+  },
   globalIgnores([
     ".next/**",
     ".next-e2e-*/**",
