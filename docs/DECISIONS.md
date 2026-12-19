@@ -74,3 +74,9 @@ Decisões técnicas tomadas na implementação:
 - Sintéticos nunca publicados; adulto real impedido; exatamente uma categoria principal e `age_rating_reviewed_at` para publicar, com bloqueio de linha para concorrência; slugs vivos e históricos nunca colidem (advisory lock + `UNIQUE`).
 - Username comum: 5 a 32 caracteres de a-z, 0-9 e `_` (fontes oficiais do Telegram); demais regras não são oficiais e não vão para o banco. Colecionáveis distinguidos no plano, não inferidos pelo tamanho.
 - Testes de EXPLAIN com massa reproduzível e critérios mensuráveis, sem rejeitar `Seq Scan` por padrão.
+
+## Entrega 2a: núcleo do catálogo (PR separado)
+- Tabelas `communities`, `categories` e `community_categories` (migration `0001_catalog_core`, só aditiva). Sem rotas, interface, dados reais ou seeds.
+- Travas no banco: adulto real impossível (`age_rating <> 'adult' OR is_synthetic`); sintético nunca publicado; publicar exige `published_at` e `age_rating_reviewed_at`; subcategoria herda o escopo etário do pai; vínculo comunidade-categoria só dentro do mesmo escopo (FKs compostas).
+- **Ainda não garantido (PR 2b):** exatamente uma categoria principal para comunidade publicada, FKs adiáveis (reclassificar na mesma transação), `updated_at` por trigger, profundidade máxima de categorias, `moderation_events`, `slug_redirects` e unicidade entre slugs vivos e históricos. Nenhuma publicação pública pode ser ativada antes do PR 2b.
+- Os testes encontraram um defeito real de CHECK: a regra de contagem de membros aceitava origem e data sem contagem, porque `NULL >= 0` não reprova um CHECK. Corrigido com `IS NOT NULL` explícito.
