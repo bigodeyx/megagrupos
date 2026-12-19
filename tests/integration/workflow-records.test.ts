@@ -415,14 +415,36 @@ describe("reports", () => {
     ).toBe("reports_born_open");
   });
 
-  it("grave reasons require a legal hold", async () => {
+  it("grave reasons are born under legal hold, assigned by the database whatever the INSERT says", async () => {
     for (const reason of ["illegal", "minors", "non_consensual_intimate"]) {
-      expect((await outcome(report({ reason })))?.constraint, reason).toBe(
-        "reports_grave_reason_has_legal_hold",
-      );
-      expect((await report({ reason, legal_hold: true })).legal_hold).toBe(true);
+      expect((await report({ reason })).legal_hold, reason).toBe(true);
+      expect((await report({ reason, legal_hold: false })).legal_hold, reason).toBe(true);
+      expect((await report({ reason, legal_hold: true })).legal_hold, reason).toBe(true);
     }
     expect((await report({ reason: "spam" })).legal_hold).toBe(false);
+    expect((await report({ reason: "spam", legal_hold: true })).legal_hold).toBe(false);
+  });
+
+  it("the CHECK stays as a safety net when the assigning trigger is out of the way", async () => {
+    const client = await disposable.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("ALTER TABLE reports DISABLE TRIGGER reports_assign_legal_hold");
+      const community = await kit.community();
+      const result = await client
+        .query(
+          "INSERT INTO reports (community_id, reason, legal_hold) VALUES ($1, 'illegal', false)",
+          [community.id],
+        )
+        .then(
+          () => null,
+          (error: { constraint?: string }) => error.constraint,
+        );
+      expect(result).toBe("reports_grave_reason_has_legal_hold");
+    } finally {
+      await client.query("ROLLBACK").catch(() => undefined);
+      client.release();
+    }
   });
 
   it("matches the TypeScript table for every ordered pair (database function and real rows)", async () => {

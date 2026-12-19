@@ -51,9 +51,11 @@ export async function createReport(
   return inTransaction(pool, async (client) => {
     try {
       const inserted = await client.query<{ id: string }>(
-        `INSERT INTO reports (community_id, reason, details, reporter_contact, legal_hold)
-         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-        [communityId.value, reason.value, details.value, contact.value, legalHold],
+        // legal_hold is not sent: the database assigns it from the reason (trigger), and the public
+        // role has no right to write that column. `legalHold` below mirrors that rule for the caller.
+        `INSERT INTO reports (community_id, reason, details, reporter_contact)
+         VALUES ($1, $2, $3, $4) RETURNING id`,
+        [communityId.value, reason.value, details.value, contact.value],
       );
       return success({ id: Number((inserted.rows[0] as { id: string }).id), legalHold });
     } catch (error) {

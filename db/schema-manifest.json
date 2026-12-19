@@ -1,0 +1,690 @@
+{
+  "formatVersion": 1,
+  "relations": {
+    "categories": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
+    "categories_id_seq": {
+      "kind": "sequence",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
+    "communities": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
+    "communities_id_seq": {
+      "kind": "sequence",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
+    "community_categories": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
+    "community_change_pending": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
+    "community_change_pending_id_seq": {
+      "kind": "sequence",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
+    "moderation_events": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
+    "moderation_events_id_seq": {
+      "kind": "sequence",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
+    "public_categories": {
+      "kind": "view",
+      "owner": "OWNER",
+      "options": [
+        "security_barrier=true"
+      ],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_app_admin:SELECT",
+        "megagrupos_app_public:SELECT"
+      ]
+    },
+    "public_communities": {
+      "kind": "view",
+      "owner": "OWNER",
+      "options": [
+        "security_barrier=true"
+      ],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_app_admin:SELECT",
+        "megagrupos_app_public:SELECT"
+      ]
+    },
+    "public_community_categories": {
+      "kind": "view",
+      "owner": "OWNER",
+      "options": [
+        "security_barrier=true"
+      ],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_app_admin:SELECT",
+        "megagrupos_app_public:SELECT"
+      ]
+    },
+    "public_slug_redirects": {
+      "kind": "view",
+      "owner": "OWNER",
+      "options": [
+        "security_barrier=true"
+      ],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_app_admin:SELECT",
+        "megagrupos_app_public:SELECT"
+      ]
+    },
+    "reports": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_app_public:INSERT(community_id)",
+        "megagrupos_app_public:INSERT(details)",
+        "megagrupos_app_public:INSERT(reason)",
+        "megagrupos_app_public:INSERT(reporter_contact)",
+        "megagrupos_app_public:SELECT(id)"
+      ]
+    },
+    "reports_id_seq": {
+      "kind": "sequence",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
+    "slug_redirects": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
+    "slug_redirects_id_seq": {
+      "kind": "sequence",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
+    "submission_categories": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_app_public:INSERT(category_id)",
+        "megagrupos_app_public:INSERT(submission_id)",
+        "megagrupos_app_public:SELECT(submission_id)"
+      ]
+    },
+    "submissions": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_app_public:INSERT(contact)",
+        "megagrupos_app_public:INSERT(description)",
+        "megagrupos_app_public:INSERT(language)",
+        "megagrupos_app_public:INSERT(normalized_telegram_url)",
+        "megagrupos_app_public:INSERT(proposed_age_rating)",
+        "megagrupos_app_public:INSERT(raw_telegram_url)",
+        "megagrupos_app_public:INSERT(suggested_category_name)",
+        "megagrupos_app_public:INSERT(telegram_username)",
+        "megagrupos_app_public:INSERT(title)",
+        "megagrupos_app_public:INSERT(type)",
+        "megagrupos_app_public:SELECT(id)",
+        "megagrupos_app_public:SELECT(status)"
+      ]
+    },
+    "submissions_id_seq": {
+      "kind": "sequence",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
+    "verification_logs": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
+    "verification_logs_id_seq": {
+      "kind": "sequence",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    }
+  },
+  "functions": {
+    "assert_human_actor_authenticated()": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "72e969a830795ce9e7db7d73c144a2c9",
+      "acl": []
+    },
+    "assert_published_has_one_primary(target_id bigint)": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "12f7547ebbcf17d671e997eaaff19e75",
+      "acl": []
+    },
+    "categories_guard_slug()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "e0749fa47d4792feb53920d9e2458b31",
+      "acl": []
+    },
+    "categories_record_old_slug()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "3ecd4eee46105ddc2a46fd68badd3e83",
+      "acl": []
+    },
+    "communities_check_primary()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "93b5387c242ae7591a1a0d1b6633fe36",
+      "acl": []
+    },
+    "communities_guard_slug()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "deb264eac90455f3d3cb47bde1723d2c",
+      "acl": []
+    },
+    "communities_record_old_slug()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "0588edfa430fe09a46dc35540368194e",
+      "acl": []
+    },
+    "communities_track_changes()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "7ea1d0cfe1cf871a1581527ecd7aca6b",
+      "acl": []
+    },
+    "community_categories_check_primary()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "d23008c17edc7480a2529b7efb5db741",
+      "acl": []
+    },
+    "community_change_pending_guard()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "1d796f44ec74680f3c9889f9eddf919b",
+      "acl": []
+    },
+    "community_change_pending_settle()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "dcb827b0f5e165f328c65a4445276513",
+      "acl": []
+    },
+    "community_status_transition_allowed(from_status text, to_status text)": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "61f07a24817089d182b74ee7fae42350",
+      "acl": [
+        "megagrupos_definer:EXECUTE"
+      ]
+    },
+    "enforce_category_depth()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "088698ecdcba9ea01c235fb01144f17b",
+      "acl": []
+    },
+    "forbid_modification()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "2ae46af0bce00192b458f1a3ec26fb91",
+      "acl": []
+    },
+    "moderation_action_for_change(change_kind text, from_value text, to_value text)": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "d3dd648539d6eea9074708735d29bcac",
+      "acl": [
+        "megagrupos_definer:EXECUTE"
+      ]
+    },
+    "moderation_change_community_status(session_token text, community_id bigint, to_status text, reason_code text)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "a984b6bf78b7c6a086578e51bcfacab2",
+      "acl": []
+    },
+    "moderation_decide_submission(session_token text, submission_id bigint, decision text, reason text)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "a984b6bf78b7c6a086578e51bcfacab2",
+      "acl": []
+    },
+    "moderation_events_consume_change()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "a0d629f65f170031819ecab80a55bbbd",
+      "acl": []
+    },
+    "moderation_record_verification(session_token text, community_id bigint, outcome text, method text, evidence_summary text)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "a984b6bf78b7c6a086578e51bcfacab2",
+      "acl": []
+    },
+    "moderation_resolve_report(session_token text, report_id bigint, outcome text, note text, suspend_community boolean)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "a984b6bf78b7c6a086578e51bcfacab2",
+      "acl": []
+    },
+    "purge_reporter_contacts(older_than interval)": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "935e662450e1d73e8a21722db0cd1e4f",
+      "acl": []
+    },
+    "purge_submission_contacts(older_than interval)": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "fe7162cd7869b31aaab9e24dd540e7fa",
+      "acl": []
+    },
+    "report_status_transition_allowed(from_status text, to_status text)": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "0b0d161002aec6d80743ae9c90d8f4fc",
+      "acl": [
+        "megagrupos_definer:EXECUTE"
+      ]
+    },
+    "reports_assign_legal_hold()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "5a4cf10cc68b22f9623693b564980914",
+      "acl": []
+    },
+    "reports_born_open()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "1a570e54f05476f88d7f1be5d083c044",
+      "acl": []
+    },
+    "reports_guard_update()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "a9a677794bf8223983f5fc38e916c3bc",
+      "acl": []
+    },
+    "set_updated_at()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "ec508597861d4c02f4c68942bade4890",
+      "acl": []
+    },
+    "slug_lock(entity text, candidate text)": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "6cf839a6dfbc26c7d21228887c926cb0",
+      "acl": []
+    },
+    "slug_redirects_guard()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "797513667d4cb518a3d2254204f00806",
+      "acl": []
+    },
+    "submission_categories_guard()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "8c9e5f38c23bcec3ac77e71d43474c6a",
+      "acl": []
+    },
+    "submission_status_transition_allowed(from_status text, to_status text)": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "7ffe0c7ae829d323801b99fbaa9650a5",
+      "acl": [
+        "megagrupos_definer:EXECUTE"
+      ]
+    },
+    "submissions_born_received()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "33b28740adc011c6ddb6399f455aa430",
+      "acl": []
+    },
+    "submissions_guard_update()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "f78074aa5b0b7b5acf408ad8dff4bacc",
+      "acl": []
+    },
+    "verification_logs_check_date()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "97c09a135f3d87a3ea871af5c6d4cc7c",
+      "acl": []
+    },
+    "verification_logs_sync_community()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "bodyHash": "5ad62fe2d5a4bb80c6987ff9d55c3e9e",
+      "acl": []
+    }
+  },
+  "triggers": [
+    "categories.categories_enforce_depth | O | CREATE TRIGGER categories_enforce_depth BEFORE INSERT OR UPDATE OF parent_id ON public.categories FOR EACH ROW EXECUTE FUNCTION enforce_category_depth()",
+    "categories.categories_guard_slug | O | CREATE TRIGGER categories_guard_slug BEFORE INSERT OR UPDATE OF slug ON public.categories FOR EACH ROW EXECUTE FUNCTION categories_guard_slug()",
+    "categories.categories_record_old_slug | O | CREATE TRIGGER categories_record_old_slug AFTER UPDATE OF slug ON public.categories FOR EACH ROW WHEN ((old.slug IS DISTINCT FROM new.slug)) EXECUTE FUNCTION categories_record_old_slug()",
+    "categories.categories_set_updated_at | O | CREATE TRIGGER categories_set_updated_at BEFORE UPDATE ON public.categories FOR EACH ROW EXECUTE FUNCTION set_updated_at()",
+    "communities.communities_guard_slug | O | CREATE TRIGGER communities_guard_slug BEFORE INSERT OR UPDATE OF slug ON public.communities FOR EACH ROW EXECUTE FUNCTION communities_guard_slug()",
+    "communities.communities_published_one_primary | O | CREATE CONSTRAINT TRIGGER communities_published_one_primary AFTER INSERT OR UPDATE OF status ON public.communities DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION communities_check_primary()",
+    "communities.communities_record_old_slug | O | CREATE TRIGGER communities_record_old_slug AFTER UPDATE OF slug ON public.communities FOR EACH ROW WHEN ((old.slug IS DISTINCT FROM new.slug)) EXECUTE FUNCTION communities_record_old_slug()",
+    "communities.communities_set_updated_at | O | CREATE TRIGGER communities_set_updated_at BEFORE UPDATE ON public.communities FOR EACH ROW EXECUTE FUNCTION set_updated_at()",
+    "communities.communities_track_changes | O | CREATE TRIGGER communities_track_changes BEFORE UPDATE OF status, age_rating ON public.communities FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.age_rating IS DISTINCT FROM new.age_rating))) EXECUTE FUNCTION communities_track_changes()",
+    "community_categories.community_categories_published_one_primary | O | CREATE CONSTRAINT TRIGGER community_categories_published_one_primary AFTER INSERT OR DELETE OR UPDATE ON public.community_categories DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION community_categories_check_primary()",
+    "community_change_pending.community_change_pending_guard | O | CREATE TRIGGER community_change_pending_guard BEFORE INSERT OR DELETE OR UPDATE ON public.community_change_pending FOR EACH ROW EXECUTE FUNCTION community_change_pending_guard()",
+    "community_change_pending.community_change_pending_settle | O | CREATE CONSTRAINT TRIGGER community_change_pending_settle AFTER INSERT ON public.community_change_pending DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION community_change_pending_settle()",
+    "moderation_events.moderation_events_append_only | O | CREATE TRIGGER moderation_events_append_only BEFORE DELETE OR UPDATE ON public.moderation_events FOR EACH ROW EXECUTE FUNCTION forbid_modification()",
+    "moderation_events.moderation_events_consume_change | O | CREATE TRIGGER moderation_events_consume_change BEFORE INSERT ON public.moderation_events FOR EACH ROW WHEN (((new.community_id IS NOT NULL) AND (new.action = ANY (ARRAY['approve'::text, 'reject'::text, 'suspend'::text, 'restore'::text, 'archive'::text, 'reclassify_age'::text])))) EXECUTE FUNCTION moderation_events_consume_change()",
+    "moderation_events.moderation_events_no_truncate | O | CREATE TRIGGER moderation_events_no_truncate BEFORE TRUNCATE ON public.moderation_events FOR EACH STATEMENT EXECUTE FUNCTION forbid_modification()",
+    "reports.reports_assign_legal_hold | O | CREATE TRIGGER reports_assign_legal_hold BEFORE INSERT ON public.reports FOR EACH ROW EXECUTE FUNCTION reports_assign_legal_hold()",
+    "reports.reports_born_open | O | CREATE TRIGGER reports_born_open BEFORE INSERT ON public.reports FOR EACH ROW EXECUTE FUNCTION reports_born_open()",
+    "reports.reports_guard_update | O | CREATE TRIGGER reports_guard_update BEFORE UPDATE ON public.reports FOR EACH ROW EXECUTE FUNCTION reports_guard_update()",
+    "reports.reports_set_updated_at | O | CREATE TRIGGER reports_set_updated_at BEFORE UPDATE ON public.reports FOR EACH ROW EXECUTE FUNCTION set_updated_at()",
+    "slug_redirects.slug_redirects_append_only | O | CREATE TRIGGER slug_redirects_append_only BEFORE DELETE OR UPDATE ON public.slug_redirects FOR EACH ROW EXECUTE FUNCTION forbid_modification()",
+    "slug_redirects.slug_redirects_guard | O | CREATE TRIGGER slug_redirects_guard BEFORE INSERT ON public.slug_redirects FOR EACH ROW EXECUTE FUNCTION slug_redirects_guard()",
+    "slug_redirects.slug_redirects_no_truncate | O | CREATE TRIGGER slug_redirects_no_truncate BEFORE TRUNCATE ON public.slug_redirects FOR EACH STATEMENT EXECUTE FUNCTION forbid_modification()",
+    "submission_categories.submission_categories_guard | O | CREATE TRIGGER submission_categories_guard BEFORE INSERT OR DELETE OR UPDATE ON public.submission_categories FOR EACH ROW EXECUTE FUNCTION submission_categories_guard()",
+    "submissions.submissions_born_received | O | CREATE TRIGGER submissions_born_received BEFORE INSERT ON public.submissions FOR EACH ROW EXECUTE FUNCTION submissions_born_received()",
+    "submissions.submissions_guard_update | O | CREATE TRIGGER submissions_guard_update BEFORE UPDATE ON public.submissions FOR EACH ROW EXECUTE FUNCTION submissions_guard_update()",
+    "submissions.submissions_set_updated_at | O | CREATE TRIGGER submissions_set_updated_at BEFORE UPDATE ON public.submissions FOR EACH ROW EXECUTE FUNCTION set_updated_at()",
+    "verification_logs.verification_logs_append_only | O | CREATE TRIGGER verification_logs_append_only BEFORE DELETE OR UPDATE ON public.verification_logs FOR EACH ROW EXECUTE FUNCTION forbid_modification()",
+    "verification_logs.verification_logs_check_date | O | CREATE TRIGGER verification_logs_check_date BEFORE INSERT ON public.verification_logs FOR EACH ROW EXECUTE FUNCTION verification_logs_check_date()",
+    "verification_logs.verification_logs_no_truncate | O | CREATE TRIGGER verification_logs_no_truncate BEFORE TRUNCATE ON public.verification_logs FOR EACH STATEMENT EXECUTE FUNCTION forbid_modification()",
+    "verification_logs.verification_logs_sync_community | O | CREATE TRIGGER verification_logs_sync_community AFTER INSERT ON public.verification_logs FOR EACH ROW EXECUTE FUNCTION verification_logs_sync_community()"
+  ],
+  "constraints": [
+    "categories.categories_age_scope_valid | CHECK ((age_scope = ANY (ARRAY['general'::text, 'adult'::text])))",
+    "categories.categories_description_length | CHECK (((description IS NULL) OR (char_length(description) <= 1000)))",
+    "categories.categories_id_age_scope_key | UNIQUE (id, age_scope)",
+    "categories.categories_index_policy_valid | CHECK ((index_policy = ANY (ARRAY['default'::text, 'noindex'::text])))",
+    "categories.categories_meta_lengths | CHECK ((((meta_title IS NULL) OR (char_length(meta_title) <= 120)) AND ((meta_description IS NULL) OR (char_length(meta_description) <= 320)) AND ((h1 IS NULL) OR (char_length(h1) <= 120)) AND ((intro_text IS NULL) OR (char_length(intro_text) <= 2000))))",
+    "categories.categories_name_length | CHECK (((char_length(btrim(name)) >= 1) AND (char_length(btrim(name)) <= 80)))",
+    "categories.categories_not_own_parent | CHECK (((parent_id IS NULL) OR (parent_id <> id)))",
+    "categories.categories_parent_scope_fk | FOREIGN KEY (parent_id, age_scope) REFERENCES categories(id, age_scope) ON DELETE RESTRICT",
+    "categories.categories_pkey | PRIMARY KEY (id)",
+    "categories.categories_slug_format | CHECK (((slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text) AND (char_length(slug) <= 80)))",
+    "categories.categories_slug_key | UNIQUE (slug)",
+    "categories.categories_slug_not_reserved | CHECK ((slug <> ALL (ARRAY['admin'::text, 'adultos'::text, 'api'::text, 'app'::text, 'assets'::text, 'buscar'::text, 'busca'::text, 'canais'::text, 'canal'::text, 'categoria'::text, 'categorias'::text, 'conta'::text, 'contato'::text, 'denunciar'::text, 'enviar'::text, 'grupos'::text, 'grupo'::text, 'login'::text, 'logout'::text, 'moderacao'::text, 'politica-de-privacidade'::text, 'privacidade'::text, 'robots'::text, 'sitemap'::text, 'sobre'::text, 'static'::text, 'termos'::text, 'next'::text, '_next'::text])))",
+    "categories.categories_status_valid | CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text, 'hidden'::text])))",
+    "communities.communities_adult_only_synthetic | CHECK (((age_rating <> 'adult'::text) OR is_synthetic))",
+    "communities.communities_age_rating_valid | CHECK ((age_rating = ANY (ARRAY['general'::text, 'adult'::text])))",
+    "communities.communities_description_length | CHECK (((description IS NULL) OR (char_length(description) <= 2000)))",
+    "communities.communities_id_age_rating_key | UNIQUE (id, age_rating)",
+    "communities.communities_index_policy_valid | CHECK ((index_policy = ANY (ARRAY['default'::text, 'noindex'::text])))",
+    "communities.communities_language_format | CHECK ((language ~ '^[a-z]{2,3}(-[A-Z]{2})?$'::text))",
+    "communities.communities_members_count_consistent | CHECK ((((members_count IS NULL) AND (members_count_source IS NULL) AND (members_count_at IS NULL)) OR ((members_count IS NOT NULL) AND (members_count >= 0) AND (members_count_source IS NOT NULL) AND ((char_length(btrim(members_count_source)) >= 1) AND (char_length(btrim(members_count_source)) <= 40)) AND (members_count_at IS NOT NULL))))",
+    "communities.communities_normalized_telegram_url_key | UNIQUE (normalized_telegram_url)",
+    "communities.communities_normalized_url_matches_username | CHECK ((normalized_telegram_url = ('https://t.me/'::text || telegram_username)))",
+    "communities.communities_pkey | PRIMARY KEY (id)",
+    "communities.communities_published_has_published_at | CHECK (((status <> 'published'::text) OR (published_at IS NOT NULL)))",
+    "communities.communities_published_has_reviewed_age_rating | CHECK (((status <> 'published'::text) OR (age_rating_reviewed_at IS NOT NULL)))",
+    "communities.communities_published_one_primary | TRIGGER DEFERRABLE INITIALLY DEFERRED",
+    "communities.communities_slug_format | CHECK (((slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text) AND (char_length(slug) <= 80)))",
+    "communities.communities_slug_key | UNIQUE (slug)",
+    "communities.communities_slug_not_reserved | CHECK ((slug <> ALL (ARRAY['admin'::text, 'adultos'::text, 'api'::text, 'app'::text, 'assets'::text, 'buscar'::text, 'busca'::text, 'canais'::text, 'canal'::text, 'categoria'::text, 'categorias'::text, 'conta'::text, 'contato'::text, 'denunciar'::text, 'enviar'::text, 'grupos'::text, 'grupo'::text, 'login'::text, 'logout'::text, 'moderacao'::text, 'politica-de-privacidade'::text, 'privacidade'::text, 'robots'::text, 'sitemap'::text, 'sobre'::text, 'static'::text, 'termos'::text, 'next'::text, '_next'::text])))",
+    "communities.communities_status_valid | CHECK ((status = ANY (ARRAY['pending'::text, 'published'::text, 'rejected'::text, 'archived'::text, 'suspended'::text])))",
+    "communities.communities_synthetic_never_published | CHECK ((NOT (is_synthetic AND (status = 'published'::text))))",
+    "communities.communities_telegram_username_format | CHECK ((telegram_username ~ '^[a-z0-9_]{5,32}$'::text))",
+    "communities.communities_title_length | CHECK (((char_length(btrim(title)) >= 1) AND (char_length(btrim(title)) <= 120)))",
+    "communities.communities_type_valid | CHECK ((type = ANY (ARRAY['group'::text, 'channel'::text])))",
+    "communities.communities_verification_status_valid | CHECK ((verification_status = ANY (ARRAY['unknown'::text, 'active'::text, 'invalid'::text])))",
+    "community_categories.community_categories_category_fk | FOREIGN KEY (category_id, age_rating) REFERENCES categories(id, age_scope) ON DELETE RESTRICT DEFERRABLE INITIALLY DEFERRED",
+    "community_categories.community_categories_community_fk | FOREIGN KEY (community_id, age_rating) REFERENCES communities(id, age_rating) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED",
+    "community_categories.community_categories_pkey | PRIMARY KEY (community_id, category_id)",
+    "community_categories.community_categories_published_one_primary | TRIGGER DEFERRABLE INITIALLY DEFERRED",
+    "community_change_pending.community_change_pending_community_id_communities_id_fk | FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE RESTRICT",
+    "community_change_pending.community_change_pending_kind_valid | CHECK ((kind = ANY (ARRAY['status'::text, 'age_rating'::text])))",
+    "community_change_pending.community_change_pending_one_per_kind | UNIQUE (community_id, kind)",
+    "community_change_pending.community_change_pending_pkey | PRIMARY KEY (id)",
+    "community_change_pending.community_change_pending_settle | TRIGGER DEFERRABLE INITIALLY DEFERRED",
+    "community_change_pending.community_change_pending_values_differ | CHECK ((from_value <> to_value))",
+    "moderation_events.moderation_events_action_valid | CHECK ((action = ANY (ARRAY['approve'::text, 'reject'::text, 'suspend'::text, 'restore'::text, 'archive'::text, 'confirm_age_rating'::text, 'reclassify_age'::text, 'move_category'::text, 'change_slug'::text])))",
+    "moderation_events.moderation_events_category_id_categories_id_fk | FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE RESTRICT",
+    "moderation_events.moderation_events_community_id_communities_id_fk | FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE RESTRICT",
+    "moderation_events.moderation_events_exactly_one_target | CHECK ((num_nonnulls(community_id, category_id) = 1))",
+    "moderation_events.moderation_events_pkey | PRIMARY KEY (id)",
+    "moderation_events.moderation_events_reason_valid | CHECK (((reason_code IS NULL) OR (reason_code = ANY (ARRAY['policy_violation'::text, 'adult_content'::text, 'illegal_content'::text, 'spam'::text, 'duplicate'::text, 'invalid_link'::text, 'inactive'::text, 'owner_request'::text, 'other'::text]))))",
+    "moderation_events.moderation_events_values_length | CHECK ((((from_value IS NULL) OR (char_length(from_value) <= 120)) AND ((to_value IS NULL) OR (char_length(to_value) <= 120))))",
+    "reports.reports_community_id_communities_id_fk | FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE RESTRICT",
+    "reports.reports_contact_format | CHECK (((reporter_contact IS NULL) OR (((char_length(reporter_contact) >= 3) AND (char_length(reporter_contact) <= 254)) AND (reporter_contact ~ '^[^@[:space:]]+@[^@[:space:]]+$'::text))))",
+    "reports.reports_details_length | CHECK (((details IS NULL) OR (char_length(details) <= 1000)))",
+    "reports.reports_grave_reason_has_legal_hold | CHECK (((reason <> ALL (ARRAY['illegal'::text, 'minors'::text, 'non_consensual_intimate'::text])) OR legal_hold))",
+    "reports.reports_pkey | PRIMARY KEY (id)",
+    "reports.reports_purged_contact_is_null | CHECK (((reporter_contact_purged_at IS NULL) OR (reporter_contact IS NULL)))",
+    "reports.reports_reason_valid | CHECK ((reason = ANY (ARRAY['dead_link'::text, 'illegal'::text, 'minors'::text, 'non_consensual_intimate'::text, 'wrong_age_rating'::text, 'fraud'::text, 'spam'::text, 'copyright'::text, 'other'::text])))",
+    "reports.reports_resolution_note_length | CHECK (((resolution_note IS NULL) OR (char_length(resolution_note) <= 500)))",
+    "reports.reports_resolved_at_matches_status | CHECK (((status = ANY (ARRAY['actioned'::text, 'dismissed'::text])) = (resolved_at IS NOT NULL)))",
+    "reports.reports_status_valid | CHECK ((status = ANY (ARRAY['open'::text, 'reviewing'::text, 'actioned'::text, 'dismissed'::text])))",
+    "slug_redirects.slug_redirects_category_id_categories_id_fk | FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE RESTRICT",
+    "slug_redirects.slug_redirects_community_id_communities_id_fk | FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE RESTRICT",
+    "slug_redirects.slug_redirects_entity_type_old_slug_key | UNIQUE (entity_type, old_slug)",
+    "slug_redirects.slug_redirects_entity_type_valid | CHECK ((entity_type = ANY (ARRAY['community'::text, 'category'::text])))",
+    "slug_redirects.slug_redirects_pkey | PRIMARY KEY (id)",
+    "slug_redirects.slug_redirects_slug_format | CHECK (((old_slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text) AND (char_length(old_slug) <= 80)))",
+    "slug_redirects.slug_redirects_slug_not_reserved | CHECK ((old_slug <> ALL (ARRAY['admin'::text, 'adultos'::text, 'api'::text, 'app'::text, 'assets'::text, 'buscar'::text, 'busca'::text, 'canais'::text, 'canal'::text, 'categoria'::text, 'categorias'::text, 'conta'::text, 'contato'::text, 'denunciar'::text, 'enviar'::text, 'grupos'::text, 'grupo'::text, 'login'::text, 'logout'::text, 'moderacao'::text, 'politica-de-privacidade'::text, 'privacidade'::text, 'robots'::text, 'sitemap'::text, 'sobre'::text, 'static'::text, 'termos'::text, 'next'::text, '_next'::text])))",
+    "slug_redirects.slug_redirects_target_matches_type | CHECK ((((entity_type = 'community'::text) AND (community_id IS NOT NULL) AND (category_id IS NULL)) OR ((entity_type = 'category'::text) AND (category_id IS NOT NULL) AND (community_id IS NULL))))",
+    "submission_categories.submission_categories_category_id_categories_id_fk | FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE RESTRICT",
+    "submission_categories.submission_categories_pkey | PRIMARY KEY (submission_id, category_id)",
+    "submission_categories.submission_categories_submission_id_submissions_id_fk | FOREIGN KEY (submission_id) REFERENCES submissions(id) ON DELETE CASCADE",
+    "submissions.submissions_community_id_communities_id_fk | FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE RESTRICT",
+    "submissions.submissions_community_only_when_approved | CHECK (((status = 'approved'::text) = (community_id IS NOT NULL)))",
+    "submissions.submissions_contact_format | CHECK (((contact IS NULL) OR (((char_length(contact) >= 3) AND (char_length(contact) <= 254)) AND (contact ~ '^[^@[:space:]]+@[^@[:space:]]+$'::text))))",
+    "submissions.submissions_description_length | CHECK (((description IS NULL) OR (char_length(description) <= 2000)))",
+    "submissions.submissions_language_format | CHECK ((language ~ '^[a-z]{2,3}(-[A-Z]{2})?$'::text))",
+    "submissions.submissions_normalized_url_matches_username | CHECK ((normalized_telegram_url = ('https://t.me/'::text || telegram_username)))",
+    "submissions.submissions_pkey | PRIMARY KEY (id)",
+    "submissions.submissions_proposed_age_rating_valid | CHECK ((proposed_age_rating = ANY (ARRAY['general'::text, 'adult'::text])))",
+    "submissions.submissions_purged_contact_is_null | CHECK (((contact_purged_at IS NULL) OR (contact IS NULL)))",
+    "submissions.submissions_raw_url_length | CHECK (((char_length(raw_telegram_url) >= 1) AND (char_length(raw_telegram_url) <= 300)))",
+    "submissions.submissions_rejection_reason_valid | CHECK ((((status = 'rejected'::text) AND ((rejection_reason IS NULL) OR (rejection_reason = ANY (ARRAY['policy'::text, 'invalid_link'::text, 'not_public'::text, 'wrong_type'::text, 'low_quality'::text, 'other'::text])))) OR ((status <> 'rejected'::text) AND (rejection_reason IS NULL))))",
+    "submissions.submissions_reviewed_at_matches_status | CHECK (((status = 'received'::text) = (reviewed_at IS NULL)))",
+    "submissions.submissions_status_valid | CHECK ((status = ANY (ARRAY['received'::text, 'approved'::text, 'rejected'::text, 'duplicate'::text, 'spam'::text])))",
+    "submissions.submissions_suggested_category_length | CHECK (((suggested_category_name IS NULL) OR ((char_length(btrim(suggested_category_name)) >= 1) AND (char_length(btrim(suggested_category_name)) <= 80))))",
+    "submissions.submissions_telegram_username_format | CHECK ((telegram_username ~ '^[a-z0-9_]{5,32}$'::text))",
+    "submissions.submissions_title_length | CHECK (((char_length(btrim(title)) >= 1) AND (char_length(btrim(title)) <= 120)))",
+    "submissions.submissions_type_valid | CHECK ((type = ANY (ARRAY['group'::text, 'channel'::text])))",
+    "verification_logs.verification_logs_community_id_communities_id_fk | FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE RESTRICT",
+    "verification_logs.verification_logs_evidence_length | CHECK (((evidence_summary IS NULL) OR (char_length(evidence_summary) <= 280)))",
+    "verification_logs.verification_logs_method_valid | CHECK ((method = ANY (ARRAY['manual'::text, 'format_check'::text])))",
+    "verification_logs.verification_logs_outcome_valid | CHECK ((outcome = ANY (ARRAY['active'::text, 'invalid'::text, 'unknown'::text, 'error'::text])))",
+    "verification_logs.verification_logs_pkey | PRIMARY KEY (id)"
+  ],
+  "roles": {
+    "megagrupos_app_admin": {
+      "superuser": false,
+      "createDb": false,
+      "createRole": false,
+      "replication": false,
+      "bypassRls": false,
+      "inherit": false
+    },
+    "megagrupos_app_public": {
+      "superuser": false,
+      "createDb": false,
+      "createRole": false,
+      "replication": false,
+      "bypassRls": false,
+      "inherit": false
+    },
+    "megagrupos_definer": {
+      "superuser": false,
+      "createDb": false,
+      "createRole": false,
+      "replication": false,
+      "bypassRls": false,
+      "inherit": false
+    }
+  },
+  "schemaAcl": [
+    "megagrupos_app_admin:USAGE",
+    "megagrupos_app_public:USAGE",
+    "megagrupos_definer:USAGE"
+  ],
+  "databasePublicPrivileges": [
+    "CONNECT"
+  ]
+}
