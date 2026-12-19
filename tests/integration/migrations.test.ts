@@ -85,7 +85,7 @@ describe("migrations on a disposable database", () => {
   it("creates exactly the catalog tables, with no leftovers", async () => {
     await runMigrations(disposable.db);
     const result = await disposable.pool.query<{ table_name: string }>(
-      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name",
+      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name",
     );
     expect(result.rows.map((row) => row.table_name)).toEqual([
       "categories",
@@ -98,6 +98,15 @@ describe("migrations on a disposable database", () => {
       "submission_categories",
       "submissions",
       "verification_logs",
+    ]);
+    const views = await disposable.pool.query<{ table_name: string }>(
+      "SELECT table_name FROM information_schema.views WHERE table_schema = 'public' ORDER BY table_name",
+    );
+    expect(views.rows.map((row) => row.table_name)).toEqual([
+      "public_categories",
+      "public_communities",
+      "public_community_categories",
+      "public_slug_redirects",
     ]);
   });
 

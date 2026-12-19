@@ -43,6 +43,13 @@
       "when": 1797690786457,
       "tag": "0005_workflow_integrity",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797697881755,
+      "tag": "0006_security_roles_privileges",
+      "breakpoints": true
     }
   ]
 }
