@@ -1,0 +1,1017 @@
+{
+  "id": "da67a3c7-1cc8-4e7e-816a-f34a726d0e01",
+  "prevId": "6159786d-0490-4fdd-abdb-0d3bac584b8f",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.categories": {
+      "name": "categories",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "name": "categories_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "age_scope": {
+          "name": "age_scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "index_policy": {
+          "name": "index_policy",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'default'"
+        },
+        "meta_title": {
+          "name": "meta_title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "meta_description": {
+          "name": "meta_description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "h1": {
+          "name": "h1",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "intro_text": {
+          "name": "intro_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "categories_parent_position_idx": {
+          "name": "categories_parent_position_idx",
+          "columns": [
+            {
+              "expression": "parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "position",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "categories_scope_status_idx": {
+          "name": "categories_scope_status_idx",
+          "columns": [
+            {
+              "expression": "age_scope",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "categories_parent_scope_fk": {
+          "name": "categories_parent_scope_fk",
+          "tableFrom": "categories",
+          "columnsFrom": [
+            "parent_id",
+            "age_scope"
+          ],
+          "tableTo": "categories",
+          "columnsTo": [
+            "id",
+            "age_scope"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "categories_slug_key": {
+          "name": "categories_slug_key",
+          "columns": [
+            "slug"
+          ],
+          "nullsNotDistinct": false
+        },
+        "categories_id_age_scope_key": {
+          "name": "categories_id_age_scope_key",
+          "columns": [
+            "id",
+            "age_scope"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "categories_not_own_parent": {
+          "name": "categories_not_own_parent",
+          "value": "\"categories\".\"parent_id\" IS NULL OR \"categories\".\"parent_id\" <> \"categories\".\"id\""
+        },
+        "categories_slug_format": {
+          "name": "categories_slug_format",
+          "value": "slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length(slug) <= 80"
+        },
+        "categories_slug_not_reserved": {
+          "name": "categories_slug_not_reserved",
+          "value": "slug NOT IN ('admin', 'adultos', 'api', 'app', 'assets', 'buscar', 'busca', 'canais', 'canal', 'categoria', 'categorias', 'conta', 'contato', 'denunciar', 'enviar', 'grupos', 'grupo', 'login', 'logout', 'moderacao', 'politica-de-privacidade', 'privacidade', 'robots', 'sitemap', 'sobre', 'static', 'termos', 'next', '_next')"
+        },
+        "categories_name_length": {
+          "name": "categories_name_length",
+          "value": "char_length(btrim(\"categories\".\"name\")) BETWEEN 1 AND 80"
+        },
+        "categories_description_length": {
+          "name": "categories_description_length",
+          "value": "\"categories\".\"description\" IS NULL OR char_length(\"categories\".\"description\") <= 1000"
+        },
+        "categories_age_scope_valid": {
+          "name": "categories_age_scope_valid",
+          "value": "age_scope IN ('general', 'adult')"
+        },
+        "categories_status_valid": {
+          "name": "categories_status_valid",
+          "value": "status IN ('draft', 'published', 'hidden')"
+        },
+        "categories_index_policy_valid": {
+          "name": "categories_index_policy_valid",
+          "value": "index_policy IN ('default', 'noindex')"
+        },
+        "categories_meta_lengths": {
+          "name": "categories_meta_lengths",
+          "value": "(\"categories\".\"meta_title\" IS NULL OR char_length(\"categories\".\"meta_title\") <= 120)\n        AND (\"categories\".\"meta_description\" IS NULL OR char_length(\"categories\".\"meta_description\") <= 320)\n        AND (\"categories\".\"h1\" IS NULL OR char_length(\"categories\".\"h1\") <= 120)\n        AND (\"categories\".\"intro_text\" IS NULL OR char_length(\"categories\".\"intro_text\") <= 2000)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.communities": {
+      "name": "communities",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "name": "communities_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "telegram_username": {
+          "name": "telegram_username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "normalized_telegram_url": {
+          "name": "normalized_telegram_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "language": {
+          "name": "language",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pt-BR'"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "age_rating": {
+          "name": "age_rating",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'general'"
+        },
+        "age_rating_reviewed_at": {
+          "name": "age_rating_reviewed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "index_policy": {
+          "name": "index_policy",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'default'"
+        },
+        "verification_status": {
+          "name": "verification_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'unknown'"
+        },
+        "last_verified_at": {
+          "name": "last_verified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "members_count": {
+          "name": "members_count",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "members_count_source": {
+          "name": "members_count_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "members_count_at": {
+          "name": "members_count_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_synthetic": {
+          "name": "is_synthetic",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "communities_general_listing_idx": {
+          "name": "communities_general_listing_idx",
+          "columns": [
+            {
+              "expression": "type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "published_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"communities\".\"status\" = 'published' AND \"communities\".\"age_rating\" = 'general'",
+          "concurrently": false
+        },
+        "communities_adult_listing_idx": {
+          "name": "communities_adult_listing_idx",
+          "columns": [
+            {
+              "expression": "type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "published_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"communities\".\"status\" = 'published' AND \"communities\".\"age_rating\" = 'adult'",
+          "concurrently": false
+        },
+        "communities_moderation_queue_idx": {
+          "name": "communities_moderation_queue_idx",
+          "columns": [
+            {
+              "expression": "age_rating",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "communities_slug_key": {
+          "name": "communities_slug_key",
+          "columns": [
+            "slug"
+          ],
+          "nullsNotDistinct": false
+        },
+        "communities_normalized_telegram_url_key": {
+          "name": "communities_normalized_telegram_url_key",
+          "columns": [
+            "normalized_telegram_url"
+          ],
+          "nullsNotDistinct": false
+        },
+        "communities_id_age_rating_key": {
+          "name": "communities_id_age_rating_key",
+          "columns": [
+            "id",
+            "age_rating"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "communities_type_valid": {
+          "name": "communities_type_valid",
+          "value": "type IN ('group', 'channel')"
+        },
+        "communities_status_valid": {
+          "name": "communities_status_valid",
+          "value": "status IN ('pending', 'published', 'rejected', 'archived', 'suspended')"
+        },
+        "communities_age_rating_valid": {
+          "name": "communities_age_rating_valid",
+          "value": "age_rating IN ('general', 'adult')"
+        },
+        "communities_index_policy_valid": {
+          "name": "communities_index_policy_valid",
+          "value": "index_policy IN ('default', 'noindex')"
+        },
+        "communities_verification_status_valid": {
+          "name": "communities_verification_status_valid",
+          "value": "verification_status IN ('unknown', 'active', 'invalid')"
+        },
+        "communities_slug_format": {
+          "name": "communities_slug_format",
+          "value": "slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length(slug) <= 80"
+        },
+        "communities_slug_not_reserved": {
+          "name": "communities_slug_not_reserved",
+          "value": "slug NOT IN ('admin', 'adultos', 'api', 'app', 'assets', 'buscar', 'busca', 'canais', 'canal', 'categoria', 'categorias', 'conta', 'contato', 'denunciar', 'enviar', 'grupos', 'grupo', 'login', 'logout', 'moderacao', 'politica-de-privacidade', 'privacidade', 'robots', 'sitemap', 'sobre', 'static', 'termos', 'next', '_next')"
+        },
+        "communities_title_length": {
+          "name": "communities_title_length",
+          "value": "char_length(btrim(\"communities\".\"title\")) BETWEEN 1 AND 120"
+        },
+        "communities_description_length": {
+          "name": "communities_description_length",
+          "value": "\"communities\".\"description\" IS NULL OR char_length(\"communities\".\"description\") <= 2000"
+        },
+        "communities_telegram_username_format": {
+          "name": "communities_telegram_username_format",
+          "value": "telegram_username ~ '^[a-z0-9_]{5,32}$'"
+        },
+        "communities_normalized_url_matches_username": {
+          "name": "communities_normalized_url_matches_username",
+          "value": "normalized_telegram_url = 'https://t.me/' || telegram_username"
+        },
+        "communities_language_format": {
+          "name": "communities_language_format",
+          "value": "\"communities\".\"language\" ~ '^[a-z]{2,3}(-[A-Z]{2})?$'"
+        },
+        "communities_members_count_consistent": {
+          "name": "communities_members_count_consistent",
+          "value": "(\"communities\".\"members_count\" IS NULL AND \"communities\".\"members_count_source\" IS NULL AND \"communities\".\"members_count_at\" IS NULL)\n        OR (\"communities\".\"members_count\" IS NOT NULL AND \"communities\".\"members_count\" >= 0 AND \"communities\".\"members_count_source\" IS NOT NULL\n            AND char_length(btrim(\"communities\".\"members_count_source\")) BETWEEN 1 AND 40\n            AND \"communities\".\"members_count_at\" IS NOT NULL)"
+        },
+        "communities_published_has_published_at": {
+          "name": "communities_published_has_published_at",
+          "value": "\"communities\".\"status\" <> 'published' OR \"communities\".\"published_at\" IS NOT NULL"
+        },
+        "communities_published_has_reviewed_age_rating": {
+          "name": "communities_published_has_reviewed_age_rating",
+          "value": "\"communities\".\"status\" <> 'published' OR \"communities\".\"age_rating_reviewed_at\" IS NOT NULL"
+        },
+        "communities_adult_only_synthetic": {
+          "name": "communities_adult_only_synthetic",
+          "value": "\"communities\".\"age_rating\" <> 'adult' OR \"communities\".\"is_synthetic\""
+        },
+        "communities_synthetic_never_published": {
+          "name": "communities_synthetic_never_published",
+          "value": "NOT (\"communities\".\"is_synthetic\" AND \"communities\".\"status\" = 'published')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.community_categories": {
+      "name": "community_categories",
+      "schema": "",
+      "columns": {
+        "community_id": {
+          "name": "community_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "age_rating": {
+          "name": "age_rating",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_primary": {
+          "name": "is_primary",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "community_categories_one_primary_idx": {
+          "name": "community_categories_one_primary_idx",
+          "columns": [
+            {
+              "expression": "community_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"community_categories\".\"is_primary\"",
+          "concurrently": false
+        },
+        "community_categories_category_idx": {
+          "name": "community_categories_category_idx",
+          "columns": [
+            {
+              "expression": "category_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "community_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "community_categories_community_fk": {
+          "name": "community_categories_community_fk",
+          "tableFrom": "community_categories",
+          "columnsFrom": [
+            "community_id",
+            "age_rating"
+          ],
+          "tableTo": "communities",
+          "columnsTo": [
+            "id",
+            "age_rating"
+          ],
+          "onUpdate": "cascade",
+          "onDelete": "cascade"
+        },
+        "community_categories_category_fk": {
+          "name": "community_categories_category_fk",
+          "tableFrom": "community_categories",
+          "columnsFrom": [
+            "category_id",
+            "age_rating"
+          ],
+          "tableTo": "categories",
+          "columnsTo": [
+            "id",
+            "age_scope"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "community_categories_pkey": {
+          "name": "community_categories_pkey",
+          "columns": [
+            "community_id",
+            "category_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.moderation_events": {
+      "name": "moderation_events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "name": "moderation_events_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_value": {
+          "name": "from_value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "to_value": {
+          "name": "to_value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason_code": {
+          "name": "reason_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "moderation_events_community_idx": {
+          "name": "moderation_events_community_idx",
+          "columns": [
+            {
+              "expression": "community_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "moderation_events_category_idx": {
+          "name": "moderation_events_category_idx",
+          "columns": [
+            {
+              "expression": "category_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "moderation_events_community_id_communities_id_fk": {
+          "name": "moderation_events_community_id_communities_id_fk",
+          "tableFrom": "moderation_events",
+          "columnsFrom": [
+            "community_id"
+          ],
+          "tableTo": "communities",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "moderation_events_category_id_categories_id_fk": {
+          "name": "moderation_events_category_id_categories_id_fk",
+          "tableFrom": "moderation_events",
+          "columnsFrom": [
+            "category_id"
+          ],
+          "tableTo": "categories",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "moderation_events_exactly_one_target": {
+          "name": "moderation_events_exactly_one_target",
+          "value": "num_nonnulls(\"moderation_events\".\"community_id\", \"moderation_events\".\"category_id\") = 1"
+        },
+        "moderation_events_action_valid": {
+          "name": "moderation_events_action_valid",
+          "value": "action IN ('approve', 'reject', 'suspend', 'restore', 'archive', 'confirm_age_rating', 'reclassify_age', 'move_category', 'change_slug')"
+        },
+        "moderation_events_reason_valid": {
+          "name": "moderation_events_reason_valid",
+          "value": "reason_code IS NULL OR reason_code IN ('policy_violation', 'adult_content', 'illegal_content', 'spam', 'duplicate', 'invalid_link', 'inactive', 'owner_request', 'other')"
+        },
+        "moderation_events_values_length": {
+          "name": "moderation_events_values_length",
+          "value": "(\"moderation_events\".\"from_value\" IS NULL OR char_length(\"moderation_events\".\"from_value\") <= 120)\n        AND (\"moderation_events\".\"to_value\" IS NULL OR char_length(\"moderation_events\".\"to_value\") <= 120)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.slug_redirects": {
+      "name": "slug_redirects",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "name": "slug_redirects_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public",
+            "type": "always"
+          }
+        },
+        "entity_type": {
+          "name": "entity_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "old_slug": {
+          "name": "old_slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "slug_redirects_community_idx": {
+          "name": "slug_redirects_community_idx",
+          "columns": [
+            {
+              "expression": "community_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "slug_redirects_category_idx": {
+          "name": "slug_redirects_category_idx",
+          "columns": [
+            {
+              "expression": "category_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "slug_redirects_community_id_communities_id_fk": {
+          "name": "slug_redirects_community_id_communities_id_fk",
+          "tableFrom": "slug_redirects",
+          "columnsFrom": [
+            "community_id"
+          ],
+          "tableTo": "communities",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "slug_redirects_category_id_categories_id_fk": {
+          "name": "slug_redirects_category_id_categories_id_fk",
+          "tableFrom": "slug_redirects",
+          "columnsFrom": [
+            "category_id"
+          ],
+          "tableTo": "categories",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "slug_redirects_entity_type_old_slug_key": {
+          "name": "slug_redirects_entity_type_old_slug_key",
+          "columns": [
+            "entity_type",
+            "old_slug"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "slug_redirects_entity_type_valid": {
+          "name": "slug_redirects_entity_type_valid",
+          "value": "entity_type IN ('community', 'category')"
+        },
+        "slug_redirects_target_matches_type": {
+          "name": "slug_redirects_target_matches_type",
+          "value": "(\"slug_redirects\".\"entity_type\" = 'community' AND \"slug_redirects\".\"community_id\" IS NOT NULL AND \"slug_redirects\".\"category_id\" IS NULL)\n        OR (\"slug_redirects\".\"entity_type\" = 'category' AND \"slug_redirects\".\"category_id\" IS NOT NULL AND \"slug_redirects\".\"community_id\" IS NULL)"
+        },
+        "slug_redirects_slug_format": {
+          "name": "slug_redirects_slug_format",
+          "value": "old_slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length(old_slug) <= 80"
+        },
+        "slug_redirects_slug_not_reserved": {
+          "name": "slug_redirects_slug_not_reserved",
+          "value": "old_slug NOT IN ('admin', 'adultos', 'api', 'app', 'assets', 'buscar', 'busca', 'canais', 'canal', 'categoria', 'categorias', 'conta', 'contato', 'denunciar', 'enviar', 'grupos', 'grupo', 'login', 'logout', 'moderacao', 'politica-de-privacidade', 'privacidade', 'robots', 'sitemap', 'sobre', 'static', 'termos', 'next', '_next')"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

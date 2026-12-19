@@ -82,7 +82,7 @@ describe("migrations on a disposable database", () => {
     expect(Number(result.rows[0]?.sim)).toBeGreaterThan(0);
   });
 
-  it("creates exactly the catalog core tables, with no leftovers", async () => {
+  it("creates exactly the catalog tables, with no leftovers", async () => {
     await runMigrations(disposable.db);
     const result = await disposable.pool.query<{ table_name: string }>(
       "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name",
@@ -91,15 +91,22 @@ describe("migrations on a disposable database", () => {
       "categories",
       "communities",
       "community_categories",
+      "moderation_events",
+      "slug_redirects",
     ]);
   });
 
-  it("is purely additive: no table is dropped or truncated by migration SQL", () => {
+  it("is purely additive: no migration statement drops, truncates or deletes anything", () => {
     for (const entry of readJournal().entries) {
-      const sql = readFileSync(`${migrationsFolder}/${entry.tag}.sql`, "utf8");
-      expect(sql, entry.tag).not.toMatch(
-        /\b(DROP\s+(TABLE|SCHEMA|DATABASE|COLUMN)|TRUNCATE|DELETE\s+FROM)\b/i,
+      const sql = readFileSync(`${migrationsFolder}/${entry.tag}.sql`, "utf8").replace(
+        /^\s*--.*$/gm,
+        "",
       );
+      for (const statement of sql.split("--> statement-breakpoint")) {
+        const text = statement.trim();
+        expect(text, entry.tag).not.toMatch(/^(DROP|TRUNCATE|DELETE|UPDATE)\b/i);
+        expect(text, entry.tag).not.toMatch(/^ALTER\s+TABLE[\s\S]*\bDROP\b/i);
+      }
     }
   });
 });

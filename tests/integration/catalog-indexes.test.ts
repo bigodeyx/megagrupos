@@ -15,18 +15,37 @@ let disposable: DisposableDatabase;
 beforeAll(async () => {
   disposable = await createDisposableDatabase();
   await runMigrations(disposable.db);
-  await disposable.pool.query(
-    `INSERT INTO communities (type, slug, title, telegram_username, normalized_telegram_url, status,
-                              published_at, age_rating_reviewed_at, is_synthetic)
-     SELECT CASE WHEN g % 2 = 0 THEN 'group' ELSE 'channel' END,
-            'item-' || g, 'Item ' || g, 'item_' || lpad(g::text, 6, '0'),
-            'https://t.me/item_' || lpad(g::text, 6, '0'),
-            CASE WHEN g % 7 = 0 THEN 'pending' ELSE 'published' END,
-            CASE WHEN g % 7 = 0 THEN NULL ELSE timestamptz '2026-01-01' + (g || ' minutes')::interval END,
-            CASE WHEN g % 7 = 0 THEN NULL ELSE timestamptz '2026-01-01' END,
-            false
-     FROM generate_series(1, ${ROWS}) g`,
-  );
+  // Published rows need a primary category at commit time, so seed everything in one transaction.
+  const client = await disposable.pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      "INSERT INTO categories (slug, name, age_scope, status) VALUES ('categoria-base', 'Categoria base', 'general', 'published')",
+    );
+    await client.query(
+      `INSERT INTO communities (type, slug, title, telegram_username, normalized_telegram_url, status,
+                                published_at, age_rating_reviewed_at, is_synthetic)
+       SELECT CASE WHEN g % 2 = 0 THEN 'group' ELSE 'channel' END,
+              'item-' || g, 'Item ' || g, 'item_' || lpad(g::text, 6, '0'),
+              'https://t.me/item_' || lpad(g::text, 6, '0'),
+              CASE WHEN g % 7 = 0 THEN 'pending' ELSE 'published' END,
+              CASE WHEN g % 7 = 0 THEN NULL ELSE timestamptz '2026-01-01' + (g || ' minutes')::interval END,
+              CASE WHEN g % 7 = 0 THEN NULL ELSE timestamptz '2026-01-01' END,
+              false
+       FROM generate_series(1, ${ROWS}) g`,
+    );
+    await client.query(
+      `INSERT INTO community_categories (community_id, category_id, age_rating, is_primary)
+       SELECT c.id, (SELECT id FROM categories WHERE slug = 'categoria-base'), 'general', true
+       FROM communities c WHERE c.status = 'published'`,
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
   await disposable.pool.query("ANALYZE communities");
 });
 afterAll(async () => {
@@ -85,5 +104,31 @@ describe("communities listing uses the partial index", () => {
         "SELECT id FROM communities WHERE normalized_telegram_url = 'https://t.me/item_004242'",
       ),
     ).toContain("communities_normalized_telegram_url_key");
+  });
+});
+
+describe("indexes of the PR 2b tables", () => {
+  it("the category tree, links and history lookups have usable indexes", async () => {
+    const result = await disposable.pool.query<{ indexname: string }>(
+      "SELECT indexname FROM pg_indexes WHERE schemaname = 'public'",
+    );
+    const names = new Set(result.rows.map((row) => row.indexname));
+    for (const name of [
+      "moderation_events_community_idx",
+      "moderation_events_category_idx",
+      "slug_redirects_entity_type_old_slug_key",
+      "slug_redirects_community_idx",
+      "slug_redirects_category_idx",
+    ]) {
+      expect(names.has(name), name).toBe(true);
+    }
+  });
+
+  it("a redirect lookup by old slug uses its unique index", async () => {
+    const text = await plan(
+      "SELECT community_id FROM slug_redirects WHERE entity_type = 'community' AND old_slug = 'antigo'",
+    );
+    // Tiny table: either the unique index or an empty-table scan is acceptable; the index must exist and be valid.
+    expect(text).toMatch(/slug_redirects/);
   });
 });

@@ -52,6 +52,39 @@ function communityValues(overrides: Row = {}): Row {
   };
 }
 
+/** Inserts a community plus its primary category link in ONE transaction (needed to publish). */
+async function insertPublished(overrides: Row = {}): Promise<Row> {
+  const category = await insertCategory();
+  const client = await disposable.pool.connect();
+  try {
+    await client.query("BEGIN");
+    const values = communityValues({
+      is_synthetic: false,
+      status: "published",
+      published_at: new Date(),
+      age_rating_reviewed_at: new Date(),
+      ...overrides,
+    });
+    const columns = Object.keys(values);
+    const result = await client.query(
+      `INSERT INTO communities (${columns.join(", ")}) VALUES (${columns.map((_, i) => `$${i + 1}`).join(", ")}) RETURNING *`,
+      Object.values(values),
+    );
+    const row = result.rows[0] as Row;
+    await client.query(
+      "INSERT INTO community_categories (community_id, category_id, age_rating, is_primary) VALUES ($1, $2, $3, true)",
+      [row.id, category.id, row.age_rating],
+    );
+    await client.query("COMMIT");
+    return row;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 const insertCommunity = (overrides: Row = {}) => insert("communities", communityValues(overrides));
 
 function categoryValues(overrides: Row = {}): Row {
@@ -252,7 +285,7 @@ describe("communities: publication rules", () => {
   });
 
   it("accepts a real (non-synthetic) general community published with a reviewed age rating", async () => {
-    expect(await insertCommunity(publishable())).toMatchObject({ status: "published" });
+    expect(await insertPublished()).toMatchObject({ status: "published" });
   });
 
   it("requires published_at to publish", async () => {
@@ -283,7 +316,7 @@ describe("communities: publication rules", () => {
   });
 
   it("does not allow flipping a published real community to synthetic", async () => {
-    const real = await insertCommunity(publishable());
+    const real = await insertPublished();
     expect(
       await sqlState(
         disposable.pool.query("UPDATE communities SET is_synthetic = true WHERE id = $1", [
@@ -459,7 +492,7 @@ describe("community_categories: age scope integrity", () => {
     expect(await constraintOf(run)).toBe("community_categories_one_primary_idx");
   });
 
-  it("in this PR a reclassification needs the links removed first (no deferral yet)", async () => {
+  it("a reclassification that leaves the links behind is rejected at commit", async () => {
     const { community, category } = await pair("general", "general");
     await link(community.id, category.id, "general");
     const update = disposable.pool.query(
@@ -469,18 +502,14 @@ describe("community_categories: age scope integrity", () => {
     expect(await sqlState(update)).toBe(FOREIGN_KEY_VIOLATION);
   });
 
-  it("documents what PR 2a does NOT guarantee: a published community may have no primary category", async () => {
-    const row = await insertCommunity({
+  it("a published community without a primary category is rejected at commit (PR 2b)", async () => {
+    const run = insertCommunity({
       is_synthetic: false,
       status: "published",
       published_at: new Date(),
       age_rating_reviewed_at: new Date(),
     });
-    const links = await disposable.pool.query(
-      "SELECT 1 FROM community_categories WHERE community_id = $1",
-      [row.id],
-    );
-    expect(links.rowCount).toBe(0); // enforced only by the PR 2b constraint triggers
+    expect(await constraintOf(run)).toBe("communities_published_one_primary_category");
   });
 });
 
@@ -515,7 +544,7 @@ describe("schema structure", () => {
       confupdtype: string;
       confdeltype: string;
     }>(
-      "SELECT conname, confupdtype, confdeltype FROM pg_constraint WHERE contype = 'f' ORDER BY conname",
+      "SELECT conname, confupdtype, confdeltype FROM pg_constraint WHERE contype = 'f' AND conrelid::regclass::text IN ('categories', 'community_categories') ORDER BY conname",
     );
     expect(
       Object.fromEntries(result.rows.map((r) => [r.conname, `${r.confupdtype}${r.confdeltype}`])),
