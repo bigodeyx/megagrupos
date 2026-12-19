@@ -72,8 +72,10 @@ describe("disposable database cleanup", () => {
   it.each(["megagrupos_dev", "postgres", "template1", "template0"])(
     "refuses to create or drop the protected database %s",
     async (name) => {
+      // megagrupos_dev exists locally but not in CI, so compare the state before and after.
+      const existedBefore = await databaseExists(name);
       await expect(createDisposableDatabase({ name })).rejects.toThrow(/disposable/);
-      expect(await databaseExists(name)).toBe(true);
+      expect(await databaseExists(name)).toBe(existedBefore);
     },
   );
 });
