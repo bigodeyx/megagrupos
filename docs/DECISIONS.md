@@ -63,3 +63,9 @@ Decisões técnicas tomadas na implementação:
 - Limpeza dos bancos descartáveis: `drop()` idempotente que encerra todos os pools, remove o banco criado e reporta todas as falhas; falha parcial na criação limpa o que foi aberto; um banco só é removido se foi criado pela própria chamada (SQLSTATE 42P04 de nome já existente nunca leva a `DROP`). Nomes protegidos (`megagrupos_dev`, `postgres`, `template0`, `template1`) e o banco da URL de conexão são sempre recusados.
 - Causa de uma falha intermitente encontrada ao testar: `DROP DATABASE ... WITH (FORCE)` recebia "permissão negada para terminar o processo" (SQLSTATE 42501) quando um processo de autovacuum, de propriedade do superusuário, se conectava ao banco novo. A remoção passou a usar `DROP DATABASE` sem FORCE, com nova tentativa curta para 55006 e 42501. Resultado: 15 execuções seguidas da suíte de integração sem falhas e sem bancos sobrando.
 - Testes de migration independentes da ordem: cada teste usa seu próprio banco descartável.
+
+## Entrega 1 da etapa 2 concluída (2026-12-19)
+- PR #5 integrado na `main` por merge commit `380dea3` (head `a759ef1`); CI da `main` verde.
+- Entregue: PostgreSQL 17 local só em `localhost`, Drizzle, migration `0000_extensions` (pg_trgm, unaccent), bancos descartáveis protegidos, `db:ping` com falha para configuração insegura e CI com `postgres:17`.
+- Seção adulta continua desativada; nenhuma tabela de domínio, nenhum dado importado.
+- Próximo: plano da entrega 2 em `docs/STAGE-2-DELIVERY-2-PLAN.md`, aguardando revisão.
