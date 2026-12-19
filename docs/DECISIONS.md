@@ -118,3 +118,12 @@ Decisões técnicas tomadas na implementação:
 ## Validação experimental do mecanismo de eventos obrigatórios (PR #9)
 - Experimento descartável (banco `megagrupos_test_*`, script apagado, `megagrupos_dev` idêntico antes e depois): 37 de 37 verificações aprovadas para `community_change_pending` (mudança com evento, sem evento, evento sem mudança, valores incorretos, duas mudanças e reversão na mesma transação, tipos diferentes, rollback, tabela vazia após commit, concorrência com conexões reais e comportamento do constraint trigger deferido sobre a própria linha).
 - Correção de desenho: sob concorrência com o mesmo destino, o `UPDATE` da perdedora vira no-op e o evento dela é recusado (não "falha pela tabela de transições"). Falta testar `REPEATABLE READ`/`SERIALIZABLE` (erro `40001`) no PR 3b. Nada foi implementado.
+
+## Planejamento da entrega 3 concluído (2026-12-19)
+- PR #9 integrado na `main` por merge commit `5e8f989` (head `3b0588f`); CI da `main` verde. O plano da entrega 3 (`docs/STAGE-2-DELIVERY-3-PLAN.md`) está aprovado, com o mecanismo `community_change_pending` validado em experimento descartável (37 de 37 verificações).
+
+## Entrega 3a: domínio puro (PR separado)
+- `src/domain/`: `normalizeTelegramUrl` (erros tipados; `invalid` ou `outside_policy`), `generateSlug`/`slugCandidates`, tabelas de transição como dados (`states.ts`) e `resolveSlug` com isolamento entre escopos general/adult. Sem banco, sem rede, sem dependências novas e sem tabelas ou migrations.
+- Testes de arquitetura: nenhuma rota, ação de servidor, middleware, `proxy`, instrumentação ou `next.config` alcança `src/domain`, `src/services` ou `src/db` (grafo de importações, direto ou transitivo, com detector validado por projetos sintéticos); regra de ESLint como segunda camada em `src/app`. A camada de domínio é verificada como pura (só irmãos e dois arquivos de dados, sem `node:` nem I/O).
+- Revisões feitas pelos próprios testes: `tg://resolve?domain=` decodificava `%xx` e `+` silenciosamente (agora lê a consulta bruta e rejeita `%`); espaço interno virava `%20` e era classificado como codificação (agora `INVALID_CHARACTERS`).
+- O `community_change_pending` continua só no plano; entra no PR 3b com testes permanentes no PostgreSQL real.
