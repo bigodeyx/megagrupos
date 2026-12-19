@@ -95,3 +95,26 @@ Decisões técnicas tomadas na implementação:
 - Slugs: renomear grava o slug antigo automaticamente; slug histórico nunca é reutilizado, nem pelo próprio dono; comunidades e categorias têm espaços de slug separados. Colisões vivo×histórico são serializadas por bloqueio consultivo por (tipo, slug).
 - Limites conhecidos: um superusuário pode desabilitar triggers (a restrição por privilégios do papel da aplicação fica para a etapa de segurança); colisão de hash de 64 bits do bloqueio apenas serializa, sem afetar a correção; deadlocks entre renomeações cruzadas são resolvidos pelo PostgreSQL (uma transação falha e pode ser repetida).
 - Nenhuma funcionalidade pública de publicação deve ser ativada antes da revisão deste PR.
+
+## Entrega 2b concluída (2026-12-19)
+- PR #8 integrado na `main` por merge commit `6795d80` (head `4dec8d1`). Entregue: chaves compostas adiáveis, exatamente uma categoria principal sob concorrência, `updated_at` e profundidade por trigger, `moderation_events` e `slug_redirects` append-only e proteção contra colisão entre slugs vivos e históricos.
+- Pendências obrigatórias para as próximas etapas (revisão do ChatGPT):
+  1. A resolução de `slug_redirects` deve verificar o escopo etário atual da entidade e nunca redirecionar URL geral para conteúdo adulto.
+  2. Antes de habilitar qualquer função de moderação: autenticação, RBAC e identificação confiável do moderador (`actor_id` nulo só nesta etapa estrutural).
+  3. Na etapa de segurança: restringir os privilégios de `megagrupos_app` e impedir que a aplicação altere ou desabilite triggers e estruturas.
+- Próximo: plano da entrega 3 em `docs/STAGE-2-DELIVERY-3-PLAN.md`, aguardando revisão.
+
+## Revisão do plano da entrega 3 (PR #9)
+- Testes de URL em duas camadas: o normalizador decide sobre a entrada original; os `CHECK` do banco só validam valores já normalizados. Nem toda entrada rejeitada viola um `CHECK`.
+- Serviços da 3c inacessíveis por rotas; nenhuma decisão real de moderação ou de classificação etária antes de autenticação, RBAC e responsável identificado. `age_rating_reviewed_at` sozinho não comprova revisão humana.
+- Eventos de moderação obrigatórios e correspondentes (ação, entidade, valor anterior e novo, mesma transação via `txid`), uma mudança de estado por comunidade por transação; testes de ausência, evento incorreto, genérico e concorrência.
+- Retenção: 90 dias é proposta provisória, pendente de análise jurídica; três políticas separadas (contato de submissor, contato de denunciante, evidências de apuração) e `legal_hold` para denúncias graves, que exigem procedimento específico antes de operação pública.
+- Links do Telegram: aceitar só links públicos por username é decisão de produto; convites privados, mensagens e `/s/` ficam fora da v1 por política, não por invalidade. Comuns e colecionáveis permanecem distintos.
+- Adultos (+18) segue exclusivamente em megagrupos.com/adultos/, desativado; P1, P2 e P3 preservadas.
+
+## Eventos obrigatórios de moderação: desenho final do plano (PR #9)
+- O índice único parcial por (comunidade, txid) não garantia uma mudança por transação. Substituído por uma tabela auxiliar transitória `community_change_pending` (`UNIQUE (community_id, kind)`): cada mudança real de `status` ou `age_rating` cria um pendente; exatamente um evento o consome (ação, entidade, valores correspondentes); no commit o pendente deve estar consumido e é apagado. Mudança seguida de reversão, segunda mudança e evento reaproveitado são recusados; rollback não deixa resíduo. Implementação só no PR 3b; nada foi implementado ainda.
+
+## Validação experimental do mecanismo de eventos obrigatórios (PR #9)
+- Experimento descartável (banco `megagrupos_test_*`, script apagado, `megagrupos_dev` idêntico antes e depois): 37 de 37 verificações aprovadas para `community_change_pending` (mudança com evento, sem evento, evento sem mudança, valores incorretos, duas mudanças e reversão na mesma transação, tipos diferentes, rollback, tabela vazia após commit, concorrência com conexões reais e comportamento do constraint trigger deferido sobre a própria linha).
+- Correção de desenho: sob concorrência com o mesmo destino, o `UPDATE` da perdedora vira no-op e o evento dela é recusado (não "falha pela tabela de transições"). Falta testar `REPEATABLE READ`/`SERIALIZABLE` (erro `40001`) no PR 3b. Nada foi implementado.
