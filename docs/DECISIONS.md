@@ -111,3 +111,6 @@ Decisões técnicas tomadas na implementação:
 - Retenção: 90 dias é proposta provisória, pendente de análise jurídica; três políticas separadas (contato de submissor, contato de denunciante, evidências de apuração) e `legal_hold` para denúncias graves, que exigem procedimento específico antes de operação pública.
 - Links do Telegram: aceitar só links públicos por username é decisão de produto; convites privados, mensagens e `/s/` ficam fora da v1 por política, não por invalidade. Comuns e colecionáveis permanecem distintos.
 - Adultos (+18) segue exclusivamente em megagrupos.com/adultos/, desativado; P1, P2 e P3 preservadas.
+
+## Eventos obrigatórios de moderação: desenho final do plano (PR #9)
+- O índice único parcial por (comunidade, txid) não garantia uma mudança por transação. Substituído por uma tabela auxiliar transitória `community_change_pending` (`UNIQUE (community_id, kind)`): cada mudança real de `status` ou `age_rating` cria um pendente; exatamente um evento o consome (ação, entidade, valores correspondentes); no commit o pendente deve estar consumido e é apagado. Mudança seguida de reversão, segunda mudança e evento reaproveitado são recusados; rollback não deixa resíduo. Implementação só no PR 3b; nada foi implementado ainda.
