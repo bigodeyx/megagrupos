@@ -23,7 +23,7 @@ afterAll(async () => {
 const kit = createKit(() => disposable.pool, "e");
 const { one, tx, community, publishedCommunity, events, pendingCount } = kit;
 
-// The auxiliary table is transient: it must be empty whenever no transaction is open.
+// No row may wait for its event once a transaction ends (settled rows of finished transactions are inert).
 afterEach(async () => {
   expect(await pendingCount()).toBe(0);
 });
@@ -34,7 +34,7 @@ const insertEvent =
   "INSERT INTO moderation_events (community_id, action, from_value, to_value) VALUES ($1, $2, $3, $4)";
 
 describe("a change with its event", () => {
-  it("commits a status change and its event, leaving the auxiliary table empty", async () => {
+  it("commits a status change and its event, leaving nothing waiting", async () => {
     const c = await community();
     expect(
       await tx([
@@ -382,7 +382,12 @@ describe("rollback and the auxiliary table", () => {
       await client.query(setStatus("rejected"), [c.id]);
       expect(
         Number(
-          (await client.query("SELECT count(*)::int AS n FROM community_change_pending")).rows[0].n,
+          (
+            await client.query(
+              "SELECT count(*)::int AS n FROM community_change_pending WHERE community_id = $1",
+              [c.id],
+            )
+          ).rows[0].n,
         ),
       ).toBe(1);
       await client.query(REJECT_EVENT, [c.id]);
@@ -390,7 +395,7 @@ describe("rollback and the auxiliary table", () => {
     } finally {
       client.release();
     }
-    expect(await pendingCount()).toBe(0);
+    expect(await kit.pendingRowsFor(c.id)).toBe(0);
     expect(await events(c.id)).toEqual([]);
     expect((await one("SELECT status FROM communities WHERE id = $1", [c.id])).status).toBe(
       "pending",
@@ -480,6 +485,248 @@ describe("rollback and the auxiliary table", () => {
         [REJECT_EVENT, [c.id]],
       ]),
     ).toBeNull();
+  });
+});
+
+describe("SET CONSTRAINTS cannot exhaust the once-per-transaction guard (PR 11 review)", () => {
+  const toggle: [string][] = [["SET CONSTRAINTS ALL IMMEDIATE"], ["SET CONSTRAINTS ALL DEFERRED"]];
+
+  it("refuses a second status change after IMMEDIATE then DEFERRED, even with its event", async () => {
+    const c = await community();
+    const result = await tx([
+      [setStatus("rejected"), [c.id]],
+      [REJECT_EVENT, [c.id]],
+      ...toggle,
+      [setStatus("pending"), [c.id]],
+      [insertEvent, [c.id, "restore", "rejected", "pending"]],
+    ]);
+    expect(result).toEqual({ code: "23505", constraint: "community_change_pending_one_per_kind" });
+    expect(await events(c.id)).toEqual([]);
+    expect((await one("SELECT status FROM communities WHERE id = $1", [c.id])).status).toBe(
+      "pending",
+    );
+  });
+
+  it("refuses the reversal of a published community after toggling, and leaves it published", async () => {
+    const c = await publishedCommunity();
+    const result = await tx([
+      [setStatus("suspended"), [c.id]],
+      [insertEvent, [c.id, "suspend", "published", "suspended"]],
+      ["SET CONSTRAINTS ALL IMMEDIATE"],
+      ["SET CONSTRAINTS ALL DEFERRED"],
+      [setStatus("published"), [c.id]],
+    ]);
+    expect(result?.constraint).toBe("community_change_pending_one_per_kind");
+    expect((await one("SELECT status FROM communities WHERE id = $1", [c.id])).status).toBe(
+      "published",
+    );
+    expect(await events(c.id)).toEqual([]);
+  });
+
+  it("refuses a second age-rating change after toggling", async () => {
+    const c = await community({ synthetic: true });
+    const result = await tx([
+      [setAge("adult"), [c.id]],
+      [insertEvent, [c.id, "reclassify_age", "general", "adult"]],
+      ...toggle,
+      [setAge("general"), [c.id]],
+      [insertEvent, [c.id, "reclassify_age", "adult", "general"]],
+    ]);
+    expect(result?.constraint).toBe("community_change_pending_one_per_kind");
+  });
+
+  it("repeated toggling and a status change beside an age change: one of each, never two", async () => {
+    const c = await community({ synthetic: true });
+    expect(
+      await tx([
+        [setStatus("rejected"), [c.id]],
+        [REJECT_EVENT, [c.id]],
+        ...toggle,
+        [setAge("adult"), [c.id]],
+        [insertEvent, [c.id, "reclassify_age", "general", "adult"]],
+        ...toggle,
+        ...toggle,
+      ]),
+    ).toBeNull();
+    const again = await community({ synthetic: true });
+    const result = await tx([
+      [setStatus("rejected"), [again.id]],
+      [REJECT_EVENT, [again.id]],
+      ...toggle,
+      [setAge("adult"), [again.id]],
+      [insertEvent, [again.id, "reclassify_age", "general", "adult"]],
+      ...toggle,
+      [setStatus("pending"), [again.id]],
+    ]);
+    expect(result?.constraint).toBe("community_change_pending_one_per_kind");
+  });
+
+  it("the toggle does not weaken the event check: an unmatched change still fails", async () => {
+    const c = await community();
+    expect(
+      (await tx([[setStatus("rejected"), [c.id]], ["SET CONSTRAINTS ALL IMMEDIATE"]]))?.constraint,
+    ).toBe("communities_change_has_event");
+    expect(
+      (
+        await tx([
+          [setStatus("rejected"), [c.id]],
+          ["SET CONSTRAINTS ALL IMMEDIATE"],
+          [REJECT_EVENT, [c.id]],
+        ])
+      )?.constraint,
+    ).toBe("communities_change_has_event");
+    expect(
+      (
+        await tx([
+          ["SET CONSTRAINTS ALL IMMEDIATE"],
+          [setStatus("rejected"), [c.id]],
+          [REJECT_EVENT, [c.id]],
+        ])
+      )?.constraint,
+    ).toBe("communities_change_has_event");
+    expect((await one("SELECT status FROM communities WHERE id = $1", [c.id])).status).toBe(
+      "pending",
+    );
+    expect(await events(c.id)).toEqual([]);
+  });
+
+  it("naming the constraint trigger directly is just as safe as ALL", async () => {
+    const c = await community();
+    const result = await tx([
+      [setStatus("rejected"), [c.id]],
+      [REJECT_EVENT, [c.id]],
+      ["SET CONSTRAINTS community_change_pending_settle IMMEDIATE"],
+      ["SET CONSTRAINTS community_change_pending_settle DEFERRED"],
+      [setStatus("pending"), [c.id]],
+    ]);
+    expect(result?.constraint).toBe("community_change_pending_one_per_kind");
+  });
+
+  it("a client cannot remove the settled row of its own transaction", async () => {
+    const c = await community();
+    const client = await disposable.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(setStatus("rejected"), [c.id]);
+      await client.query(REJECT_EVENT, [c.id]);
+      await client.query("SET CONSTRAINTS ALL IMMEDIATE");
+      const removal = await kit.outcome(
+        client.query("DELETE FROM community_change_pending WHERE community_id = $1", [c.id]),
+      );
+      expect(removal?.constraint).toBe("community_change_pending_trigger_only");
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
+  });
+
+  it("rollback after toggling undoes everything, and a savepoint rollback frees the guard", async () => {
+    const c = await community();
+    const client = await disposable.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(setStatus("rejected"), [c.id]);
+      await client.query(REJECT_EVENT, [c.id]);
+      await client.query("SET CONSTRAINTS ALL IMMEDIATE");
+      await client.query("SET CONSTRAINTS ALL DEFERRED");
+      await client.query("ROLLBACK");
+    } finally {
+      client.release();
+    }
+    expect(await kit.pendingRowsFor(c.id)).toBe(0);
+    expect(await events(c.id)).toEqual([]);
+    const savepoint = await disposable.pool.connect();
+    try {
+      await savepoint.query("BEGIN");
+      await savepoint.query("SAVEPOINT s");
+      await savepoint.query(setStatus("rejected"), [c.id]);
+      await savepoint.query(REJECT_EVENT, [c.id]);
+      await savepoint.query("SET CONSTRAINTS ALL IMMEDIATE");
+      await savepoint.query("SET CONSTRAINTS ALL DEFERRED");
+      await savepoint.query("ROLLBACK TO SAVEPOINT s");
+      await savepoint.query(setStatus("rejected"), [c.id]);
+      await savepoint.query(REJECT_EVENT, [c.id]);
+      await savepoint.query("COMMIT");
+    } finally {
+      savepoint.release();
+    }
+    expect(await events(c.id)).toHaveLength(1);
+  });
+
+  it("a settled row of a finished transaction is inert: no new event can use it", async () => {
+    const c = await community();
+    expect(
+      await tx([
+        [setStatus("rejected"), [c.id]],
+        [REJECT_EVENT, [c.id]],
+      ]),
+    ).toBeNull();
+    expect(await kit.pendingRowsFor(c.id)).toBe(1);
+    expect((await tx([[REJECT_EVENT, [c.id]]]))?.constraint).toBe(
+      "moderation_events_has_pending_change",
+    );
+    expect((await tx([[insertEvent, [c.id, "restore", "rejected", "pending"]]]))?.constraint).toBe(
+      "moderation_events_has_pending_change",
+    );
+  });
+
+  it("the next transaction replaces the old row, so rows never accumulate", async () => {
+    const c = await community();
+    for (let round = 0; round < 3; round++) {
+      expect(
+        await tx([
+          [setStatus("rejected"), [c.id]],
+          [REJECT_EVENT, [c.id]],
+        ]),
+      ).toBeNull();
+      expect(
+        await tx([
+          [setStatus("pending"), [c.id]],
+          [insertEvent, [c.id, "restore", "rejected", "pending"]],
+        ]),
+      ).toBeNull();
+    }
+    expect(await kit.pendingRowsFor(c.id)).toBe(1);
+    expect(await events(c.id)).toHaveLength(6);
+  });
+
+  it("races with toggling in the middle: still exactly one winner and one event", async () => {
+    for (let round = 1; round <= 10; round++) {
+      const c = await community();
+      const attempt = () =>
+        tx([[setStatus("rejected"), [c.id]], [REJECT_EVENT, [c.id]], ...toggle]);
+      const results = await Promise.all([attempt(), attempt()]);
+      expect(
+        results.filter((r) => r === null),
+        `round ${round}`,
+      ).toHaveLength(1);
+      expect(await events(c.id), `round ${round}`).toHaveLength(1);
+    }
+  });
+
+  it("the transaction id stamp is set by the database and cannot be forged", async () => {
+    const c = await community();
+    const client = await disposable.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(setStatus("rejected"), [c.id]);
+      const row = (
+        await client.query(
+          "SELECT txid::text AS txid, txid = txid_current() AS mine FROM community_change_pending WHERE community_id = $1",
+          [c.id],
+        )
+      ).rows[0];
+      expect(row.mine).toBe(true);
+      const forged = await kit.outcome(
+        client.query("UPDATE community_change_pending SET txid = 1 WHERE community_id = $1", [
+          c.id,
+        ]),
+      );
+      expect(forged?.constraint).toBe("community_change_pending_trigger_only");
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
   });
 });
 

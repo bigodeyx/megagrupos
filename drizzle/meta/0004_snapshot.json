@@ -1,5 +1,5 @@
 {
-  "id": "8107fef4-3451-4711-a6b3-82ed75ec3cee",
+  "id": "82766614-2608-4924-baef-dfef9fc62b3f",
   "prevId": "da67a3c7-1cc8-4e7e-816a-f34a726d0e01",
   "version": "7",
   "dialect": "postgresql",
@@ -742,6 +742,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "txid": {
+          "name": "txid",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "txid_current()"
         },
         "created_at": {
           "name": "created_at",

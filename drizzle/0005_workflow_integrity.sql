@@ -271,9 +271,13 @@ CREATE TRIGGER verification_logs_sync_community AFTER INSERT ON "verification_lo
   FOR EACH ROW EXECUTE FUNCTION verification_logs_sync_community();
 --> statement-breakpoint
 
--- 7. Mandatory moderation events (design 14.3). Every real status or age_rating change of a
---    community writes a pending row; exactly one matching moderation event consumes it; at COMMIT
---    an unmatched row aborts the transaction and a matched one is removed.
+-- 7. Mandatory moderation events (design 14.3, corrected by 14.3.2). Every real status or
+--    age_rating change of a community writes a pending row stamped with the transaction id;
+--    exactly one matching moderation event consumes it; an unmatched row aborts the transaction
+--    when the deferred check runs. Nothing deletes the row inside the transaction, so
+--    SET CONSTRAINTS ALL IMMEDIATE cannot exhaust the once-per-transaction guard. A row left by an
+--    earlier transaction is inert (it carries another txid) and is replaced by the next change of
+--    the same community and kind.
 CREATE FUNCTION community_change_pending_guard() RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog, public
@@ -286,7 +290,15 @@ BEGIN
   END IF;
   IF TG_OP = 'INSERT' THEN
     NEW.matched := false;
+    NEW.txid := txid_current();
     RETURN NEW;
+  ELSIF TG_OP = 'DELETE' THEN
+    -- Only a row of an earlier, finished transaction may be replaced; never one of this transaction.
+    IF OLD.txid = txid_current() THEN
+      RAISE EXCEPTION 'a pending change of the current transaction cannot be removed'
+        USING ERRCODE = '23514', CONSTRAINT = 'community_change_pending_trigger_only';
+    END IF;
+    RETURN OLD;
   ELSIF TG_OP = 'UPDATE' THEN
     IF OLD.matched OR NOT NEW.matched
        OR (to_jsonb(NEW) - 'matched') IS DISTINCT FROM (to_jsonb(OLD) - 'matched') THEN
@@ -312,10 +324,14 @@ BEGIN
       RAISE EXCEPTION 'community status cannot change from % to %', OLD.status, NEW.status
         USING ERRCODE = '23514', CONSTRAINT = 'communities_status_transition';
     END IF;
+    DELETE FROM community_change_pending
+     WHERE community_id = NEW.id AND kind = 'status' AND txid <> txid_current();
     INSERT INTO community_change_pending (community_id, kind, from_value, to_value)
       VALUES (NEW.id, 'status', OLD.status, NEW.status);
   END IF;
   IF NEW.age_rating IS DISTINCT FROM OLD.age_rating THEN
+    DELETE FROM community_change_pending
+     WHERE community_id = NEW.id AND kind = 'age_rating' AND txid <> txid_current();
     INSERT INTO community_change_pending (community_id, kind, from_value, to_value)
       VALUES (NEW.id, 'age_rating', OLD.age_rating, NEW.age_rating);
   END IF;
@@ -339,6 +355,7 @@ BEGIN
   wanted_kind := CASE WHEN NEW.action = 'reclassify_age' THEN 'age_rating' ELSE 'status' END;
   SELECT * INTO pending FROM community_change_pending
    WHERE community_id = NEW.community_id AND kind = wanted_kind AND NOT matched
+     AND txid = txid_current()
    FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'there is no unrecorded % change for community % (the event must come after the change, once)', wanted_kind, NEW.community_id
@@ -368,7 +385,8 @@ AS $fn$
 DECLARE
   row_matched boolean;
 BEGIN
-  -- The row may already be gone (deleted in the same transaction): nothing to do then.
+  -- Check only, never delete: running early (SET CONSTRAINTS ... IMMEDIATE) must not consume the
+  -- once-per-transaction guard. An unmatched row at that moment fails safely.
   SELECT matched INTO row_matched FROM community_change_pending WHERE id = NEW.id;
   IF NOT FOUND THEN
     RETURN NULL;
@@ -377,7 +395,6 @@ BEGIN
     RAISE EXCEPTION 'community % changed % without a moderation event', NEW.community_id, NEW.kind
       USING ERRCODE = '23514', CONSTRAINT = 'communities_change_has_event';
   END IF;
-  DELETE FROM community_change_pending WHERE id = NEW.id;
   RETURN NULL;
 END
 $fn$;

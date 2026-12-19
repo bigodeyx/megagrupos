@@ -4,11 +4,13 @@ import { CHANGE_KINDS, sqlList } from "./catalog-values.ts";
 import { communities } from "./communities.ts";
 
 /**
- * Transient bookkeeping, never history (history lives in `moderation_events`). A trigger writes
- * one row per real status or age-rating change of a community; exactly one moderation event
- * consumes it (`matched`) in the same transaction; a deferred constraint trigger deletes it at
- * COMMIT, or aborts the transaction if it is still unmatched. The table is empty outside a
- * transaction. See docs/STAGE-2-DELIVERY-3-PLAN.md, sections 14.3 and 14.3.1.
+ * Per-transaction bookkeeping, never history (history lives in `moderation_events`). A trigger
+ * writes one row per real status or age-rating change of a community, stamped with the
+ * transaction id; exactly one moderation event consumes it (`matched`) in the same transaction;
+ * a deferred constraint trigger aborts the transaction if the row is still unmatched. Nothing in
+ * the transaction ever deletes the row, so `SET CONSTRAINTS ... IMMEDIATE` cannot exhaust the
+ * once-per-transaction guard. A row of an earlier transaction is inert and is replaced by the
+ * next change of the same community and kind. See docs/STAGE-2-DELIVERY-3-PLAN.md, 14.3.2.
  */
 export const communityChangePending = pgTable(
   "community_change_pending",
@@ -21,6 +23,10 @@ export const communityChangePending = pgTable(
     fromValue: text("from_value").notNull(),
     toValue: text("to_value").notNull(),
     matched: boolean().notNull().default(false),
+    /** Transaction that created the row; set by the trigger, never by the client. */
+    txid: bigint({ mode: "number" })
+      .notNull()
+      .default(sql`txid_current()`),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

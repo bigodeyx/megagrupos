@@ -5,6 +5,7 @@ CREATE TABLE "community_change_pending" (
 	"from_value" text NOT NULL,
 	"to_value" text NOT NULL,
 	"matched" boolean DEFAULT false NOT NULL,
+	"txid" bigint DEFAULT txid_current() NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "community_change_pending_one_per_kind" UNIQUE("community_id","kind"),
 	CONSTRAINT "community_change_pending_kind_valid" CHECK (kind IN ('status', 'age_rating')),

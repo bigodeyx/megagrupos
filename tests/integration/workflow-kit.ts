@@ -149,8 +149,22 @@ export function createKit(getPool: () => Pool, prefix: string) {
       )
     ).rows as Row[];
 
+  /** Rows still waiting for their event: must be zero whenever no transaction is open. */
   const pendingCount = async (): Promise<number> =>
-    Number((await one("SELECT count(*)::int AS n FROM community_change_pending")).n);
+    Number(
+      (await one("SELECT count(*)::int AS n FROM community_change_pending WHERE NOT matched")).n,
+    );
+
+  /** All rows of one community (settled rows of earlier transactions stay, inert, until replaced). */
+  const pendingRowsFor = async (communityId: unknown): Promise<number> =>
+    Number(
+      (
+        await one(
+          "SELECT count(*)::int AS n FROM community_change_pending WHERE community_id = $1",
+          [communityId],
+        )
+      ).n,
+    );
 
   return {
     unique,
@@ -166,6 +180,7 @@ export function createKit(getPool: () => Pool, prefix: string) {
     start,
     events,
     pendingCount,
+    pendingRowsFor,
   };
 }
 
