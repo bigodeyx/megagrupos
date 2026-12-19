@@ -69,3 +69,8 @@ Decisões técnicas tomadas na implementação:
 - Entregue: PostgreSQL 17 local só em `localhost`, Drizzle, migration `0000_extensions` (pg_trgm, unaccent), bancos descartáveis protegidos, `db:ping` com falha para configuração insegura e CI com `postgres:17`.
 - Seção adulta continua desativada; nenhuma tabela de domínio, nenhum dado importado.
 - Próximo: plano da entrega 2 em `docs/STAGE-2-DELIVERY-2-PLAN.md`, aguardando revisão.
+
+## Revisão do plano da entrega 2 (PR #6)
+- Sintéticos nunca publicados; adulto real impedido; exatamente uma categoria principal e `age_rating_reviewed_at` para publicar, com bloqueio de linha para concorrência; slugs vivos e históricos nunca colidem (advisory lock + `UNIQUE`).
+- Username comum: 5 a 32 caracteres de a-z, 0-9 e `_` (fontes oficiais do Telegram); demais regras não são oficiais e não vão para o banco. Colecionáveis distinguidos no plano, não inferidos pelo tamanho.
+- Testes de EXPLAIN com massa reproduzível e critérios mensuráveis, sem rejeitar `Seq Scan` por padrão.
