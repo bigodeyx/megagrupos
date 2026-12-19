@@ -45,3 +45,37 @@ export const MODERATION_REASON_CODES = [
 ] as const;
 
 export const SLUG_ENTITY_TYPES = ["community", "category"] as const;
+
+export const SUBMISSION_STATUS_VALUES = [
+  "received",
+  "approved",
+  "rejected",
+  "duplicate",
+  "spam",
+] as const;
+export const SUBMISSION_REJECTION_REASONS = [
+  "policy",
+  "invalid_link",
+  "not_public",
+  "wrong_type",
+  "low_quality",
+  "other",
+] as const;
+export const REPORT_STATUS_VALUES = ["open", "reviewing", "actioned", "dismissed"] as const;
+export const REPORT_REASONS = [
+  "dead_link",
+  "illegal",
+  "minors",
+  "non_consensual_intimate",
+  "wrong_age_rating",
+  "fraud",
+  "spam",
+  "copyright",
+  "other",
+] as const;
+/** Report reasons that always carry a legal hold (docs section 5.6). */
+export const GRAVE_REPORT_REASONS = ["illegal", "minors", "non_consensual_intimate"] as const;
+export const VERIFICATION_OUTCOMES = ["active", "invalid", "unknown", "error"] as const;
+export const VERIFICATION_METHODS = ["manual", "format_check"] as const;
+export const CHANGE_KINDS = ["status", "age_rating"] as const;
+export const MAX_SUBMISSION_CATEGORIES = 3;

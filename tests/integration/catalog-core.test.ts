@@ -496,7 +496,9 @@ describe("community_categories: age scope integrity", () => {
     const { community, category } = await pair("general", "general");
     await link(community.id, category.id, "general");
     const update = disposable.pool.query(
-      "UPDATE communities SET age_rating = 'adult' WHERE id = $1",
+      `WITH changed AS (UPDATE communities SET age_rating = 'adult' WHERE id = $1 RETURNING id)
+       INSERT INTO moderation_events (community_id, action, from_value, to_value)
+       SELECT id, 'reclassify_age', 'general', 'adult' FROM changed`,
       [community.id],
     );
     expect(await sqlState(update)).toBe(FOREIGN_KEY_VIOLATION);

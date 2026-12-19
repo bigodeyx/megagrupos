@@ -91,8 +91,13 @@ describe("migrations on a disposable database", () => {
       "categories",
       "communities",
       "community_categories",
+      "community_change_pending",
       "moderation_events",
+      "reports",
       "slug_redirects",
+      "submission_categories",
+      "submissions",
+      "verification_logs",
     ]);
   });
 

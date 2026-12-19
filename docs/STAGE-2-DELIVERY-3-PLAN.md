@@ -285,6 +285,16 @@ Experimento isolado, **sem arquivos no repositório e sem migrations oficiais**,
 - Mensagens de erro saem no idioma do servidor (português); os testes devem comparar `code` e `constraint`, nunca o texto.
 - O experimento valida o **mecanismo**, não o código final: nomes, mensagens e o mapa de ações serão revistos na implementação.
 
+### 14.3.2 Correção do mecanismo após a revisão do PR #11 (prevalece sobre 14.3 e 14.3.1)
+**Falha encontrada e reproduzida:** no desenho original o *constraint trigger* adiado apagava o registro pendente. `SET CONSTRAINTS ALL IMMEDIATE` executa esse gatilho antes do commit; o registro, que também era a garantia de "uma mudança por transação", era apagado, e uma segunda mudança da mesma comunidade na mesma transação passava (`UPDATE` + evento, `SET CONSTRAINTS ALL IMMEDIATE`, `SET CONSTRAINTS ALL DEFERRED`, segundo `UPDATE` + evento, `COMMIT`: aceito, com dois eventos). O teste real, em banco descartável, confirmou o contorno antes da correção.
+
+**Correção (apenas migrations; o schema Drizzle ganhou a coluna `txid`):**
+- O registro pendente carrega `txid` (`txid_current()`, gravado pelo trigger; um cliente não consegue forjá-lo) e **nada o apaga dentro da transação**: o gatilho adiado agora apenas **verifica** `matched`. Executá-lo cedo (`IMMEDIATE`) não consome a garantia de unicidade; um registro sem evento naquele momento falha com segurança.
+- Ao registrar uma nova mudança, o trigger primeiro apaga os registros **de transações anteriores** da mesma comunidade e do mesmo tipo (`txid <> txid_current()`) e então insere o novo; a restrição `UNIQUE (community_id, kind)` continua sendo a trava imediata, agora contra o registro da **própria** transação. A remoção direta de um registro da transação corrente é recusada.
+- O evento só consome registros da transação corrente (`txid = txid_current()`) e ainda não correspondidos, então um registro antigo nunca justifica um evento novo.
+- **Consequência de projeto:** a tabela deixa de ficar vazia depois do commit. Fica no máximo um registro, já correspondido e inerte, por comunidade e tipo, até a próxima mudança. A garantia observável passou a ser: **nenhum registro aguardando evento fora de uma transação**. O identificador de transação não é usado como chave permanente de histórico, e um `txid` repetido depois de uma restauração só poderia causar uma recusa indevida, nunca uma aceitação indevida.
+- Testes permanentes: `SET CONSTRAINTS ALL` e por nome, `IMMEDIATE` e `DEFERRED` em qualquer ordem, reversão após alternar o modo (status e classificação etária), evento reaproveitado ou antigo, corridas com alternância no meio, rollback e savepoint, e falsificação do `txid`.
+
 ### 14.4 Retenção e denúncias
 - Os 90 dias são **proposta provisória**, pendente de análise jurídica, e valem somente como ponto de partida para os contatos.
 - Três políticas separadas (contato de submissores, contato de denunciantes e evidências para apuração), detalhadas na seção 5.6, com `legal_hold` para motivos graves.

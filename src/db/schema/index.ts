@@ -4,3 +4,8 @@ export { communities } from "./communities.ts";
 export { communityCategories } from "./community-categories.ts";
 export { moderationEvents } from "./moderation-events.ts";
 export { slugRedirects } from "./slug-redirects.ts";
+export { communityChangePending } from "./community-change-pending.ts";
+export { reports } from "./reports.ts";
+export { submissionCategories } from "./submission-categories.ts";
+export { submissions } from "./submissions.ts";
+export { verificationLogs } from "./verification-logs.ts";

@@ -68,8 +68,18 @@ const link = (cid: unknown, catId: unknown, rating: string, primary = false) =>
     [cid, catId, rating, primary],
   );
 
-const PUBLISH =
-  "UPDATE communities SET status = 'published', published_at = now(), age_rating_reviewed_at = now(), is_synthetic = false WHERE id = $1";
+// Status and age-rating changes need their moderation event (docs 14.3): one statement does both.
+const eventFor = (action: string, from: string, to: string) =>
+  `INSERT INTO moderation_events (community_id, action, from_value, to_value)
+   SELECT id, '${action}', '${from}', '${to}' FROM changed`;
+const PUBLISH = `WITH changed AS (
+  UPDATE communities SET status = 'published', published_at = now(), age_rating_reviewed_at = now(), is_synthetic = false
+  WHERE id = $1 RETURNING id
+) ${eventFor("approve", "pending", "published")}`;
+const RECLASSIFY_ADULT = `WITH changed AS (UPDATE communities SET age_rating = 'adult' WHERE id = $1 RETURNING id)
+${eventFor("reclassify_age", "general", "adult")}`;
+const ARCHIVE = `WITH changed AS (UPDATE communities SET status = 'archived' WHERE id = $1 RETURNING id)
+${eventFor("archive", "published", "archived")}`;
 
 /** Runs statements in one transaction; resolves with the SQLSTATE of COMMIT or of a statement. */
 async function inTransaction(statements: [string, unknown[]?][]): Promise<string | null> {
@@ -107,7 +117,7 @@ describe("deferrable age-scope keys and reclassification", () => {
     await link(c.id, general.id, "general", true);
     const state = await inTransaction([
       ["DELETE FROM community_categories WHERE community_id = $1", [c.id]],
-      ["UPDATE communities SET age_rating = 'adult' WHERE id = $1", [c.id]],
+      [RECLASSIFY_ADULT, [c.id]],
       [
         "INSERT INTO community_categories (community_id, category_id, age_rating, is_primary) VALUES ($1, $2, 'adult', true)",
         [c.id, adult.id],
@@ -125,9 +135,7 @@ describe("deferrable age-scope keys and reclassification", () => {
     const general = await category("general");
     const c = await community({ synthetic: true });
     await link(c.id, general.id, "general");
-    expect(
-      await inTransaction([["UPDATE communities SET age_rating = 'adult' WHERE id = $1", [c.id]]]),
-    ).toBe("23503");
+    expect(await inTransaction([[RECLASSIFY_ADULT, [c.id]]])).toBe("23503");
     expect((await one("SELECT age_rating FROM communities WHERE id = $1", [c.id])).age_rating).toBe(
       "general",
     );
@@ -154,7 +162,7 @@ describe("deferrable age-scope keys and reclassification", () => {
     expect(
       await inTransaction([
         ["DELETE FROM community_categories WHERE community_id = $1", [c.id]],
-        ["UPDATE communities SET age_rating = 'adult' WHERE id = $1", [c.id]],
+        [RECLASSIFY_ADULT, [c.id]],
         [
           "INSERT INTO community_categories (community_id, category_id, age_rating, is_primary) VALUES ($1, $2, 'adult', true)",
           [c.id, adult.id],
@@ -243,9 +251,23 @@ describe("exactly one primary category for published communities", () => {
 
   it("allows deleting a published community together with its links", async () => {
     const cat = await category();
-    const c = await community();
-    await link(c.id, cat.id, "general", true);
-    await disposable.pool.query(PUBLISH, [c.id]);
+    // Born published, so it has no moderation history (history would block the delete).
+    const name = unique();
+    expect(
+      await inTransaction([
+        [
+          `INSERT INTO communities (type, slug, title, telegram_username, normalized_telegram_url, is_synthetic, status, published_at, age_rating_reviewed_at)
+           VALUES ('group', $1, 'Comunidade de teste', $2, 'https://t.me/' || $2, false, 'published', now(), now())`,
+          [`com-${name}`, `user_${name}`],
+        ],
+        [
+          `INSERT INTO community_categories (community_id, category_id, age_rating, is_primary)
+           SELECT id, $2, 'general', true FROM communities WHERE slug = $1`,
+          [`com-${name}`, cat.id],
+        ],
+      ]),
+    ).toBeNull();
+    const c = await one("SELECT id FROM communities WHERE slug = $1", [`com-${name}`]);
     await disposable.pool.query("DELETE FROM communities WHERE id = $1", [c.id]);
   });
 
@@ -256,7 +278,7 @@ describe("exactly one primary category for published communities", () => {
     await disposable.pool.query(PUBLISH, [c.id]);
     expect(
       await inTransaction([
-        ["UPDATE communities SET status = 'archived' WHERE id = $1", [c.id]],
+        [ARCHIVE, [c.id]],
         ["DELETE FROM community_categories WHERE community_id = $1", [c.id]],
       ]),
     ).toBeNull();
@@ -365,16 +387,18 @@ describe("moderation_events", () => {
     const cat = await category();
     await insert({
       community_id: c.id,
-      action: "approve",
+      action: "confirm_age_rating",
       reason_code: "other",
-      from_value: "pending",
-      to_value: "published",
+      from_value: "general",
+      to_value: "general",
     });
     await insert({ category_id: cat.id, action: "change_slug" });
     expect(
-      await constraintOf(insert({ community_id: c.id, category_id: cat.id, action: "approve" })),
+      await constraintOf(
+        insert({ community_id: c.id, category_id: cat.id, action: "confirm_age_rating" }),
+      ),
     ).toBe("moderation_events_exactly_one_target");
-    expect(await constraintOf(insert({ action: "approve" }))).toBe(
+    expect(await constraintOf(insert({ action: "confirm_age_rating" }))).toBe(
       "moderation_events_exactly_one_target",
     );
   });
@@ -385,18 +409,21 @@ describe("moderation_events", () => {
       "moderation_events_action_valid",
     );
     expect(
-      await constraintOf(insert({ community_id: c.id, action: "reject", reason_code: "because" })),
+      await constraintOf(
+        insert({ community_id: c.id, action: "confirm_age_rating", reason_code: "because" }),
+      ),
     ).toBe("moderation_events_reason_valid");
     expect(
       await constraintOf(
-        insert({ community_id: c.id, action: "reject", to_value: "v".repeat(121) }),
+        insert({ community_id: c.id, action: "confirm_age_rating", to_value: "v".repeat(121) }),
       ),
     ).toBe("moderation_events_values_length");
   });
 
   it("is append-only: UPDATE, DELETE and TRUNCATE fail", async () => {
     const c = await community();
-    const event = (await insert({ community_id: c.id, action: "approve" })).rows[0] as Row;
+    const event = (await insert({ community_id: c.id, action: "confirm_age_rating" }))
+      .rows[0] as Row;
     expect(
       await sqlState(
         disposable.pool.query("UPDATE moderation_events SET action = 'reject' WHERE id = $1", [
@@ -415,7 +442,7 @@ describe("moderation_events", () => {
   it("blocks deleting a community or category that has history", async () => {
     const c = await community();
     const cat = await category();
-    await insert({ community_id: c.id, action: "approve" });
+    await insert({ community_id: c.id, action: "confirm_age_rating" });
     await insert({ category_id: cat.id, action: "approve" });
     expect(
       await sqlState(disposable.pool.query("DELETE FROM communities WHERE id = $1", [c.id])),
