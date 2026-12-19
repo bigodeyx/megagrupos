@@ -73,7 +73,7 @@ O banco só é necessário para `pnpm db:*` e `pnpm test:integration`; `pnpm dev
 ### Comandos
 | Comando | O que faz |
 |---|---|
-| `pnpm db:ping` | Conecta, mostra versão, `listen_addresses` e extensões (sem imprimir a senha) |
+| `pnpm db:ping` | Conecta, mostra versão, `listen_addresses` e extensões (sem imprimir a senha). **Sai com código 1** se `listen_addresses` não for somente local |
 | `pnpm db:generate` | Gera uma migration com o drizzle-kit (revise o SQL antes de commitar) |
 | `pnpm db:check` | Verifica a consistência das migrations (não precisa de banco) |
 | `pnpm db:migrate` | Aplica as migrations ao banco de `DATABASE_URL`. **Sempre explícito:** nunca roda no build nem no start |

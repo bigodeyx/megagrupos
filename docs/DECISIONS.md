@@ -57,3 +57,9 @@ Decisões técnicas tomadas na implementação:
 - Guarda: hosts não locais são recusados salvo `DATABASE_ALLOW_REMOTE=true`. Testes de migrations usam bancos `megagrupos_test_<16 hex>` e uma verificação de nome impede criar ou remover qualquer outro banco.
 - Migration `0000_extensions` (pg_trgm, unaccent); nenhuma tabela de domínio. Migrations nunca rodam no build nem no start.
 - Script de build do esbuild (dependência do drizzle-kit) negado explicitamente em pnpm-workspace.yaml (`allowBuilds`), pois o pnpm 11 falha a instalação se não for permitido nem negado; o drizzle-kit funciona sem ele.
+
+## Ajustes após a revisão do PR #5
+- `db:ping` falha (erro e código de saída 1) quando `listen_addresses` não é somente local (`localhost`, `127.0.0.1`, `::1`); a regra é a função testada `isLocalOnlyListenAddresses`. O CI não executa `db:ping`, pois o serviço de teste escuta em `*`.
+- Limpeza dos bancos descartáveis: `drop()` idempotente que encerra todos os pools, remove o banco criado e reporta todas as falhas; falha parcial na criação limpa o que foi aberto; um banco só é removido se foi criado pela própria chamada (SQLSTATE 42P04 de nome já existente nunca leva a `DROP`). Nomes protegidos (`megagrupos_dev`, `postgres`, `template0`, `template1`) e o banco da URL de conexão são sempre recusados.
+- Causa de uma falha intermitente encontrada ao testar: `DROP DATABASE ... WITH (FORCE)` recebia "permissão negada para terminar o processo" (SQLSTATE 42501) quando um processo de autovacuum, de propriedade do superusuário, se conectava ao banco novo. A remoção passou a usar `DROP DATABASE` sem FORCE, com nova tentativa curta para 55006 e 42501. Resultado: 15 execuções seguidas da suíte de integração sem falhas e sem bancos sobrando.
+- Testes de migration independentes da ordem: cada teste usa seu próprio banco descartável.
