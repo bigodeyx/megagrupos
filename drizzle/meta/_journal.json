@@ -15,6 +15,20 @@
       "when": 1797681141401,
       "tag": "0001_catalog_core",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797681912746,
+      "tag": "0002_moderation_and_redirects",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797681917935,
+      "tag": "0003_catalog_integrity",
+      "breakpoints": true
     }
   ]
 }

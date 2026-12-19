@@ -80,3 +80,18 @@ Decisões técnicas tomadas na implementação:
 - Travas no banco: adulto real impossível (`age_rating <> 'adult' OR is_synthetic`); sintético nunca publicado; publicar exige `published_at` e `age_rating_reviewed_at`; subcategoria herda o escopo etário do pai; vínculo comunidade-categoria só dentro do mesmo escopo (FKs compostas).
 - **Ainda não garantido (PR 2b):** exatamente uma categoria principal para comunidade publicada, FKs adiáveis (reclassificar na mesma transação), `updated_at` por trigger, profundidade máxima de categorias, `moderation_events`, `slug_redirects` e unicidade entre slugs vivos e históricos. Nenhuma publicação pública pode ser ativada antes do PR 2b.
 - Os testes encontraram um defeito real de CHECK: a regra de contagem de membros aceitava origem e data sem contagem, porque `NULL >= 0` não reprova um CHECK. Corrigido com `IS NOT NULL` explícito.
+
+## Entrega 2a concluída (2026-12-19)
+- PR #7 integrado na `main` por merge commit `3016e37` (head `2019f6f`); CI da `main` verde.
+- Entregue: `communities`, `categories` e `community_categories` (migration `0001_catalog_core`), com travas de adulto real e de sintético publicado. Segue desativado: cadastro, publicação pública e seção Adultos.
+- Próximo: PR 2b (integridade avançada, moderação e redirects), em `feat/catalog-integrity`.
+
+## Entrega 2b: integridade avançada (PR separado)
+- Migrations `0002_moderation_and_redirects` (gerada) e `0003_catalog_integrity` (SQL revisado, só aditivo). Sem rotas, interface, cadastro, publicação pública, dados reais ou seção Adultos.
+- Chaves compostas de `community_categories` agora `DEFERRABLE INITIALLY DEFERRED`: reclassificar e trocar categorias na mesma transação; sem a troca, o commit falha (23503). A trava de adulto real continua valendo mesmo numa troca coerente.
+- Comunidade publicada tem exatamente uma categoria principal: *constraint triggers* deferidos que travam a linha da comunidade (`FOR UPDATE`) antes de contar. Testado com conexões reais e coordenação por `pg_stat_activity`. Prova de sensibilidade: sem os bloqueios, 4 dos testes de concorrência falham.
+- `updated_at` por trigger (só muda se a linha mudou; não pode ser forjado). Categorias com no máximo dois níveis, serializadas por um bloqueio consultivo global.
+- `moderation_events` e `slug_redirects` são append-only (UPDATE, DELETE e TRUNCATE falham, SQLSTATE 23001) e RESTRICT bloqueia apagar quem tem histórico. `actor_id` ainda sem FK (usuários vêm na etapa de admin).
+- Slugs: renomear grava o slug antigo automaticamente; slug histórico nunca é reutilizado, nem pelo próprio dono; comunidades e categorias têm espaços de slug separados. Colisões vivo×histórico são serializadas por bloqueio consultivo por (tipo, slug).
+- Limites conhecidos: um superusuário pode desabilitar triggers (a restrição por privilégios do papel da aplicação fica para a etapa de segurança); colisão de hash de 64 bits do bloqueio apenas serializa, sem afetar a correção; deadlocks entre renomeações cruzadas são resolvidos pelo PostgreSQL (uma transação falha e pode ser repetida).
+- Nenhuma funcionalidade pública de publicação deve ser ativada antes da revisão deste PR.

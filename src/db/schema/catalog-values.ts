@@ -19,3 +19,29 @@ export const TELEGRAM_URL_PREFIX = "https://t.me/";
 export function sqlList(values: readonly string[]): string {
   return values.map((value) => `'${value.replaceAll("'", "''")}'`).join(", ");
 }
+
+export const MODERATION_ACTIONS = [
+  "approve",
+  "reject",
+  "suspend",
+  "restore",
+  "archive",
+  "confirm_age_rating",
+  "reclassify_age",
+  "move_category",
+  "change_slug",
+] as const;
+
+export const MODERATION_REASON_CODES = [
+  "policy_violation",
+  "adult_content",
+  "illegal_content",
+  "spam",
+  "duplicate",
+  "invalid_link",
+  "inactive",
+  "owner_request",
+  "other",
+] as const;
+
+export const SLUG_ENTITY_TYPES = ["community", "category"] as const;
