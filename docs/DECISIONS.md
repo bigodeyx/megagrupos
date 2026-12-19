@@ -95,3 +95,11 @@ Decisões técnicas tomadas na implementação:
 - Slugs: renomear grava o slug antigo automaticamente; slug histórico nunca é reutilizado, nem pelo próprio dono; comunidades e categorias têm espaços de slug separados. Colisões vivo×histórico são serializadas por bloqueio consultivo por (tipo, slug).
 - Limites conhecidos: um superusuário pode desabilitar triggers (a restrição por privilégios do papel da aplicação fica para a etapa de segurança); colisão de hash de 64 bits do bloqueio apenas serializa, sem afetar a correção; deadlocks entre renomeações cruzadas são resolvidos pelo PostgreSQL (uma transação falha e pode ser repetida).
 - Nenhuma funcionalidade pública de publicação deve ser ativada antes da revisão deste PR.
+
+## Entrega 2b concluída (2026-12-19)
+- PR #8 integrado na `main` por merge commit `6795d80` (head `4dec8d1`). Entregue: chaves compostas adiáveis, exatamente uma categoria principal sob concorrência, `updated_at` e profundidade por trigger, `moderation_events` e `slug_redirects` append-only e proteção contra colisão entre slugs vivos e históricos.
+- Pendências obrigatórias para as próximas etapas (revisão do ChatGPT):
+  1. A resolução de `slug_redirects` deve verificar o escopo etário atual da entidade e nunca redirecionar URL geral para conteúdo adulto.
+  2. Antes de habilitar qualquer função de moderação: autenticação, RBAC e identificação confiável do moderador (`actor_id` nulo só nesta etapa estrutural).
+  3. Na etapa de segurança: restringir os privilégios de `megagrupos_app` e impedir que a aplicação altere ou desabilite triggers e estruturas.
+- Próximo: plano da entrega 3 em `docs/STAGE-2-DELIVERY-3-PLAN.md`, aguardando revisão.
