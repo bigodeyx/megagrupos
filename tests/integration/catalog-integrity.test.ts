@@ -267,6 +267,8 @@ describe("updated_at is maintained by the database", () => {
   it("changes on a real update of communities and categories, and not on a no-op", async () => {
     const c = await community();
     const before = c.updated_at as Date;
+    // node-postgres returns millisecond Dates: make sure the update lands in a later millisecond.
+    await new Promise((resolve) => setTimeout(resolve, 20));
     await disposable.pool.query("UPDATE communities SET title = 'Outro titulo' WHERE id = $1", [
       c.id,
     ]);
@@ -281,6 +283,7 @@ describe("updated_at is maintained by the database", () => {
     ).toEqual(changed);
 
     const cat = await category();
+    await new Promise((resolve) => setTimeout(resolve, 20));
     await disposable.pool.query("UPDATE categories SET name = 'Novo nome' WHERE id = $1", [cat.id]);
     const after = (await one("SELECT updated_at FROM categories WHERE id = $1", [cat.id]))
       .updated_at as Date;
