@@ -264,38 +264,52 @@ describe("exactly one primary category for published communities", () => {
 });
 
 describe("updated_at is maintained by the database", () => {
+  // Timestamps are read as text (microsecond precision, no JS Date rounding) and compared by
+  // PostgreSQL itself, so the test does not depend on the wall clock or on sleeping.
+  async function stamp(table: "communities" | "categories", id: unknown): Promise<string> {
+    const row = await one(`SELECT updated_at::text AS value FROM ${table} WHERE id = $1`, [id]);
+    return row.value as string;
+  }
+  async function isLater(later: string, earlier: string): Promise<boolean> {
+    const row = await one("SELECT $1::timestamptz > $2::timestamptz AS later", [later, earlier]);
+    return row.later as boolean;
+  }
+
   it("changes on a real update of communities and categories, and not on a no-op", async () => {
     const c = await community();
-    const before = c.updated_at as Date;
+    const before = await stamp("communities", c.id);
     await disposable.pool.query("UPDATE communities SET title = 'Outro titulo' WHERE id = $1", [
       c.id,
     ]);
-    const changed = (await one("SELECT updated_at FROM communities WHERE id = $1", [c.id]))
-      .updated_at as Date;
-    expect(changed.getTime()).toBeGreaterThan(before.getTime());
+    const changed = await stamp("communities", c.id);
+    expect(await isLater(changed, before)).toBe(true);
+
     await disposable.pool.query("UPDATE communities SET title = 'Outro titulo' WHERE id = $1", [
       c.id,
     ]);
-    expect(
-      (await one("SELECT updated_at FROM communities WHERE id = $1", [c.id])).updated_at,
-    ).toEqual(changed);
+    expect(await stamp("communities", c.id)).toBe(changed);
 
     const cat = await category();
+    const catBefore = await stamp("categories", cat.id);
     await disposable.pool.query("UPDATE categories SET name = 'Novo nome' WHERE id = $1", [cat.id]);
-    const after = (await one("SELECT updated_at FROM categories WHERE id = $1", [cat.id]))
-      .updated_at as Date;
-    expect(after.getTime()).toBeGreaterThan((cat.updated_at as Date).getTime());
+    const catAfter = await stamp("categories", cat.id);
+    expect(await isLater(catAfter, catBefore)).toBe(true);
+
+    await disposable.pool.query("UPDATE categories SET name = 'Novo nome' WHERE id = $1", [cat.id]);
+    expect(await stamp("categories", cat.id)).toBe(catAfter);
   });
 
   it("cannot be forged by the client", async () => {
     const c = await community();
+    const before = await stamp("communities", c.id);
     await disposable.pool.query(
       "UPDATE communities SET title = 'x', updated_at = '2000-01-01' WHERE id = $1",
       [c.id],
     );
-    const got = (await one("SELECT updated_at FROM communities WHERE id = $1", [c.id]))
-      .updated_at as Date;
-    expect(got.getFullYear()).toBeGreaterThan(2020);
+    const got = await stamp("communities", c.id);
+    expect(await isLater(got, before)).toBe(true);
+    const forged = await one("SELECT $1::timestamptz < '2020-01-01'::timestamptz AS old", [got]);
+    expect(forged.old).toBe(false);
   });
 });
 
