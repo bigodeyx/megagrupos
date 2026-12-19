@@ -82,11 +82,24 @@ describe("migrations on a disposable database", () => {
     expect(Number(result.rows[0]?.sim)).toBeGreaterThan(0);
   });
 
-  it("creates no domain tables yet", async () => {
+  it("creates exactly the catalog core tables, with no leftovers", async () => {
     await runMigrations(disposable.db);
     const result = await disposable.pool.query<{ table_name: string }>(
-      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'",
+      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name",
     );
-    expect(result.rows).toEqual([]);
+    expect(result.rows.map((row) => row.table_name)).toEqual([
+      "categories",
+      "communities",
+      "community_categories",
+    ]);
+  });
+
+  it("is purely additive: no table is dropped or truncated by migration SQL", () => {
+    for (const entry of readJournal().entries) {
+      const sql = readFileSync(`${migrationsFolder}/${entry.tag}.sql`, "utf8");
+      expect(sql, entry.tag).not.toMatch(
+        /\b(DROP\s+(TABLE|SCHEMA|DATABASE|COLUMN)|TRUNCATE|DELETE\s+FROM)\b/i,
+      );
+    }
   });
 });
