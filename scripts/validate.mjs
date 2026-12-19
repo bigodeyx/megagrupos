@@ -3,7 +3,18 @@
 // without a global `pnpm` on PATH (for example `corepack pnpm validate` on Windows).
 import { spawnSync } from "node:child_process";
 
+try {
+  process.loadEnvFile(".env.local");
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
+}
+
 const steps = ["lint", "typecheck", "format:check", "test", "build", "test:e2e"];
+if (process.env.DATABASE_URL) {
+  steps.push("test:integration");
+} else {
+  console.warn("DATABASE_URL is not set: skipping test:integration (it always runs in CI).");
+}
 const execPath = process.env.npm_execpath;
 const runner = execPath && /\.(c|m)?js$/.test(execPath) ? [process.execPath, execPath] : ["pnpm"];
 

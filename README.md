@@ -60,3 +60,26 @@ Habilite a indexação apenas no deploy público de produção. Quando `SITE_IND
 - tiver um rótulo de ambiente não público (`dev`, `staging`, `test`, `qa`, `preview`, `sandbox`, `homolog`, `local`, `internal`, entre outros), como em `staging.exemplo.com` ou `exemplo-dev.vercel.app`.
 
 Essa checagem é uma salvaguarda de melhor esforço pelo nome do host. Ela **não substitui** a autenticação do staging nem o `noindex`; um staging com domínio sem esses rótulos ainda exige `SITE_INDEXING_ENABLED=false`. Com a indexação desabilitada, o site envia `noindex, nofollow` (HTML e `X-Robots-Tag`), `robots.txt` com `Disallow: /` e sitemap vazio.
+
+## Banco de dados local (PostgreSQL 17)
+O banco só é necessário para `pnpm db:*` e `pnpm test:integration`; `pnpm dev`, `build` e `test:e2e` não dependem dele. Nesta etapa existem apenas as extensões `pg_trgm` e `unaccent`; ainda não há tabelas de domínio.
+
+### Windows (PowerShell)
+1. Instale o PostgreSQL 17 com o instalador gráfico (você define a senha do superusuário `postgres` e aprova o UAC): `winget install PostgreSQL.PostgreSQL.17 --source winget --interactive`. Marque só **PostgreSQL Server** e **Command Line Tools**, porta **5432**.
+2. Restrinja o servidor a conexões locais: confira `SHOW listen_addresses;` (deve ser `localhost`) e `pg_hba.conf` (somente `127.0.0.1/32` e `::1/128`).
+3. Crie os papéis `megagrupos_migrator` (login, `CREATEDB`) e `megagrupos_app` (login), o banco `megagrupos_dev` (dono: `megagrupos_migrator`) e as extensões `pg_trgm` e `unaccent`, usando `psql -U postgres` (a senha é digitada por você no prompt).
+4. Copie `.env.example` para `.env.local` e coloque a senha real do papel `megagrupos_migrator` em `DATABASE_URL`. **Nunca commite `.env.local`.**
+
+### Comandos
+| Comando | O que faz |
+|---|---|
+| `pnpm db:ping` | Conecta, mostra versão, `listen_addresses` e extensões (sem imprimir a senha). **Sai com código 1** se `listen_addresses` não for somente local |
+| `pnpm db:generate` | Gera uma migration com o drizzle-kit (revise o SQL antes de commitar) |
+| `pnpm db:check` | Verifica a consistência das migrations (não precisa de banco) |
+| `pnpm db:migrate` | Aplica as migrations ao banco de `DATABASE_URL`. **Sempre explícito:** nunca roda no build nem no start |
+| `pnpm test:integration` | Testes contra PostgreSQL real, cada um em um banco descartável `megagrupos_test_<16 hex>`, criado e removido pelo teste |
+
+### Segurança
+- `DATABASE_URL` só em `.env.local` (ignorado pelo git). Hosts que não sejam `localhost`, `127.0.0.1` ou `::1` são **recusados**, a menos que `DATABASE_ALLOW_REMOTE=true` (não use sem decisão do proprietário).
+- Os testes só criam e removem bancos cujo nome siga `megagrupos_test_` mais 16 dígitos hexadecimais. Nunca tocam `megagrupos_dev` nem qualquer outro banco.
+- Os scripts `db:*` usam `node --experimental-strip-types` (Node 22.6 ou superior) e o aviso é suprimido.
