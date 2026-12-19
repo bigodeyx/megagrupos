@@ -56,65 +56,7 @@ Convenções: `bigint GENERATED ALWAYS AS IDENTITY`; `timestamptz`; valores enum
 | `slug` | único, formato `^[a-z0-9]+(-[a-z0-9]+)*$`, até 80 caracteres, fora da lista de slugs reservados |
 | `title` | não vazio, até 120 caracteres |
 | `description` | nulo ou até 2000 caracteres |
-| `telegram_username` | minúsculo; **CHECK `^[a-z0-9_]{5,32}# Etapa 2, entrega 2: núcleo do catálogo (comunidades, categorias, classificação etária e moderação)
-
-Status: **plano revisado após a revisão do ChatGPT no PR #6 (seção 13 consolida os ajustes; em conflito, vale a seção 13). Nada deste plano foi implementado.** Base: `docs/STAGE-2-DATABASE-PLAN.md` (seções 3, 4, 7, 11 e 16) e a fundação já integrada (PR #5). Restrições em vigor: não implementar antes de nova aprovação; não importar dados de outros projetos; não publicar conteúdo adulto; não contratar serviços; não fazer deploy; nenhuma migration destrutiva.
-
-## 1. Estado da entrega 1 (relatório do merge)
-- PR #5 integrado na `main` por merge commit `380dea3`, preservando os commits. Head confirmado em `a759ef1` e CI verde antes do merge.
-- CI da `main` em `380dea3`: **success** ([execução 50441564932](https://github.com/bigodeyx/megagrupos/actions/runs/50441564932)).
-- Entregue: PostgreSQL 17 local só em `localhost`, cliente Drizzle preguiçoso, guarda de host, bancos descartáveis protegidos, migration `0000_extensions`, 76 testes unitários, 10 E2E, 15 de integração, job de CI com `postgres:17`.
-- `ADULT_SECTION_ENABLED` e `ADULT_INDEXING_ENABLED` continuam sem existir no código; a seção adulta segue desativada.
-
-## 2. Escopo da entrega 2
-**Dentro** (duas etapas de PR, seção 9):
-- tabelas `communities`, `categories` (com subcategorias), `community_categories`, `moderation_events` e `slug_redirects`;
-- classificação etária independente da categoria (`age_rating` e `age_scope`) com integridade referencial que impede mistura adulto/geral;
-- estados de moderação e rastreabilidade das decisões;
-- índices por categoria e por classificação etária;
-- migrations, schema Drizzle e testes de integridade em Postgres real.
-
-**Fora** (entregas seguintes, para manter cada PR revisável):
-- `submissions`, `reports` e `verification_logs` (entrega 3, junto com as funções de domínio: normalização de URL do Telegram, geração de slug e máquina de estados);
-- busca textual (`pt_unaccent`, `tsvector`, trigramas);
-- `category_type_metadata` (nasce com as páginas por tipo, etapa de catálogo, porque nada a consome ainda);
-- usuários, RBAC e `admin_audit_logs` (etapa 5);
-- rotas, interface, portão etário, sitemaps e variáveis `ADULT_*` (etapas de catálogo e SEO);
-- seeds de categorias reais (decisão editorial do proprietário) e qualquer dado real.
-
-## 3. Verificação de viabilidade (feita agora, descartável)
-Rodei um experimento em um banco descartável, apagado ao final (nada versionado; `megagrupos_dev` ficou intacto e sem sobras). Resultados reais:
-
-| Verificação | Resultado |
-|---|---|
-| `ALTER TABLE ... ALTER CONSTRAINT ... DEFERRABLE INITIALLY DEFERRED` em FKs compostas | funciona |
-| Comunidade geral em categoria geral | aceita |
-| Comunidade adulta em categoria geral; geral em categoria adulta; cópia de `age_rating` divergente | rejeitadas (erro 23503) |
-| Subcategoria com escopo diferente do pai | rejeitada |
-| Reclassificar para adulta **sem** trocar as categorias | rejeitada no commit |
-| Reclassificar e trocar a categoria na **mesma transação** | aceita; estado final coerente |
-| Excluir categoria em uso | bloqueado (`RESTRICT`) |
-| Papel não superusuário cria a configuração `pt_unaccent`, coluna `tsvector` gerada e coluna `search_text` com wrapper imutável de `unaccent` + índice trigrama | funciona (para a entrega de busca) |
-| Busca "educacao grupo" encontra "Grupos de Educação" | funciona |
-| Índice parcial com predicados literais, e com parâmetros vinculados em instrução não nomeada | **usado** pelo planejador (30 mil linhas sintéticas) |
-| Índice parcial com plano **genérico** forçado (instrução preparada nomeada) | **não usado**, como esperado |
-
-Consequências:
-- **Correção a `STAGE-2-DATABASE-PLAN.md` (16.9):** o texto dizia que parâmetros vinculados podem impedir o uso de índices parciais. A medição mostra que só **planos genéricos** (instruções preparadas nomeadas) têm esse problema. O `pg` usa instruções não nomeadas por padrão; a regra passa a ser **não usar `prepare()` nomeado nas consultas que dependem de índice parcial**, e um teste de `EXPLAIN` protege isso.
-- **O Drizzle 0.45 não modela `DEFERRABLE`** em chaves estrangeiras (só `onUpdate`/`onDelete`); suporta `check()`, índices parciais com `.where()`, FKs compostas e colunas geradas. Estratégia na seção 5.
-
-## 4. Modelo de dados da entrega 2
-Convenções: `bigint GENERATED ALWAYS AS IDENTITY`; `timestamptz`; valores enumerados como `text` + `CHECK`; `created_at`/`updated_at` com `DEFAULT now()` e `updated_at` mantido por trigger; nada é apagado pela aplicação.
-
-### 4.1 `communities`
-| Coluna | Regra |
-|---|---|
-| `id` | PK |
-| `type` | `group` ou `channel` |
-| `slug` | único, formato `^[a-z0-9]+(-[a-z0-9]+)*$`, até 80 caracteres, fora da lista de slugs reservados |
-| `title` | não vazio, até 120 caracteres |
-| `description` | nulo ou até 2000 caracteres |
-** (nome comum; ver seção 13.6) |
+| `telegram_username` | minúsculo; **CHECK `^[a-z0-9_]{5,32}$`** (nome comum; ver seção 13.6) |
 | `normalized_telegram_url` | único; `CHECK = 'https://t.me/' \|\| telegram_username` |
 | `language` | padrão `pt-BR` |
 | `status` | `pending`, `published`, `rejected`, `archived` ou `suspended`; padrão `pending` |
@@ -240,9 +182,6 @@ Cada PR com `pnpm validate`, `pnpm test:integration`, CI verde e revisão indepe
 ## 12. Pendências herdadas
 Consolidar as referências jurídicas (Lei 15.211/2025, Decreto 12.880/2026, ANPD, regras do Telegram); validar na implementação as restrições do banco (esta entrega cobre FKs compostas deferíveis e índices parciais; colunas geradas com `unaccent` ficam para a entrega de busca); reconfirmar preços e requisitos de provedores antes da etapa 8.
 
-## Fontes consultadas
-Regras de username do Telegram (terceiros, **não oficiais**; confirmar na documentação do Telegram): [validação de usernames](https://gist.github.com/Laiteux/bc6895e8e3dcfe7ffaa91cf2c1077031) e [rastreador de bugs do Telegram](https://bugs.telegram.org/c/1643).
-
 ## 13. Ajustes da revisão do ChatGPT (PR #6) — prevalecem sobre as seções anteriores
 Decisões 1 a 7 da seção 11 aprovadas, com os ajustes abaixo. Continua valendo: nenhuma tabela, migration, dependência ou dado é criado por este PR.
 
@@ -292,3 +231,6 @@ Decisão definitiva preservada: **megagrupos.com/adultos/**, sem domínio nem su
 
 ### 13.9 Verificação desta revisão
 Experimento descartável em banco temporário (apagado, sem sobras, script removido): 9 de 9 verificações passaram (itens 13.3 a 13.5). Isso prova a viabilidade do desenho, não substitui os testes permanentes da implementação.
+
+## Fontes consultadas
+Fontes de terceiros usadas na primeira versão (**não oficiais**; superadas pelas fontes oficiais da seção 13.6): [validação de usernames](https://gist.github.com/Laiteux/bc6895e8e3dcfe7ffaa91cf2c1077031) e [rastreador de bugs do Telegram](https://bugs.telegram.org/c/1643).
