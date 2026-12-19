@@ -114,3 +114,7 @@ Decisões técnicas tomadas na implementação:
 
 ## Eventos obrigatórios de moderação: desenho final do plano (PR #9)
 - O índice único parcial por (comunidade, txid) não garantia uma mudança por transação. Substituído por uma tabela auxiliar transitória `community_change_pending` (`UNIQUE (community_id, kind)`): cada mudança real de `status` ou `age_rating` cria um pendente; exatamente um evento o consome (ação, entidade, valores correspondentes); no commit o pendente deve estar consumido e é apagado. Mudança seguida de reversão, segunda mudança e evento reaproveitado são recusados; rollback não deixa resíduo. Implementação só no PR 3b; nada foi implementado ainda.
+
+## Validação experimental do mecanismo de eventos obrigatórios (PR #9)
+- Experimento descartável (banco `megagrupos_test_*`, script apagado, `megagrupos_dev` idêntico antes e depois): 37 de 37 verificações aprovadas para `community_change_pending` (mudança com evento, sem evento, evento sem mudança, valores incorretos, duas mudanças e reversão na mesma transação, tipos diferentes, rollback, tabela vazia após commit, concorrência com conexões reais e comportamento do constraint trigger deferido sobre a própria linha).
+- Correção de desenho: sob concorrência com o mesmo destino, o `UPDATE` da perdedora vira no-op e o evento dela é recusado (não "falha pela tabela de transições"). Falta testar `REPEATABLE READ`/`SERIALIZABLE` (erro `40001`) no PR 3b. Nada foi implementado.

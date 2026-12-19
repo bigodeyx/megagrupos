@@ -232,7 +232,7 @@ Há duas camadas distintas. (a) `normalizeTelegramUrl` decide sobre a **entrada 
 
 **Rollback:** o registro pendente e o evento nascem na mesma transação; um `ROLLBACK` descarta ambos, sem histórico residual.
 
-**Concorrência:** o `UPDATE` trava a linha da comunidade, de modo que duas transações que mudam o mesmo registro são serializadas; a segunda lê o estado já confirmado e falha pela tabela de transições (por exemplo, dois `suspend` simultâneos: `suspended → suspended` é inválido). Os registros pendentes de transações diferentes nunca se enxergam entre si como duplicados, pois o `UNIQUE` só conflita se a primeira transação ainda estiver aberta, caso em que a segunda **aguarda** a linha bloqueada de qualquer modo.
+**Concorrência (corrigida pelo experimento da seção 14.3.1):** o `UPDATE` trava a linha da comunidade, e duas transações que mudam o mesmo registro são serializadas. Depois que a primeira confirma, o `UPDATE` da segunda é reavaliado sobre a linha já confirmada: (a) se o destino é **o mesmo** (dois `suspend` simultâneos), ele vira um **no-op inofensivo**, sem pendente nem evento, e o **evento** da perdedora é recusado por não haver pendente; (b) se o destino é **outro** (`suspend` contra `archive` a partir do mesmo estado antigo), a transição é validada a partir do estado novo, e o evento montado com o estado antigo é recusado por divergir do pendente. Em ambos os casos há exatamente um vencedor e um evento. (A frase anterior, de que a segunda falharia pela tabela de transições, estava imprecisa.)
 
 **Justificativa da escolha:** (a) usar `txid` como chave permanente de um livro-razão poderia repetir valores após a restauração de uma cópia em outro cluster e gerar falsos conflitos; a tabela transitória não depende de identificadores de transação. (b) A verificação imediata do `UNIQUE` falha no momento do segundo `UPDATE`, com mensagem clara, em vez de só no commit. (c) O histórico permanente continua um só: `moderation_events`. (d) Custo: uma gravação e uma exclusão extras por mudança de estado, aceitável porque mudanças de estado são raras. (e) Alternativas descartadas: contador de transições em coluna de `communities` (precisaria ser zerado e não detecta a reversão na mesma transação sem estado extra) e verificação só por contagem de eventos (não faz a correspondência individual).
 
@@ -243,11 +243,47 @@ Há duas camadas distintas. (a) `normalizeTelegramUrl` decide sobre a **entrada 
 4. Evento correto aceito; evento incorreto em cada campo (ação fora do mapa, ação genérica, comunidade errada, `from_value`, `to_value`) recusado.
 5. Mudança sem evento: o commit falha; evento sem mudança: recusado; evento antes do `UPDATE`: recusado.
 6. Reclassificação etária: uma por transação; reclassificação seguida de reversão recusada; mudança de status e de classificação na mesma transação aceitas, cada uma com o seu evento.
-7. Concorrência com conexões reais: duas transações mudando o mesmo registro, uma vencedora e outra recusada; duas transações em comunidades diferentes sem interferência.
+7. Concorrência com conexões reais, já exercitada no experimento da seção 14.3.1: mesma comunidade com o mesmo destino (no-op e evento recusado), com destinos diferentes, comunidades diferentes sem interferência, 15 corridas repetidas, e o mesmo cenário em `REPEATABLE READ` (erro `40001`).
 8. Rollback: depois de `ROLLBACK`, não restam registros pendentes nem eventos; depois de `COMMIT`, a tabela auxiliar está vazia.
 9. Estrutura: triggers presentes, habilitados e com `search_path` fixo; a tabela auxiliar fica vazia ao fim de cada teste.
 
 **Limites conhecidos:** o mecanismo prova que **houve** um evento para cada mudança, mas **não prova quem agiu**; a identidade do ator depende da etapa 5 (P2). Um superusuário pode desabilitar triggers (P3). Inserções diretas de comunidades (`INSERT`) não geram mudança de estado e ficam fora deste mecanismo.
+
+### 14.3.1 Validação experimental do mecanismo (resultado)
+Experimento isolado, **sem arquivos no repositório e sem migrations oficiais**, executado em um banco descartável criado pelo helper protegido dos testes (nome `megagrupos_test_` seguido de 16 hexadecimais, removido ao final). O script foi apagado; o `megagrupos_dev` foi comparado antes e depois (bancos, tabelas, extensões) e permaneceu **idêntico**, sem bancos de teste restantes. Nada na configuração ou nas credenciais do PostgreSQL foi alterado. PostgreSQL 17.12 local, nível de isolamento `READ COMMITTED`, esquema reduzido (`communities` com `status` e `age_rating`, `moderation_events`, `community_change_pending`, tabela de transições por função e os três triggers do desenho). Dados puramente sintéticos.
+
+**Resultado: 37 verificações, 37 aprovadas, 0 reprovadas** (rodado duas vezes; a segunda execução repetiu 37 de 37). Uma verificação inicial reprovou por erro **do próprio teste** (contava eventos acumulados em vez de comparar com o total anterior) e uma segunda expôs uma **imprecisão do desenho**, corrigida no parágrafo de concorrência acima.
+| Cenário | Resultado observado |
+|---|---|
+| Mudança com evento correto | confirma; tabela auxiliar vazia; um evento permanente |
+| Mudança sem evento | falha no commit (`23514`, `communities_change_has_event`); estado inalterado |
+| Evento sem mudança | recusado no ato (`moderation_events_has_pending_change`) |
+| Evento antes do `UPDATE` | recusado (a ordem é um contrato) |
+| Evento com ação errada, ação genérica fora do mapa, `from_value` ou `to_value` errados, valores nulos, ação de tipo errado, comunidade errada | todos recusados; estado inalterado |
+| Duas mudanças de status na mesma transação | o segundo `UPDATE` falha **imediatamente** (`23505`, `community_change_pending_one_per_kind`); transação desfeita |
+| Mudança seguida de reversão (status e classificação etária), com ou sem evento | recusada da mesma forma |
+| Status e classificação etária na mesma transação | aceitos, cada um com o seu evento; um evento de status sozinho **não** cobre a mudança etária |
+| Mesmo evento usado duas vezes; um evento para duas mudanças | o segundo não encontra pendente livre e é recusado |
+| Rollback | pendente e evento existem dentro da transação e desaparecem no `ROLLBACK`, sem resíduo |
+| Tabela auxiliar após todos os commits | vazia |
+| `SET CONSTRAINTS ALL IMMEDIATE` | **falha de forma segura** (a verificação roda cedo e reprova), não permite burlar |
+| `SET CONSTRAINTS ALL DEFERRED` | continua funcionando |
+| Transação abortada antes | a mesma mudança funciona depois, sem pendente residual |
+| Concorrência: mesma comunidade | a segunda transação **bloqueia** na trava da linha (observado em `pg_stat_activity`); depois, no-op do `UPDATE` e evento recusado (seção 14.3) |
+| Concorrência: destinos diferentes a partir do mesmo estado | evento da perdedora recusado por divergir do pendente; estado final é o do vencedor |
+| Concorrência: comunidades diferentes | as duas confirmam, sem interferência |
+| 15 corridas diretas pela mesma transição | em todas, exatamente um vencedor, um erro `23514` e um evento |
+| `INSERT` simples de comunidade | não cria pendente (fora do mecanismo, como documentado) |
+
+**Comportamento do constraint trigger deferido sobre a linha que o disparou** (sondagem dedicada): o gatilho consegue **ler** a linha com as alterações já feitas pela mesma transação, **atualizá-la** e **removê-la**, e depois enxerga a remoção; a tabela fica vazia após o commit. O gatilho **também dispara para uma linha que a transação já apagou** (nesse caso a consulta não encontra nada). Por isso a função final do desenho trata `NOT FOUND` como "nada a fazer" (o desenho já previa a leitura por `id`).
+
+**Limitações do experimento:**
+- Esquema reduzido: não inclui as demais restrições de `communities`, a chave estrangeira de categorias nem as tabelas reais; a integração com elas é testada no PR 3b.
+- Apenas `READ COMMITTED`. Em `REPEATABLE READ` ou `SERIALIZABLE`, uma atualização concorrente do mesmo registro falha com erro de serialização (`40001`) em vez de virar no-op; o PR 3b inclui esse teste e os serviços tratam `40001` como "tentar de novo".
+- Concorrência com **duas** conexões por cenário (as corridas repetidas foram 15); não é prova de ausência de falhas sob carga.
+- Uma função com `SECURITY DEFINER`, `session_replication_role = replica` ou desabilitar triggers (superusuário) contornam qualquer trigger: continua sendo a pendência **P3**.
+- Mensagens de erro saem no idioma do servidor (português); os testes devem comparar `code` e `constraint`, nunca o texto.
+- O experimento valida o **mecanismo**, não o código final: nomes, mensagens e o mapa de ações serão revistos na implementação.
 
 ### 14.4 Retenção e denúncias
 - Os 90 dias são **proposta provisória**, pendente de análise jurídica, e valem somente como ponto de partida para os contatos.
