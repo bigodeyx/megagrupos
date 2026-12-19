@@ -8,6 +8,8 @@ import {
   rejectSubmission,
   type ServiceResult,
 } from "../../src/services/index.ts";
+import { failure, success } from "../../src/services/result.ts";
+import { Abort, inTransaction } from "../../src/services/transaction.ts";
 import { createDisposableDatabase, type DisposableDatabase } from "./helpers.ts";
 import { createKit } from "./workflow-kit.ts";
 
@@ -551,5 +553,78 @@ describe("rejectSubmission, markDuplicate, markSpam", () => {
     expect(
       value(await createSubmission(pool(), base({ rawTelegramUrl: s.normalizedUrl }))).id,
     ).not.toBe(s.id);
+  });
+});
+
+describe("transaction contract of inTransaction", () => {
+  const count = async (slug: string) =>
+    Number((await one("SELECT count(*)::int AS n FROM categories WHERE slug = $1", [slug])).n);
+
+  it("COMMITS when the callback returns a failure result (intentional)", async () => {
+    const slug = `contrato-${unique()}`;
+    const result = await inTransaction(pool(), async (client) => {
+      await client.query(
+        "INSERT INTO categories (slug, name, age_scope) VALUES ($1, $1, 'general')",
+        [slug],
+      );
+      return failure("already_listed", "a failure that must keep its writes");
+    });
+    expect(errorCode(result)).toBe("already_listed");
+    expect(await count(slug)).toBe(1);
+  });
+
+  it("ROLLS BACK when the callback throws an Abort, and returns its typed failure", async () => {
+    const slug = `contrato-${unique()}`;
+    const result = await inTransaction(pool(), async (client) => {
+      await client.query(
+        "INSERT INTO categories (slug, name, age_scope) VALUES ($1, $1, 'general')",
+        [slug],
+      );
+      throw new Abort("slug_exhausted", "undo everything", "detalhe");
+    });
+    expect(result).toEqual({
+      ok: false,
+      error: { code: "slug_exhausted", message: "undo everything", detail: "detalhe" },
+    });
+    expect(await count(slug)).toBe(0);
+  });
+
+  it("ROLLS BACK and rethrows any other error", async () => {
+    const slug = `contrato-${unique()}`;
+    await expect(
+      inTransaction(pool(), async (client) => {
+        await client.query(
+          "INSERT INTO categories (slug, name, age_scope) VALUES ($1, $1, 'general')",
+          [slug],
+        );
+        throw new Error("boom");
+      }),
+    ).rejects.toThrow("boom");
+    expect(await count(slug)).toBe(0);
+  });
+
+  it("retries a serialization failure with a fresh transaction", async () => {
+    let attempts = 0;
+    const result = await inTransaction(pool(), async () => {
+      attempts++;
+      if (attempts < 3) throw Object.assign(new Error("retry me"), { code: "40001" });
+      return success(attempts);
+    });
+    expect(value(result)).toBe(3);
+  });
+
+  it("the duplicate path of approveSubmission relies on it: failure returned, duplicate mark kept", async () => {
+    const { sub, input } = await approvable();
+    await kit.community({ url: sub.username });
+    expect(errorCode(await approveSubmission(pool(), input))).toBe("already_listed");
+    expect(
+      await one(
+        "SELECT status, reviewed_at IS NOT NULL AS reviewed FROM submissions WHERE id = $1",
+        [sub.id],
+      ),
+    ).toEqual({
+      status: "duplicate",
+      reviewed: true,
+    });
   });
 });

@@ -156,3 +156,7 @@ Decisões técnicas tomadas na implementação:
 
 ## Pendência para a etapa de segurança: mecanismo de `txid`
 - Revisar o mecanismo de `community_change_pending` (que usa `txid_current()`) **depois de restaurações de backup, trocas de cluster e procedimentos de manutenção do banco** (por exemplo `pg_dump`/`pg_restore`, `VACUUM FREEZE`, réplicas promovidas, `pg_resetwal`): um `txid` repetido só poderia causar recusa indevida, nunca aceitação indevida, mas isso precisa ser verificado e coberto por um teste do procedimento de restauração. Junto com P1, P2 e P3.
+
+## Correções da revisão do PR #12
+- `recordVerification.appliedToCommunity` passou a refletir o que o banco **aplicou**: a comunidade é travada (`FOR UPDATE`) antes da inserção, `last_verified_at` é lido antes e depois (como texto, preservando microssegundos) e a resposta é "mudou". Um empate de `checkedAt` (mesmo ou outro `outcome`) é registrado no histórico, mas não aplicado, e responde `false`; verificações simultâneas com o mesmo instante têm exatamente uma aplicada. Nenhuma migration; o histórico continua append-only.
+- Contrato de `inTransaction` documentado e testado: um callback que **retorna** um resultado de falha confirma a transação (intencional: é o caminho em que `approveSubmission` marca a submissão como `duplicate` e responde `already_listed`); um `Abort` desfaz e devolve a falha tipada; qualquer outro erro desfaz e é relançado; `40001` e `40P01` são repetidos.

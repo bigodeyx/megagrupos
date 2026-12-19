@@ -50,21 +50,30 @@ export async function recordVerification(
 
   return inTransaction(pool, async (client) => {
     try {
-      const inserted = await client.query<{ id: string; checked_at: string }>(
+      // Lock the community first: concurrent verifications of it are serialised here, so the
+      // state read before and after our insert is exactly what OUR insert caused (the database
+      // trigger applies only a conclusive check that is strictly newer than the current one).
+      const before = await client.query<{ at: string | null }>(
+        "SELECT last_verified_at::text AS at FROM communities WHERE id = $1 FOR UPDATE",
+        [communityId.value],
+      );
+      if (before.rows.length === 0) {
+        throw new Abort("community_not_found", "no such community");
+      }
+      const inserted = await client.query<{ id: string }>(
         `INSERT INTO verification_logs (community_id, outcome, method, evidence_summary, checked_at)
-         VALUES ($1, $2, $3, $4, COALESCE($5::timestamptz, clock_timestamp())) RETURNING id, checked_at::text AS checked_at`,
+         VALUES ($1, $2, $3, $4, COALESCE($5::timestamptz, clock_timestamp())) RETURNING id`,
         [communityId.value, outcome.value, method.value, evidence.value, input.checkedAt ?? null],
       );
-      // Kept as text: a JS Date would round the microseconds the database stores.
-      const row = inserted.rows[0] as { id: string; checked_at: string };
-      const state = await client.query<{ same: boolean }>(
-        `SELECT (last_verified_at = $2::timestamptz AND verification_status = $3) AS same
+      // Compared as text: a JS Date would round the microseconds the database stores.
+      const after = await client.query<{ at: string | null; changed: boolean }>(
+        `SELECT last_verified_at::text AS at, last_verified_at IS DISTINCT FROM $2::timestamptz AS changed
            FROM communities WHERE id = $1`,
-        [communityId.value, row.checked_at, outcome.value],
+        [communityId.value, before.rows[0]?.at ?? null],
       );
       return success({
-        id: Number(row.id),
-        appliedToCommunity: state.rows[0]?.same === true,
+        id: Number((inserted.rows[0] as { id: string }).id),
+        appliedToCommunity: after.rows[0]?.changed === true,
       });
     } catch (error) {
       const { code, constraint } = pgError(error);

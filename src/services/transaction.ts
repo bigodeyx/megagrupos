@@ -28,9 +28,18 @@ const RETRYABLE = new Set(["40001", "40P01"]);
 const MAX_ATTEMPTS = 4;
 
 /**
- * Runs `work` in one transaction on its own connection. Commits when `work` returns, rolls back
- * when it throws. An `Abort` becomes a typed failure; serialization failures and deadlocks are
- * retried with a fresh transaction; anything else is rethrown after the rollback.
+ * Transaction contract (tested in services-submissions.test.ts):
+ * - `work` RETURNS a result (success or failure): the transaction is COMMITTED, whatever the
+ *   result says. This is intentional. A failure result can carry work that must persist; for
+ *   example `approveSubmission` marks the submission `duplicate` and returns `already_listed`.
+ * - `work` THROWS an `Abort`: the transaction is ROLLED BACK and the typed failure is returned.
+ * - `work` throws anything else: ROLLED BACK and rethrown (serialization failures and
+ *   deadlocks are retried first).
+ * So a service that returns a failure without throwing must not have written anything it does
+ * not want kept.
+ *
+ * Runs `work` in one transaction on its own connection. Serialization failures and deadlocks
+ * are retried with a fresh transaction.
  */
 export async function inTransaction<T>(
   pool: Pool,

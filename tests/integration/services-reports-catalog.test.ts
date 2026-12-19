@@ -555,3 +555,140 @@ describe("findBySlug", () => {
     expect((await findBySlug(pool(), { slug: old, scope: "general" })).kind).toBe("redirect");
   });
 });
+
+describe("recordVerification: appliedToCommunity reflects what the database really applied", () => {
+  const T = new Date("2026-07-01T12:00:00.000Z");
+  const at = (id: unknown) =>
+    one(
+      "SELECT verification_status AS s, (last_verified_at AT TIME ZONE 'UTC')::text AS at FROM communities WHERE id = $1",
+      [id],
+    );
+  const record = (id: unknown, outcome: string, checkedAt?: Date) =>
+    recordVerification(pool(), {
+      communityId: Number(id),
+      outcome,
+      method: "manual",
+      checkedAt,
+    }).then(value);
+  const logs = async (id: unknown) =>
+    Number(
+      (await one("SELECT count(*)::int AS n FROM verification_logs WHERE community_id = $1", [id]))
+        .n,
+    );
+
+  it("a tie with the same outcome is logged but not applied", async () => {
+    const c = await community();
+    expect((await record(c.id, "active", T)).appliedToCommunity).toBe(true);
+    const before = await at(c.id);
+    expect((await record(c.id, "active", T)).appliedToCommunity).toBe(false);
+    expect(await at(c.id)).toEqual(before);
+    expect(await logs(c.id)).toBe(2);
+  });
+
+  it("a tie with a different outcome is logged but not applied, and the first one stays", async () => {
+    const c = await community();
+    expect((await record(c.id, "active", T)).appliedToCommunity).toBe(true);
+    expect((await record(c.id, "invalid", T)).appliedToCommunity).toBe(false);
+    expect((await at(c.id)).s).toBe("active");
+    expect(await logs(c.id)).toBe(2);
+  });
+
+  it("a strictly newer check is applied even with the same outcome, and an older one is not", async () => {
+    const c = await community();
+    await record(c.id, "active", T);
+    expect((await record(c.id, "active", new Date(T.getTime() + 1))).appliedToCommunity).toBe(true);
+    expect((await at(c.id)).at).toContain("12:00:00.001");
+    expect((await record(c.id, "active", new Date(T.getTime() - 1000))).appliedToCommunity).toBe(
+      false,
+    );
+    expect((await record(c.id, "invalid", new Date(T.getTime() + 5))).appliedToCommunity).toBe(
+      true,
+    );
+    expect((await at(c.id)).s).toBe("invalid");
+  });
+
+  it("inconclusive outcomes are never applied, newer or not", async () => {
+    const c = await community();
+    await record(c.id, "active", T);
+    for (const outcome of ["unknown", "error"]) {
+      expect(
+        (await record(c.id, outcome, new Date(T.getTime() + 60_000))).appliedToCommunity,
+        outcome,
+      ).toBe(false);
+    }
+    expect((await at(c.id)).s).toBe("active");
+  });
+
+  it("first conclusive check on a community that never had one is applied", async () => {
+    const c = await community();
+    expect((await record(c.id, "error")).appliedToCommunity).toBe(false);
+    expect((await record(c.id, "invalid")).appliedToCommunity).toBe(true);
+  });
+
+  it("keeps microsecond precision: a millisecond-rounded date cannot fake or hide an update", async () => {
+    const c = await community();
+    await pool().query(
+      "UPDATE communities SET verification_status = 'active', last_verified_at = '2026-08-01 00:00:00.123456+00' WHERE id = $1",
+      [c.id],
+    );
+    // .123 is earlier than the stored .123456: not applied (a rounded comparison would say equal)
+    expect(
+      (await record(c.id, "invalid", new Date("2026-08-01T00:00:00.123Z"))).appliedToCommunity,
+    ).toBe(false);
+    expect((await at(c.id)).s).toBe("active");
+    // .124 is later: applied
+    expect(
+      (await record(c.id, "invalid", new Date("2026-08-01T00:00:00.124Z"))).appliedToCommunity,
+    ).toBe(true);
+    expect((await at(c.id)).at).toContain("00:00:00.124");
+  });
+
+  it("checks taken with the database clock are each strictly newer: every one is applied", async () => {
+    const c = await community();
+    for (let i = 0; i < 5; i++) {
+      expect((await record(c.id, "active")).appliedToCommunity, `check ${i}`).toBe(true);
+    }
+  });
+
+  it("is append-only: every attempt is logged, applied or not", async () => {
+    const c = await community();
+    await record(c.id, "active", T);
+    await record(c.id, "active", T);
+    await record(c.id, "unknown", new Date(T.getTime() + 1));
+    expect(await logs(c.id)).toBe(3);
+    expect(
+      (
+        await kit.outcome(
+          pool().query("DELETE FROM verification_logs WHERE community_id = $1", [c.id]),
+        )
+      )?.code,
+    ).toBe("23001");
+  });
+
+  it("many simultaneous checks with an IDENTICAL checkedAt: exactly one is applied", async () => {
+    for (let round = 0; round < 5; round++) {
+      const c = await community();
+      const outcomes = ["active", "invalid", "active", "invalid", "active", "invalid"];
+      const results = await Promise.all(outcomes.map((o) => record(c.id, o, T)));
+      expect(
+        results.filter((r) => r.appliedToCommunity),
+        `round ${round}`,
+      ).toHaveLength(1);
+      expect(await logs(c.id), `round ${round}`).toBe(6);
+      const winner = results.findIndex((r) => r.appliedToCommunity);
+      expect((await at(c.id)).s, `round ${round}`).toBe(outcomes[winner]);
+    }
+  });
+
+  it("simultaneous checks with different dates: only the ones that moved the date forward say applied", async () => {
+    const c = await community();
+    const dates = [1, 2, 3, 4, 5, 6].map((n) => new Date(T.getTime() + n * 1000));
+    const results = await Promise.all(dates.map((d) => record(c.id, "active", d)));
+    const final = await at(c.id);
+    expect(final.at).toContain("12:00:06");
+    // the newest is always applied; every applied one was newer than what the database held then
+    expect(results[5]?.appliedToCommunity).toBe(true);
+    expect(results.filter((r) => r.appliedToCommunity).length).toBeGreaterThanOrEqual(1);
+    expect(await logs(c.id)).toBe(6);
+  });
+});
