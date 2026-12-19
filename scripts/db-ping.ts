@@ -1,4 +1,9 @@
-import { describeDatabase, getDatabaseUrl, loadLocalEnv } from "../src/db/config.ts";
+import {
+  describeDatabase,
+  getDatabaseUrl,
+  isLocalOnlyListenAddresses,
+  loadLocalEnv,
+} from "../src/db/config.ts";
 import { createPool } from "../src/db/client.ts";
 
 loadLocalEnv();
@@ -14,12 +19,17 @@ try {
       "SELECT extname FROM pg_extension ORDER BY extname",
     );
     const row = info.rows[0];
+    const listen = row?.listen ?? "";
     console.log(`Connected: ${describeDatabase(url)}`);
     console.log(`Server: ${row?.version}`);
-    console.log(`listen_addresses: ${row?.listen}`);
+    console.log(`listen_addresses: ${listen}`);
     console.log(`Extensions: ${extensions.rows.map((r) => r.extname).join(", ")}`);
-    if (!["localhost", "127.0.0.1", "::1"].includes(row?.listen ?? "")) {
-      console.warn("WARNING: the server is not restricted to local connections.");
+
+    if (!isLocalOnlyListenAddresses(listen)) {
+      console.error(
+        `ERROR: listen_addresses is "${listen}", but the local database must only listen on localhost.`,
+      );
+      process.exitCode = 1;
     }
   } finally {
     await pool.end();

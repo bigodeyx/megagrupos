@@ -4,6 +4,7 @@ import {
   databaseName,
   describeDatabase,
   getDatabaseUrl,
+  isLocalOnlyListenAddresses,
   withDatabaseName,
 } from "../../src/db/config.ts";
 
@@ -61,5 +62,28 @@ describe("database URL helpers", () => {
     expect(databaseName(next)).toBe("megagrupos_test_0123456789abcdef");
     expect(next.username).toBe("user");
     expect(next.hostname).toBe("localhost");
+  });
+});
+
+describe("isLocalOnlyListenAddresses", () => {
+  it.each(["localhost", "127.0.0.1", "::1", "localhost,127.0.0.1", " Localhost , ::1 "])(
+    "accepts %j",
+    (value) => {
+      expect(isLocalOnlyListenAddresses(value)).toBe(true);
+    },
+  );
+
+  it.each([
+    "*",
+    "0.0.0.0",
+    "::",
+    "",
+    " ",
+    ",",
+    "localhost,10.0.0.5",
+    "192.168.0.10",
+    "db.example.com",
+  ])("rejects %j", (value) => {
+    expect(isLocalOnlyListenAddresses(value)).toBe(false);
   });
 });

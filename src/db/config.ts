@@ -47,6 +47,18 @@ export function getDatabaseUrl(env: Env = process.env): URL {
   return url;
 }
 
+/**
+ * True when the server's listen_addresses only contains loopback names, which is the expected
+ * configuration for the local development database.
+ */
+export function isLocalOnlyListenAddresses(value: string): boolean {
+  const entries = value
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter((entry) => entry !== "");
+  return entries.length > 0 && entries.every((entry) => LOCAL_HOSTS.has(entry));
+}
+
 export function databaseName(url: URL): string {
   return decodeURIComponent(url.pathname.slice(1));
 }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   assertDisposableDatabaseName,
+  assertDroppableDatabase,
+  isProtectedDatabaseName,
   createDisposableDatabaseName,
   isDisposableDatabaseName,
 } from "../../src/db/disposable.ts";
@@ -33,5 +35,28 @@ describe("disposable database names", () => {
 
   it("accepts the exact pattern", () => {
     expect(() => assertDisposableDatabaseName("megagrupos_test_0123456789abcdef")).not.toThrow();
+  });
+
+  it("treats the real and system databases as protected", () => {
+    for (const name of ["megagrupos_dev", "postgres", "template0", "template1", " POSTGRES "]) {
+      expect(isProtectedDatabaseName(name)).toBe(true);
+    }
+    expect(isProtectedDatabaseName("megagrupos_test_0123456789abcdef")).toBe(false);
+  });
+});
+
+describe("assertDroppableDatabase", () => {
+  const disposable = "megagrupos_test_0123456789abcdef";
+
+  it("allows a disposable database that is not the connected one", () => {
+    expect(() => assertDroppableDatabase(disposable, "megagrupos_dev")).not.toThrow();
+  });
+
+  it.each(["megagrupos_dev", "postgres", "template1"])("refuses %s", (name) => {
+    expect(() => assertDroppableDatabase(name, "postgres")).toThrow();
+  });
+
+  it("refuses the database the connection points to", () => {
+    expect(() => assertDroppableDatabase(disposable, disposable)).toThrow(/connection URL/);
   });
 });
