@@ -291,3 +291,53 @@ describe("architecture: the domain layer stays pure", () => {
     }
   });
 });
+
+describe("architecture: the services layer stays internal and bounded", () => {
+  const services = listSourceFiles(ROOT, join(ROOT, "src", "services"));
+
+  it("has the expected modules", () => {
+    expect(services.map((f) => basename(f)).sort()).toEqual(
+      [
+        "catalog.ts",
+        "index.ts",
+        "reports.ts",
+        "result.ts",
+        "submissions.ts",
+        "transaction.ts",
+        "validation.ts",
+        "verification.ts",
+      ].sort(),
+    );
+  });
+
+  it("imports only its own modules, the pure domain, shared constants and pg types", () => {
+    const allowed = new Set(["../db/schema/catalog-values.ts", "pg"]);
+    for (const file of services) {
+      for (const specifier of extractSpecifiers(readFileSync(file, "utf8"))) {
+        const ok =
+          specifier.startsWith("./") ||
+          specifier.startsWith("../domain/") ||
+          allowed.has(specifier);
+        expect(ok, `${basename(file)} imports ${specifier}`).toBe(true);
+      }
+    }
+  });
+
+  it("only imports pg as a type, never creates connections or reads the environment", () => {
+    for (const file of services) {
+      const code = readFileSync(file, "utf8")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/^\s*\/\/.*$/gm, "");
+      expect(code, basename(file)).not.toMatch(/import\s+(?!type\b)[^;]*from\s+["']pg["']/);
+      expect(code, basename(file)).not.toMatch(/process\.|new Pool|getDb|createPool|fetch\(|node:/);
+    }
+  });
+
+  it("the domain never imports the services", () => {
+    for (const file of listSourceFiles(ROOT, join(ROOT, "src", "domain"))) {
+      for (const specifier of extractSpecifiers(readFileSync(file, "utf8"))) {
+        expect(specifier, basename(file)).not.toMatch(/services/);
+      }
+    }
+  });
+});
