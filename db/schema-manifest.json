@@ -117,13 +117,7 @@
       "owner": "OWNER",
       "options": [],
       "rowSecurity": false,
-      "acl": [
-        "megagrupos_app_public:INSERT(community_id)",
-        "megagrupos_app_public:INSERT(details)",
-        "megagrupos_app_public:INSERT(reason)",
-        "megagrupos_app_public:INSERT(reporter_contact)",
-        "megagrupos_app_public:SELECT(id)"
-      ]
+      "acl": []
     },
     "reports_id_seq": {
       "kind": "sequence",
@@ -151,31 +145,14 @@
       "owner": "OWNER",
       "options": [],
       "rowSecurity": false,
-      "acl": [
-        "megagrupos_app_public:INSERT(category_id)",
-        "megagrupos_app_public:INSERT(submission_id)",
-        "megagrupos_app_public:SELECT(submission_id)"
-      ]
+      "acl": []
     },
     "submissions": {
       "kind": "table",
       "owner": "OWNER",
       "options": [],
       "rowSecurity": false,
-      "acl": [
-        "megagrupos_app_public:INSERT(contact)",
-        "megagrupos_app_public:INSERT(description)",
-        "megagrupos_app_public:INSERT(language)",
-        "megagrupos_app_public:INSERT(normalized_telegram_url)",
-        "megagrupos_app_public:INSERT(proposed_age_rating)",
-        "megagrupos_app_public:INSERT(raw_telegram_url)",
-        "megagrupos_app_public:INSERT(suggested_category_name)",
-        "megagrupos_app_public:INSERT(telegram_username)",
-        "megagrupos_app_public:INSERT(title)",
-        "megagrupos_app_public:INSERT(type)",
-        "megagrupos_app_public:SELECT(id)",
-        "megagrupos_app_public:SELECT(status)"
-      ]
+      "acl": []
     },
     "submissions_id_seq": {
       "kind": "sequence",

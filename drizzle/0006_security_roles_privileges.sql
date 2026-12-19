@@ -147,23 +147,12 @@ GRANT SELECT ON public_communities, public_categories, public_community_categori
   TO megagrupos_app_public, megagrupos_app_admin;
 --> statement-breakpoint
 
--- 5. Restricted table grants for the public role: it can only add a submission or a report, with
---    explicit columns (never status, review fields, community link or legal hold). The few SELECT
---    columns are what the insert-time guards and RETURNING need; no contact or text is readable.
-GRANT INSERT (type, title, description, raw_telegram_url, telegram_username, normalized_telegram_url,
-              language, proposed_age_rating, suggested_category_name, contact)
-  ON submissions TO megagrupos_app_public;
---> statement-breakpoint
-GRANT SELECT (id, status) ON submissions TO megagrupos_app_public;
---> statement-breakpoint
-GRANT INSERT (submission_id, category_id) ON submission_categories TO megagrupos_app_public;
---> statement-breakpoint
-GRANT SELECT (submission_id) ON submission_categories TO megagrupos_app_public;
---> statement-breakpoint
-GRANT INSERT (community_id, reason, details, reporter_contact) ON reports TO megagrupos_app_public;
---> statement-breakpoint
-GRANT SELECT (id) ON reports TO megagrupos_app_public;
---> statement-breakpoint
+-- 5. No table grants at all for the application roles. A direct INSERT would let the public role
+--    probe, through foreign-key and trigger errors, which communities or categories exist (adult,
+--    synthetic, unpublished), and any SELECT column would let it enumerate internal ids and states.
+--    Submissions and reports stay closed until the narrow SECURITY DEFINER functions of stage S6
+--    exist; the only readable objects are the four public views above. The reports_assign_legal_hold
+--    trigger (section 3) still fires for every insert, whoever performs it.
 
 -- 6. Moderation entry points: SECURITY DEFINER, owned by megagrupos_definer, search_path pinned
 --    (pg_temp last), EXECUTE for nobody. They fail closed: authentication, RBAC and trustworthy

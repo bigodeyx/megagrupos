@@ -240,7 +240,6 @@ describe("tables are closed to the application roles", () => {
           "REFERENCES",
           "TRIGGER",
         ]) {
-          if (name === "megagrupos_app_public" && privilege === "INSERT") continue;
           const granted = (
             await rows(owner(), `SELECT has_table_privilege($1, $2, $3) AS ok`, [
               login().name,
@@ -298,8 +297,9 @@ describe("tables are closed to the application roles", () => {
   });
 });
 
-describe("only the public role can add a submission or a report, and only through allowed columns", () => {
-  const submission = (extra: Record<string, unknown> = {}) => {
+describe("the application roles have no access to submissions, submission_categories or reports", () => {
+  const SUBMISSION_COLUMNS = ["id", "status", "contact", "title", "community_id", "reviewed_by"];
+  const insertSubmission = (extra: Record<string, unknown> = {}) => {
     const name = unique();
     const values: Record<string, unknown> = {
       type: "group",
@@ -315,87 +315,7 @@ describe("only the public role can add a submission or a report, and only throug
       params: Object.values(values),
     };
   };
-
-  it("app_public inserts a submission born received, and reads back only its id", async (context) => {
-    if (!enabled) return context.skip();
-    const { sql, params } = submission();
-    const created = (await rows(publicLogin.pool, sql, params))[0];
-    expect(created?.id).toBeDefined();
-    expect(
-      (
-        await one("SELECT status, reviewed_at, community_id FROM submissions WHERE id = $1", [
-          created?.id,
-        ])
-      ).status,
-    ).toBe("received");
-    expect(await code(publicLogin.pool, "SELECT contact FROM submissions")).toBe("42501");
-    expect(await code(publicLogin.pool, "SELECT * FROM submissions")).toBe("42501");
-    expect(
-      await code(publicLogin.pool, "SELECT id, status FROM submissions WHERE id = $1", [
-        created?.id,
-      ]),
-    ).toBeNull();
-  });
-
-  it("refuses every column that is not on the allowed list, for both roles", async (context) => {
-    if (!enabled) return context.skip();
-    const forbidden: Record<string, unknown> = {
-      status: "received",
-      reviewed_at: new Date().toISOString(),
-      reviewed_by: 1,
-      community_id: null,
-      rejection_reason: "spam",
-      contact_purged_at: new Date().toISOString(),
-      id: 999999,
-      created_at: new Date().toISOString(),
-    };
-    for (const login of [publicLogin, adminLogin]) {
-      for (const [column, value] of Object.entries(forbidden)) {
-        const { sql, params } = submission({ [column]: value });
-        expect(["42501", "428C9"], `${login.name} ${column}`).toContain(
-          await code(login.pool, sql, params),
-        );
-      }
-    }
-    const { sql, params } = submission();
-    expect(await code(adminLogin.pool, sql, params)).toBe("42501");
-  });
-
-  it("keeps the integrity triggers working as the public role (three categories at most, open only)", async (context) => {
-    if (!enabled) return context.skip();
-    const cats = [
-      await kit.category(),
-      await kit.category(),
-      await kit.category(),
-      await kit.category(),
-    ];
-    const { sql, params } = submission();
-    const id = (await rows(publicLogin.pool, sql, params))[0]?.id;
-    const link = (category: Record<string, unknown>) =>
-      code(
-        publicLogin.pool,
-        "INSERT INTO submission_categories (submission_id, category_id) VALUES ($1, $2)",
-        [id, category.id],
-      );
-    for (const category of cats.slice(0, 3)) expect(await link(category)).toBeNull();
-    expect(await link(cats[3] as Record<string, unknown>)).toBe("23514");
-    expect(
-      await code(publicLogin.pool, "UPDATE submission_categories SET category_id = category_id"),
-    ).toBe("42501");
-    await owner().query(
-      "UPDATE submissions SET status = 'spam', reviewed_at = now() WHERE id = $1",
-      [id],
-    );
-    expect(
-      await code(
-        publicLogin.pool,
-        "INSERT INTO submission_categories (submission_id, category_id) VALUES ($1, $2)",
-        [id, cats[3]?.id],
-      ),
-    ).toBe("23514");
-  });
-
-  const report = (community: unknown, extra: Record<string, unknown> = {}) => {
+  const insertReport = (community: unknown, extra: Record<string, unknown> = {}) => {
     const values: Record<string, unknown> = {
       community_id: community,
       reason: "dead_link",
@@ -408,42 +328,194 @@ describe("only the public role can add a submission or a report, and only throug
     };
   };
 
-  it("legal hold is assigned by the database for every reason, and cannot be forged", async (context) => {
+  eachAppRole((name, login) => {
+    it(`${name}: holds no table or column privilege at all on the three intake tables`, async (context) => {
+      if (!enabled) return context.skip();
+      for (const table of ["submissions", "submission_categories", "reports"]) {
+        for (const privilege of [
+          "SELECT",
+          "INSERT",
+          "UPDATE",
+          "DELETE",
+          "TRUNCATE",
+          "REFERENCES",
+          "TRIGGER",
+        ]) {
+          const ok = (
+            await rows(owner(), "SELECT has_table_privilege($1, $2, $3) AS ok", [
+              login().name,
+              table,
+              privilege,
+            ])
+          )[0]?.ok;
+          expect(ok, `${name} ${privilege} ${table}`).toBe(false);
+        }
+        const columns = await rows(
+          owner(),
+          "SELECT attname FROM pg_attribute WHERE attrelid = $1::regclass AND attnum > 0 AND NOT attisdropped",
+          [table],
+        );
+        for (const { attname } of columns) {
+          for (const privilege of ["SELECT", "INSERT", "UPDATE", "REFERENCES"]) {
+            const ok = (
+              await rows(owner(), "SELECT has_column_privilege($1, $2::regclass, $3, $4) AS ok", [
+                login().name,
+                table,
+                attname,
+                privilege,
+              ])
+            )[0]?.ok;
+            expect(ok, `${name} ${privilege} ${table}.${String(attname)}`).toBe(false);
+          }
+        }
+      }
+    });
+
+    it(`${name}: cannot read or enumerate ids and states of submissions and reports`, async (context) => {
+      if (!enabled) return context.skip();
+      const c = await kit.community();
+      const created = (await rows(owner(), insertSubmission().sql, insertSubmission().params))[0];
+      const reported = (await rows(owner(), insertReport(c.id).sql, insertReport(c.id).params))[0];
+      for (const statement of [
+        "SELECT id FROM submissions",
+        "SELECT id, status FROM submissions",
+        "SELECT status FROM submissions WHERE id = $1",
+        "SELECT count(*) FROM submissions",
+        "SELECT submission_id FROM submission_categories",
+        "SELECT id FROM reports",
+        "SELECT id, status FROM reports",
+        "SELECT status FROM reports WHERE id = $1",
+        "SELECT count(*) FROM reports",
+        "SELECT count(*) FROM reports WHERE legal_hold",
+        "SELECT * FROM reports",
+        "SELECT * FROM submissions",
+      ]) {
+        const params = statement.includes("$1")
+          ? [statement.includes("reports") ? reported?.id : created?.id]
+          : [];
+        expect(await code(login().pool, statement, params), statement).toBe("42501");
+      }
+      for (const column of SUBMISSION_COLUMNS) {
+        expect(await code(login().pool, `SELECT ${column} FROM submissions`), column).toBe("42501");
+      }
+    });
+
+    it(`${name}: a direct INSERT is refused before any foreign key or trigger runs, so it reveals nothing`, async (context) => {
+      if (!enabled) return context.skip();
+      const published = await kit.publishedCommunity();
+      const adult = await kit.community({ rating: "adult" });
+      const synthetic = await kit.community({ synthetic: true });
+      const draft = await kit.community({ status: "pending", synthetic: false });
+      const category = await kit.category();
+      const adultCategory = await kit.category("adult");
+      const submission = (
+        await rows(owner(), insertSubmission().sql, insertSubmission().params)
+      )[0];
+      const targets = [published.id, adult.id, synthetic.id, draft.id, 987654321, -1];
+      // Same answer for existing, adult, synthetic, unpublished and nonexistent communities.
+      for (const reason of ["dead_link", "illegal"]) {
+        const answers = new Set<string | null>();
+        for (const target of targets) {
+          const { sql, params } = insertReport(target, { reason });
+          answers.add(await code(login().pool, sql, params));
+        }
+        expect([...answers], `reports ${reason}`).toEqual(["42501"]);
+      }
+      // Same answer for open, adult and nonexistent categories.
+      const categoryAnswers = new Set<string | null>();
+      for (const id of [category.id, adultCategory.id, 987654321]) {
+        categoryAnswers.add(
+          await code(
+            login().pool,
+            "INSERT INTO submission_categories (submission_id, category_id) VALUES ($1, $2)",
+            [submission?.id, id],
+          ),
+        );
+      }
+      expect([...categoryAnswers]).toEqual(["42501"]);
+      const { sql, params } = insertSubmission();
+      expect(await code(login().pool, sql, params)).toBe("42501");
+      for (const [column, value] of Object.entries({
+        status: "received",
+        legal_hold: true,
+        id: 999999,
+        reviewed_by: 1,
+      })) {
+        const forged = insertReport(published.id, { [column]: value });
+        // "id" is GENERATED ALWAYS: the parser refuses it (428C9) before privileges, still no data revealed.
+        expect(["42501", "428C9"], column).toContain(
+          await code(login().pool, forged.sql, forged.params),
+        );
+      }
+    });
+
+    it(`${name}: the createReport service is refused until the S6 functions exist, and writes nothing`, async (context) => {
+      if (!enabled) return context.skip();
+      const c = await kit.community();
+      const before = await one("SELECT count(*)::int AS n FROM reports");
+      let outcome: unknown = "returned";
+      try {
+        const result = await createReport(login().pool, {
+          communityId: Number(c.id),
+          reason: "illegal",
+        });
+        outcome = result.ok ? "ok" : "failure-result";
+      } catch (error) {
+        outcome = (error as { code?: string }).code ?? "error";
+      }
+      expect(outcome).not.toBe("ok");
+      expect((await one("SELECT count(*)::int AS n FROM reports")).n).toBe(before.n);
+    });
+  });
+
+  it("the public views still work for both roles and expose no intake table", async (context) => {
+    if (!enabled) return context.skip();
+    for (const login of [publicLogin, adminLogin]) {
+      for (const view of PUBLIC_VIEWS) {
+        expect(await code(login.pool, `SELECT * FROM ${view} LIMIT 1`), view).toBeNull();
+      }
+    }
+  });
+});
+
+describe("the automatic legal hold survives without any application grant", () => {
+  const insertReport = (community: unknown, extra: Record<string, unknown> = {}) => {
+    const values: Record<string, unknown> = {
+      community_id: community,
+      reason: "dead_link",
+      ...extra,
+    };
+    const cols = Object.keys(values);
+    return {
+      sql: `INSERT INTO reports (${cols.join(", ")}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(", ")}) RETURNING id`,
+      params: Object.values(values),
+    };
+  };
+
+  it("the trigger assigns legal_hold for every reason, ignoring what the inserter sends", async (context) => {
     if (!enabled) return context.skip();
     const c = await kit.community();
     for (const reason of REPORT_REASONS) {
-      const { sql, params } = report(c.id, { reason });
-      const id = (await rows(publicLogin.pool, sql, params))[0]?.id;
-      const stored = (await one("SELECT legal_hold, status FROM reports WHERE id = $1", [id])) as {
-        legal_hold: boolean;
-        status: string;
-      };
-      expect(stored.legal_hold, reason).toBe(
-        (GRAVE_REPORT_REASONS as readonly string[]).includes(reason),
-      );
-      expect(stored.status).toBe("open");
-    }
-    for (const attempt of [true, false]) {
-      const { sql, params } = report(c.id, { reason: "illegal", legal_hold: attempt });
-      expect(await code(publicLogin.pool, sql, params), `forge ${attempt}`).toBe("42501");
-    }
-    for (const column of ["status", "resolved_at", "reviewed_by", "resolution_note", "id"]) {
-      const { sql, params } = report(c.id, {
-        [column]:
-          column === "status" ? "open" : column === "resolved_at" ? new Date().toISOString() : 1,
-      });
-      expect(["42501", "428C9"], column).toContain(await code(publicLogin.pool, sql, params));
-      expect(["42501", "428C9"], `${column} as admin`).toContain(
-        await code(adminLogin.pool, sql, params),
-      );
+      for (const forged of [undefined, true, false]) {
+        const { sql, params } = insertReport(
+          c.id,
+          forged === undefined ? { reason } : { reason, legal_hold: forged },
+        );
+        const id = (await rows(owner(), sql, params))[0]?.id;
+        const stored = await one("SELECT legal_hold, status FROM reports WHERE id = $1", [id]);
+        expect(stored.legal_hold, `${reason} ${String(forged)}`).toBe(
+          (GRAVE_REPORT_REASONS as readonly string[]).includes(reason),
+        );
+        expect(stored.status).toBe("open");
+      }
     }
   });
 
   it("nobody can release a legal hold: not the application roles, not even the owner", async (context) => {
     if (!enabled) return context.skip();
     const c = await kit.community();
-    const { sql, params } = report(c.id, { reason: "minors" });
-    const id = (await rows(publicLogin.pool, sql, params))[0]?.id;
+    const { sql, params } = insertReport(c.id, { reason: "minors" });
+    const id = (await rows(owner(), sql, params))[0]?.id;
     for (const login of [publicLogin, adminLogin]) {
       expect(
         await code(login.pool, "UPDATE reports SET legal_hold = false WHERE id = $1", [id]),
@@ -453,25 +525,6 @@ describe("only the public role can add a submission or a report, and only throug
       "23514",
     );
     expect((await one("SELECT legal_hold FROM reports WHERE id = $1", [id])).legal_hold).toBe(true);
-  });
-
-  it("the createReport service works as the public role and agrees with the database", async (context) => {
-    if (!enabled) return context.skip();
-    const c = await kit.community();
-    for (const reason of ["illegal", "spam"]) {
-      const result = await createReport(publicLogin.pool, { communityId: Number(c.id), reason });
-      if (!result.ok) throw new Error(result.error.code);
-      const stored = await one("SELECT legal_hold FROM reports WHERE id = $1", [result.value.id]);
-      expect(stored.legal_hold).toBe(result.value.legalHold);
-      expect(result.value.legalHold).toBe(reason === "illegal");
-    }
-  });
-
-  it("app_admin has no INSERT on reports either: only the public role receives reports", async (context) => {
-    if (!enabled) return context.skip();
-    const c = await kit.community();
-    const { sql, params } = report(c.id);
-    expect(await code(adminLogin.pool, sql, params)).toBe("42501");
   });
 });
 
