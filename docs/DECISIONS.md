@@ -103,3 +103,11 @@ Decisões técnicas tomadas na implementação:
   2. Antes de habilitar qualquer função de moderação: autenticação, RBAC e identificação confiável do moderador (`actor_id` nulo só nesta etapa estrutural).
   3. Na etapa de segurança: restringir os privilégios de `megagrupos_app` e impedir que a aplicação altere ou desabilite triggers e estruturas.
 - Próximo: plano da entrega 3 em `docs/STAGE-2-DELIVERY-3-PLAN.md`, aguardando revisão.
+
+## Revisão do plano da entrega 3 (PR #9)
+- Testes de URL em duas camadas: o normalizador decide sobre a entrada original; os `CHECK` do banco só validam valores já normalizados. Nem toda entrada rejeitada viola um `CHECK`.
+- Serviços da 3c inacessíveis por rotas; nenhuma decisão real de moderação ou de classificação etária antes de autenticação, RBAC e responsável identificado. `age_rating_reviewed_at` sozinho não comprova revisão humana.
+- Eventos de moderação obrigatórios e correspondentes (ação, entidade, valor anterior e novo, mesma transação via `txid`), uma mudança de estado por comunidade por transação; testes de ausência, evento incorreto, genérico e concorrência.
+- Retenção: 90 dias é proposta provisória, pendente de análise jurídica; três políticas separadas (contato de submissor, contato de denunciante, evidências de apuração) e `legal_hold` para denúncias graves, que exigem procedimento específico antes de operação pública.
+- Links do Telegram: aceitar só links públicos por username é decisão de produto; convites privados, mensagens e `/s/` ficam fora da v1 por política, não por invalidade. Comuns e colecionáveis permanecem distintos.
+- Adultos (+18) segue exclusivamente em megagrupos.com/adultos/, desativado; P1, P2 e P3 preservadas.
