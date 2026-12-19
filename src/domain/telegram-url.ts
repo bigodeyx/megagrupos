@@ -149,11 +149,17 @@ function fromTgLink(raw: string): TelegramUrlResult {
         ? { key: pair, value: "" }
         : { key: pair.slice(0, separator), value: pair.slice(separator + 1) };
     });
-  const domains = pairs.filter((pair) => pair.key === "domain");
-  if (domains.length > 1) return fail("INVALID_URL");
-  const domain = domains[0]?.value;
-  if (domain === undefined || domain === "") return fail("MISSING_USERNAME");
+  // A bare "tg://resolve" has no domain; an empty query is not a parameter.
+  if (pairs.length === 0) return fail("MISSING_USERNAME");
+  // Precedence: a message reference or a private invite is reported as such, whatever else is there.
   if (pairs.some((pair) => pair.key === "post")) return fail("MESSAGE_LINK");
+  if (pairs.some((pair) => pair.key === "invite")) return fail("PRIVATE_INVITE");
+  // The public contract is exactly one parameter, "domain": nothing extra and nothing repeated.
+  if (pairs.length !== 1) return fail("INVALID_URL");
+  const only = pairs[0];
+  if (only === undefined || only.key !== "domain") return fail("INVALID_URL");
+  const domain = only.value;
+  if (domain === "") return fail("MISSING_USERNAME");
   if (domain.includes("%")) return fail("PERCENT_ENCODING");
   return fromUsername(domain);
 }
