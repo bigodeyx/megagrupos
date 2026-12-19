@@ -59,7 +59,14 @@ describe("schema manifest", () => {
           fn.config.some((c) => c.startsWith("search_path=") && c.endsWith("pg_temp")),
           name,
         ).toBe(true);
-        expect(fn.acl, name).toEqual([]);
+        // Closed by default; the only EXECUTE grants are the web application's two session functions and
+        // the verifier's own functions. Moderation entry points and internal helpers have none.
+        const expected = /^auth_(validate_session|revoke_session)\(/.test(name)
+          ? ["megagrupos_app_admin:EXECUTE"]
+          : name.startsWith("auth_verifier_")
+            ? ["megagrupos_auth_verifier:EXECUTE"]
+            : [];
+        expect(fn.acl, name).toEqual(expected);
       } else {
         expect(fn.owner, name).toBe("OWNER");
       }
@@ -70,6 +77,7 @@ describe("schema manifest", () => {
       [
         "megagrupos_app_admin:USAGE",
         "megagrupos_app_public:USAGE",
+        "megagrupos_auth_verifier:USAGE",
         "megagrupos_definer:USAGE",
       ].sort(),
     );

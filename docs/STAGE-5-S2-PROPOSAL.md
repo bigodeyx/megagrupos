@@ -1,6 +1,6 @@
 # S2 — Usuários, sessões e MFA: proposta técnica (revisão 2)
 
-Status: **proposta revisada após a revisão do ChatGPT; aguarda aprovação final. Nada foi instalado nem implementado, e não há migration, rota ou interface.** Escopo: somente a equipe interna tem conta; nenhum login público. S3 (RBAC) e S4 (autoria) não fazem parte.
+Status: **aprovada (PR #15) e implementada no PR de S2 (migration `0007`); ver `docs/DATABASE.md`, "Usuários, sessões e verificador".** Desvios da implementação em relação ao texto abaixo: (1) o token chega ao banco **já em hash** (não em texto), para não aparecer em log; (2) os campos de evidência do banco são verificação de consistência e trilha de auditoria, **não prova criptográfica independente** da assinatura, que só o verificador confere; (3) o contador é decidido pelo banco (a biblioteca recebe 0), com bloqueio e evento na regressão; (4) a reautenticação por TOTP para contas sem privilégio **não** foi implementada (não há contas sem privilégio antes da S3); (5) limites por origem ficam para a S6, e há apenas o bloqueio por conta (5 falhas em 15 min); (6) o canal interno usa HMAC com `nonce` (mTLS ficou como alternativa). Escopo: somente a equipe interna tem conta; nenhum login público.
 
 Verificado em 2026-12-19 (páginas oficiais e registro npm). Itens marcados **[não verificado]** não puderam ser confirmados e devem ser conferidos antes da implementação.
 

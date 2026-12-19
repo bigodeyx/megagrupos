@@ -56,6 +56,7 @@ export const MANAGED_ROLES = [
   "megagrupos_definer",
   "megagrupos_app_public",
   "megagrupos_app_admin",
+  "megagrupos_auth_verifier",
 ] as const;
 
 const GRANTEE = `CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END`;
@@ -259,8 +260,19 @@ export async function checkRules(pool: Queryable): Promise<string[]> {
        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
       WHERE n.nspname = 'public' AND pg_get_userbyid(p.proowner) = ANY($2)`,
     [
-      ["megagrupos_app_public", "megagrupos_app_admin", "megagrupos_definer", "megagrupos_app"],
-      ["megagrupos_app_public", "megagrupos_app_admin", "megagrupos_app"],
+      [
+        "megagrupos_app_public",
+        "megagrupos_app_admin",
+        "megagrupos_definer",
+        "megagrupos_auth_verifier",
+        "megagrupos_app",
+      ],
+      [
+        "megagrupos_app_public",
+        "megagrupos_app_admin",
+        "megagrupos_auth_verifier",
+        "megagrupos_app",
+      ],
     ],
   );
   for (const row of owned.rows) {
@@ -273,7 +285,15 @@ export async function checkRules(pool: Queryable): Promise<string[]> {
        JOIN pg_roles u ON u.oid = m.member
        JOIN pg_roles g ON g.oid = m.roleid
       WHERE u.rolname = ANY($1)`,
-    [["megagrupos_app_public", "megagrupos_app_admin", "megagrupos_definer", "megagrupos_app"]],
+    [
+      [
+        "megagrupos_app_public",
+        "megagrupos_app_admin",
+        "megagrupos_definer",
+        "megagrupos_auth_verifier",
+        "megagrupos_app",
+      ],
+    ],
   );
   for (const row of memberships.rows) {
     problems.push(`${row.member} must not be a member of ${row.role}`);
@@ -286,7 +306,7 @@ export async function checkRules(pool: Queryable): Promise<string[]> {
       WHERE g.rolname = 'megagrupos_migrator' OR g.rolsuper`,
   );
   for (const row of intoOwner.rows) {
-    if (row.member.startsWith("megagrupos_app")) {
+    if (row.member.startsWith("megagrupos_app") || row.member === "megagrupos_auth_verifier") {
       problems.push(`${row.member} must not be a member of ${row.role}`);
     }
   }

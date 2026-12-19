@@ -10,7 +10,8 @@ import { baseDatabaseUrl } from "./helpers.ts";
  * with it and drops it afterwards. It needs a connection allowed to CREATE ROLE (CI: the service
  * superuser). Locally, without that right, the privilege tests are skipped; CI refuses to skip.
  */
-export type TestRoleName = "megagrupos_app_public" | "megagrupos_app_admin";
+export type TestRoleName =
+  "megagrupos_app_public" | "megagrupos_app_admin" | "megagrupos_auth_verifier";
 
 export async function canCreateRoles(admin: Pool): Promise<boolean> {
   const result = await admin.query<{ ok: boolean }>(
