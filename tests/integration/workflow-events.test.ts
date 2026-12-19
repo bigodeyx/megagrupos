@@ -8,7 +8,7 @@ import {
   moderationActionForStatusChange,
 } from "../../src/domain/states.ts";
 import { createDisposableDatabase, type DisposableDatabase } from "./helpers.ts";
-import { createKit, event, setAge, setStatus } from "./workflow-kit.ts";
+import { createKit, setAge, setStatus } from "./workflow-kit.ts";
 
 // Mandatory moderation events (docs 14.3). One disposable database for the file.
 let disposable: DisposableDatabase;

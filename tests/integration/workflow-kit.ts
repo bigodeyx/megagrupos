@@ -173,8 +173,3 @@ export function createKit(getPool: () => Pool, prefix: string) {
 export const setStatus = (to: string, extra = "") =>
   `UPDATE communities SET status = '${to}'${extra} WHERE id = $1`;
 export const setAge = (to: string) => `UPDATE communities SET age_rating = '${to}' WHERE id = $1`;
-export const event = (action: string, from: string | null, to: string | null) =>
-  [
-    "INSERT INTO moderation_events (community_id, action, from_value, to_value) VALUES ($1, $2, $3, $4)",
-    (id: unknown) => [id, action, from, to],
-  ] as const;
