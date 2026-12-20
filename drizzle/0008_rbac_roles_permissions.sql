@@ -45,10 +45,14 @@ CREATE TABLE rbac_permissions (
   read_only boolean NOT NULL,
   -- False: the name is reserved and can never be mapped to a role (recovery.approve).
   assignable boolean NOT NULL,
+  -- Reauthentication window REQUIRED by the database for this permission, in seconds (0 = none). It is
+  -- a catalog policy: no caller can shorten or lengthen it, and it is immutable like the rest.
+  reauth_seconds integer NOT NULL DEFAULT 0,
   -- 'reserved': catalogued, authorized for nobody. 'enabled': only when an operation ships (S4+).
   status text NOT NULL DEFAULT 'reserved',
   CONSTRAINT rbac_permissions_status_valid CHECK (status IN ('reserved', 'enabled')),
   CONSTRAINT rbac_permissions_global_not_moderation CHECK (NOT (global_ok AND moderation)),
+  CONSTRAINT rbac_permissions_reauth_policy CHECK (reauth_seconds BETWEEN 0 AND 600 AND (sensitive = (reauth_seconds > 0))),
   CONSTRAINT rbac_permissions_length CHECK (length(permission) BETWEEN 1 AND 60)
 );
 --> statement-breakpoint
@@ -116,7 +120,8 @@ BEGIN
   IF NEW.permission IS DISTINCT FROM OLD.permission OR NEW.description IS DISTINCT FROM OLD.description
      OR NEW.sensitive IS DISTINCT FROM OLD.sensitive OR NEW.needs_two_people IS DISTINCT FROM OLD.needs_two_people
      OR NEW.global_ok IS DISTINCT FROM OLD.global_ok OR NEW.moderation IS DISTINCT FROM OLD.moderation
-     OR NEW.read_only IS DISTINCT FROM OLD.read_only OR NEW.assignable IS DISTINCT FROM OLD.assignable THEN
+     OR NEW.read_only IS DISTINCT FROM OLD.read_only OR NEW.assignable IS DISTINCT FROM OLD.assignable
+     OR NEW.reauth_seconds IS DISTINCT FROM OLD.reauth_seconds THEN
     RAISE EXCEPTION 'only the status of a permission can change' USING ERRCODE = '23514';
   END IF;
   IF NOT (OLD.status = 'reserved' AND NEW.status = 'enabled') THEN
@@ -166,20 +171,20 @@ INSERT INTO rbac_roles (role, description, enabled, risky) VALUES
   ('auditor', 'Read-only access to the audit trail', true, false),
   ('moderator_adult', 'Adult scope moderation: impossible until Adultos is formally released', false, true);
 --> statement-breakpoint
-INSERT INTO rbac_permissions (permission, description, sensitive, needs_two_people, global_ok, moderation, read_only, assignable) VALUES
-  ('submission.review', 'Review a submission', false, false, false, true, false, true),
-  ('submission.approve', 'Approve or reject a submission', false, false, false, true, false, true),
-  ('community.suspend', 'Suspend a community', false, false, false, true, false, true),
-  ('community.restore', 'Restore a suspended community', true, false, false, true, false, true),
-  ('community.archive', 'Archive a community', false, false, false, true, false, true),
-  ('report.resolve', 'Resolve a non-serious report', false, false, false, true, false, true),
-  ('report.resolve.grave', 'Resolve a serious report', true, false, false, true, false, true),
-  ('age.confirm', 'Confirm an age rating', true, true, false, true, false, true),
-  ('age.reclassify', 'Reclassify an age rating', true, true, false, true, false, true),
-  ('legal_hold.release', 'Release a legal hold', true, true, false, true, false, true),
-  ('verification.record', 'Record a verification', false, false, false, true, false, true),
-  ('audit.read', 'Read the audit trail', false, false, true, false, true, true),
-  ('recovery.approve', 'RESERVED NAME: administrator recovery stays operator-only (S2)', true, true, false, false, false, false);
+INSERT INTO rbac_permissions (permission, description, sensitive, needs_two_people, global_ok, moderation, read_only, assignable, reauth_seconds) VALUES
+  ('submission.review', 'Review a submission', false, false, false, true, false, true, 0),
+  ('submission.approve', 'Approve or reject a submission', false, false, false, true, false, true, 0),
+  ('community.suspend', 'Suspend a community', false, false, false, true, false, true, 0),
+  ('community.restore', 'Restore a suspended community', true, false, false, true, false, true, 600),
+  ('community.archive', 'Archive a community', false, false, false, true, false, true, 0),
+  ('report.resolve', 'Resolve a non-serious report', false, false, false, true, false, true, 0),
+  ('report.resolve.grave', 'Resolve a serious report', true, false, false, true, false, true, 600),
+  ('age.confirm', 'Confirm an age rating', true, true, false, true, false, true, 600),
+  ('age.reclassify', 'Reclassify an age rating', true, true, false, true, false, true, 600),
+  ('legal_hold.release', 'Release a legal hold', true, true, false, true, false, true, 600),
+  ('verification.record', 'Record a verification', false, false, false, true, false, true, 0),
+  ('audit.read', 'Read the audit trail', false, false, true, false, true, true, 0),
+  ('recovery.approve', 'RESERVED NAME: administrator recovery stays operator-only (S2)', true, true, false, false, false, false, 600);
 --> statement-breakpoint
 INSERT INTO rbac_role_permissions (role, permission) VALUES
   ('moderator_general', 'submission.review'),
@@ -464,7 +469,6 @@ DECLARE
   s sessions;
   v_role text;
   v_assignment_scope text;
-  v_recent integer;
 BEGIN
   IF p_token_hash IS NULL OR p_permission IS NULL OR p_scope IS NULL THEN RETURN; END IF;
   -- No adult authorization exists in S3, whatever the data says.
@@ -472,10 +476,11 @@ BEGIN
   SELECT * INTO perm FROM rbac_permissions WHERE permission = p_permission;
   IF NOT FOUND OR perm.status <> 'enabled' OR NOT perm.assignable THEN RETURN; END IF;
   IF perm.global_ok <> (p_scope = 'global') THEN RETURN; END IF;
-  v_recent := COALESCE(p_recent_seconds, 0);
-  IF perm.sensitive AND (v_recent <= 0 OR v_recent > 600) THEN v_recent := 600; END IF;
+  -- The reauthentication window is the catalog's policy (perm.reauth_seconds). p_recent_seconds is
+  -- accepted only so the signature stays stable and is IGNORED: a caller (including a future S4
+  -- function) can neither shorten nor lengthen the window the database requires.
   -- users (FOR SHARE) then sessions (FOR UPDATE), as in S2.
-  s := auth_resolve_session(p_token_hash, 2::smallint, v_recent, false, true);
+  s := auth_resolve_session(p_token_hash, 2::smallint, perm.reauth_seconds, false, true);
   IF s.id IS NULL THEN RETURN; END IF;
   -- then role_assignments (FOR SHARE): a revocation in flight is waited for, then re-read.
   SELECT ra.role, ra.scope INTO v_role, v_assignment_scope

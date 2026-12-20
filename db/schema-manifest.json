@@ -497,7 +497,7 @@
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
-      "bodyHash": "fb9143a0605ab0ecc5ba78121bd0935d",
+      "bodyHash": "7f763a8ab27c92442e8252f1dfb862cb",
       "acl": []
     },
     "auth_check_permission(p_token_hash bytea, p_permission text, p_scope text, p_recent_seconds integer, OUT out_user_id bigint, OUT out_role text, OUT out_scope text, OUT out_permission text)": {
@@ -789,7 +789,7 @@
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
-      "bodyHash": "554611da778ffa168be66bac6e97b9f0",
+      "bodyHash": "c6acc2e275c5c39031463cd6dbb09fac",
       "acl": []
     },
     "check_rbac_role_permission()": {
@@ -1330,6 +1330,7 @@
     "rbac_permissions.rbac_permissions_global_not_moderation | CHECK ((NOT (global_ok AND moderation)))",
     "rbac_permissions.rbac_permissions_length | CHECK (((length(permission) >= 1) AND (length(permission) <= 60)))",
     "rbac_permissions.rbac_permissions_pkey | PRIMARY KEY (permission)",
+    "rbac_permissions.rbac_permissions_reauth_policy | CHECK ((((reauth_seconds >= 0) AND (reauth_seconds <= 600)) AND (sensitive = (reauth_seconds > 0))))",
     "rbac_permissions.rbac_permissions_status_valid | CHECK ((status = ANY (ARRAY['reserved'::text, 'enabled'::text])))",
     "rbac_role_permissions.rbac_role_permissions_permission_fkey | FOREIGN KEY (permission) REFERENCES rbac_permissions(permission) ON DELETE RESTRICT",
     "rbac_role_permissions.rbac_role_permissions_pkey | PRIMARY KEY (role, permission)",
@@ -1504,5 +1505,20 @@
   ],
   "databasePublicPrivileges": [
     "CONNECT"
+  ],
+  "permissions": [
+    "age.confirm | reserved | sensitive=true two=true global=false moderation=true read_only=false assignable=true reauth=600",
+    "age.reclassify | reserved | sensitive=true two=true global=false moderation=true read_only=false assignable=true reauth=600",
+    "audit.read | reserved | sensitive=false two=false global=true moderation=false read_only=true assignable=true reauth=0",
+    "community.archive | reserved | sensitive=false two=false global=false moderation=true read_only=false assignable=true reauth=0",
+    "community.restore | reserved | sensitive=true two=false global=false moderation=true read_only=false assignable=true reauth=600",
+    "community.suspend | reserved | sensitive=false two=false global=false moderation=true read_only=false assignable=true reauth=0",
+    "legal_hold.release | reserved | sensitive=true two=true global=false moderation=true read_only=false assignable=true reauth=600",
+    "recovery.approve | reserved | sensitive=true two=true global=false moderation=false read_only=false assignable=false reauth=600",
+    "report.resolve | reserved | sensitive=false two=false global=false moderation=true read_only=false assignable=true reauth=0",
+    "report.resolve.grave | reserved | sensitive=true two=false global=false moderation=true read_only=false assignable=true reauth=600",
+    "submission.approve | reserved | sensitive=false two=false global=false moderation=true read_only=false assignable=true reauth=0",
+    "submission.review | reserved | sensitive=false two=false global=false moderation=true read_only=false assignable=true reauth=0",
+    "verification.record | reserved | sensitive=false two=false global=false moderation=true read_only=false assignable=true reauth=0"
   ]
 }

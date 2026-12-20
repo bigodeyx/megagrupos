@@ -50,6 +50,12 @@ export interface SchemaSnapshot {
   roles: Record<string, RoleSnapshot>;
   schemaAcl: string[];
   databasePublicPrivileges: string[];
+  /**
+   * "permission | status | policy flags", sorted: the reserved/enabled state of every catalogued
+   * permission. A permission is enabled only by a reviewed migration that also ships its operation
+   * (S4+), so an enabled permission the manifest does not list is a divergence, never a setting.
+   */
+  permissions: string[];
 }
 
 export const MANAGED_ROLES = [
@@ -224,6 +230,21 @@ export async function collectSnapshot(pool: Queryable): Promise<SchemaSnapshot> 
     .map((row) => row.privilege)
     .sort();
 
+  const permissionsExist = (
+    await pool.query<{ t: string | null }>(
+      "SELECT to_regclass('public.rbac_permissions')::text AS t",
+    )
+  ).rows[0]?.t;
+  const permissions = permissionsExist
+    ? (
+        await pool.query<{ line: string }>(
+          `SELECT permission || ' | ' || status || ' | sensitive=' || sensitive || ' two=' || needs_two_people || ' global=' || global_ok || ' moderation=' || moderation || ' read_only=' || read_only || ' assignable=' || assignable || ' reauth=' || reauth_seconds AS line FROM rbac_permissions`,
+        )
+      ).rows
+        .map((row) => row.line)
+        .sort()
+    : [];
+
   return {
     formatVersion: 1,
     relations,
@@ -233,6 +254,7 @@ export async function collectSnapshot(pool: Queryable): Promise<SchemaSnapshot> 
     roles,
     schemaAcl,
     databasePublicPrivileges,
+    permissions,
   };
 }
 
@@ -341,6 +363,7 @@ export function diffSnapshots(expected: SchemaSnapshot, actual: SchemaSnapshot):
   listed("trigger", expected.triggers, actual.triggers);
   listed("constraint", expected.constraints, actual.constraints);
   listed("schema grant", expected.schemaAcl, actual.schemaAcl);
+  listed("permission", expected.permissions ?? [], actual.permissions);
   listed(
     "database PUBLIC privilege",
     expected.databasePublicPrivileges,

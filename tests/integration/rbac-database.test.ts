@@ -516,6 +516,108 @@ describe("privileges: no login reaches RBAC; the only new EXECUTE is the read-on
 
 // ---- 3. authorization: closed by default -----------------------------------------------------------
 describe("auth_check_permission fails closed", () => {
+  it("the reauthentication window is catalog policy: 600 s exactly for sensitive permissions, none otherwise, and immutable", async (context) => {
+    if (!enabled) return context.skip();
+    const o = owner(reserved);
+    const policy = await rows(
+      o,
+      "SELECT permission, sensitive, reauth_seconds FROM rbac_permissions",
+    );
+    expect(policy.length).toBeGreaterThan(0);
+    for (const row of policy)
+      expect(row.reauth_seconds, row.permission).toBe(row.sensitive ? 600 : 0);
+    expect(
+      await code(
+        o,
+        "UPDATE rbac_permissions SET reauth_seconds = 5 WHERE permission = 'community.restore'",
+      ),
+    ).toBe("23514");
+    expect(
+      await code(
+        o,
+        "UPDATE rbac_permissions SET reauth_seconds = 0, status = 'enabled' WHERE permission = 'community.restore'",
+      ),
+    ).toBe("23514");
+    expect(
+      await code(
+        o,
+        "UPDATE rbac_permissions SET sensitive = false WHERE permission = 'community.restore'",
+      ),
+    ).toBe("23514");
+    expect(
+      await code(
+        o,
+        "INSERT INTO rbac_permissions (permission, description, sensitive, needs_two_people, global_ok, moderation, read_only, assignable, reauth_seconds) VALUES ('x.sens', 'x', true, false, false, false, false, true, 0)",
+      ),
+    ).toBe("23514");
+    expect(
+      await code(
+        o,
+        "INSERT INTO rbac_permissions (permission, description, sensitive, needs_two_people, global_ok, moderation, read_only, assignable, reauth_seconds) VALUES ('x.long', 'x', true, false, false, false, false, true, 601)",
+      ),
+    ).toBe("23514");
+  });
+
+  it("p_recent_seconds NULL, 0, -1, 1, 600 and 601 all give the same answer: the caller cannot shorten or lengthen the window", async (context) => {
+    if (!enabled || !superuser) return context.skip();
+    const w = live;
+    const moderator = await makeUser(w);
+    await grant(w, moderator, "moderator_general", "general");
+    const auditor = await makeUser(w);
+    await grant(w, auditor, "auditor", "global");
+    // Sensitive (community.restore, 600 s): 9 minutes ago passes, 11 minutes ago never does.
+    const nine = await makeSession(w, moderator, 9);
+    const eleven = await makeSession(w, moderator, 11);
+    // Non-sensitive (audit.read, no window): even a 3-hour-old reauthentication passes, for any value.
+    const old = await makeSession(w, auditor, 180);
+    const askFor = async (
+      token: string,
+      permission: string,
+      scope: string,
+      recent: number | null,
+    ) =>
+      (
+        await rows(w.admin.pool, "SELECT * FROM auth_check_permission($1, $2, $3, $4)", [
+          hashToken(token),
+          permission,
+          scope,
+          recent,
+        ])
+      )[0]!.out_user_id !== null;
+    for (const recent of [null, 0, -1, 1, 600, 601, 100000, -100000]) {
+      expect(await askFor(nine, "community.restore", "general", recent), `nine ${recent}`).toBe(
+        true,
+      );
+      expect(await askFor(eleven, "community.restore", "general", recent), `eleven ${recent}`).toBe(
+        false,
+      );
+      expect(await askFor(old, "audit.read", "global", recent), `old ${recent}`).toBe(true);
+    }
+    // The same through the internal primitive's wrapper chain and a hostile search_path.
+    const client = await w.admin.pool.connect();
+    try {
+      await client.query("SET search_path = pg_temp, public");
+      const r = await client.query(
+        "SELECT * FROM public.auth_check_permission($1, 'community.restore', 'general', 100000)",
+        [hashToken(eleven)],
+      );
+      expect(r.rows[0]!.out_user_id).toBeNull();
+    } finally {
+      client.release(true);
+    }
+    // The function source takes the window from the catalog and never from the argument.
+    const source = (
+      await rows(
+        owner(w),
+        "SELECT prosrc FROM pg_proc WHERE oid = 'auth_authorize(bytea, text, text, integer)'::regprocedure",
+      )
+    )[0]!.prosrc as string;
+    expect(source).toContain("perm.reauth_seconds");
+    expect(source.replace(/--[^\n]*/g, "")).not.toMatch(
+      /auth_resolve_session\([^)]*p_recent_seconds/,
+    );
+  });
+
   it("reserved permissions authorize nobody, not even a user holding a live assignment with a fresh AAL2 session", async (context) => {
     if (!enabled) return context.skip();
     const w = reserved;
