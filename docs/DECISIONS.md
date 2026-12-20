@@ -213,3 +213,8 @@ Decisões técnicas tomadas na implementação:
   4. Configurar `pg_hba` e o monitoramento de violações (`permission denied` em objetos `auth_*`, eventos `credential_clone_suspected`, `login_rejected`).
   5. Testar restauração, recuperação e procedimentos emergenciais em ambiente de ensaio.
 - Próximas etapas (S3 RBAC, S4 autoria confiável, S5 interface de login) dependem de nova autorização; nenhuma foi iniciada.
+
+## S2 integrada; proposta da S3 (RBAC) em revisão
+
+- PR #17 (registro de conclusão da S2) integrado em `e6eb571`; CI da `main` verde. A S2 está concluída e integrada (PR #16, `3e7bac9`), sem aplicar a migration a banco persistente.
+- A proposta técnica da S3 (RBAC, papéis e permissões, ator tipado) está em `docs/STAGE-5-S3-PROPOSAL.md`, **apenas documental e aguardando revisão**: sem migration, código, dependência, rota ou interface. Decisões D5 a D9 pendentes do proprietário.
