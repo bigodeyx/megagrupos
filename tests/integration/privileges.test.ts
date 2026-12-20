@@ -48,6 +48,7 @@ async function rows(pool: Pool, sql: string, params: unknown[] = []) {
 }
 
 const BASE_TABLES = [
+  // catalog tables only; the identity tables are covered by auth-database.test.ts
   "categories",
   "communities",
   "community_categories",

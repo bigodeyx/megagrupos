@@ -9,6 +9,7 @@
     "node": ">=22.12.0"
   },
   "dependencies": {
+    "@simplewebauthn/server": "14.2.1",
     "drizzle-orm": "0.45.4",
     "next": "16.5.3",
     "pg": "8.23.1",
@@ -49,6 +50,8 @@
     "db:verify-integrity": "node --no-warnings --experimental-strip-types scripts/db-verify-integrity.ts",
     "db:manifest": "node scripts/db-manifest.mjs",
     "db:ping": "node --no-warnings --experimental-strip-types scripts/db-ping.ts",
-    "test:integration": "vitest run --config vitest.integration.config.ts"
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "auth:verifier": "node --no-warnings --experimental-strip-types scripts/auth-verifier.ts",
+    "auth:operator": "node --no-warnings --experimental-strip-types scripts/auth-operator.ts"
   }
 }

@@ -126,3 +126,29 @@ export async function createDisposableDatabase(
     throw error;
   }
 }
+
+/**
+ * TEST FIXTURE ONLY. Simulates elapsed time for a recovery request by moving its protected
+ * timestamps back, with triggers off for one transaction (session_replication_role = replica, which
+ * needs a superuser). Refuses to run anywhere but a disposable test database; production code never
+ * uses it (a test scans src, scripts and drizzle for it).
+ */
+export async function ageRecoveryRequestForTest(pool: Pool, requestId: number): Promise<void> {
+  const client = await pool.connect();
+  try {
+    const current = await client.query<{ name: string }>("SELECT current_database() AS name");
+    assertDisposableDatabaseName(current.rows[0]!.name);
+    await client.query("BEGIN");
+    await client.query("SET LOCAL session_replication_role = replica");
+    await client.query(
+      "UPDATE recovery_requests SET opened_at = now() - interval '3 days', not_before = now() - interval '2 days' WHERE id = $1",
+      [requestId],
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}

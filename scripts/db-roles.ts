@@ -23,7 +23,12 @@ const migrator = process.env.MIGRATOR_ROLE?.trim() || "megagrupos_migrator";
 
 const pool = createPool(url);
 try {
-  for (const role of ["megagrupos_definer", "megagrupos_app_public", "megagrupos_app_admin"]) {
+  for (const role of [
+    "megagrupos_definer",
+    "megagrupos_app_public",
+    "megagrupos_app_admin",
+    "megagrupos_auth_verifier",
+  ]) {
     const exists = await pool.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [role]);
     if (exists.rowCount === 0) {
       await pool.query(
