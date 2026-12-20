@@ -478,40 +478,6 @@ export function createAuthVerifier(config: VerifierConfig) {
       );
       return result.rows[0]?.ok === true ? { ok: true, codes } : REJECTED;
     },
-
-    async approveRecovery(
-      sessionToken: unknown,
-      requestId: unknown,
-    ): Promise<Ok<object> | Rejected> {
-      if (!isTokenShape(sessionToken) || !Number.isSafeInteger(requestId)) return REJECTED;
-      const result = await pool.query<{ status: string }>(
-        "SELECT auth_verifier_approve_recovery($1, $2) AS status",
-        [hashToken(sessionToken), requestId],
-      );
-      return result.rows[0]?.status === "ok" ? { ok: true } : REJECTED;
-    },
-
-    async cancelRecovery(
-      sessionToken: unknown,
-      requestId: unknown,
-    ): Promise<Ok<object> | Rejected> {
-      if (!isTokenShape(sessionToken) || !Number.isSafeInteger(requestId)) return REJECTED;
-      const result = await pool.query<{ status: string }>(
-        "SELECT auth_verifier_cancel_recovery($1, $2) AS status",
-        [hashToken(sessionToken), requestId],
-      );
-      return result.rows[0]?.status === "ok" ? { ok: true } : REJECTED;
-    },
-
-    /** Operator step: returns the enrollment invitation token ONCE (delivered out of band). */
-    async completeRecovery(requestId: number): Promise<Ok<{ invitationToken: string }> | Rejected> {
-      const invitationToken = generateToken();
-      const result = await pool.query<{ status: string }>(
-        "SELECT auth_verifier_complete_recovery($1, $2) AS status",
-        [requestId, hashToken(invitationToken)],
-      );
-      return result.rows[0]?.status === "ok" ? { ok: true, invitationToken } : REJECTED;
-    },
   };
 }
 

@@ -31,8 +31,6 @@ const ROUTES: Record<string, Handler> = {
   "/totp/login": (s, b) => s.loginWithTotp(b.email, b.code),
   "/recovery-code/login": (s, b) => s.loginWithRecoveryCode(b.email, b.code),
   "/recovery-codes/replace": (s, b) => s.replaceRecoveryCodes(b.session),
-  "/recovery/approve": (s, b) => s.approveRecovery(b.session, b.request),
-  "/recovery/cancel": (s, b) => s.cancelRecovery(b.session, b.request),
 };
 
 /** Reads the body, keeping at most MAX_BODY_BYTES; a longer one is drained (not stored) and refused. */

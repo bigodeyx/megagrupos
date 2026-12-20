@@ -184,10 +184,7 @@
       "owner": "OWNER",
       "options": [],
       "rowSecurity": false,
-      "acl": [
-        "megagrupos_definer:INSERT",
-        "megagrupos_definer:SELECT"
-      ]
+      "acl": []
     },
     "recovery_codes": {
       "kind": "table",
@@ -214,20 +211,14 @@
       "owner": "OWNER",
       "options": [],
       "rowSecurity": false,
-      "acl": [
-        "megagrupos_definer:INSERT",
-        "megagrupos_definer:SELECT",
-        "megagrupos_definer:UPDATE"
-      ]
+      "acl": []
     },
     "recovery_requests_id_seq": {
       "kind": "sequence",
       "owner": "OWNER",
       "options": [],
       "rowSecurity": false,
-      "acl": [
-        "megagrupos_definer:USAGE"
-      ]
+      "acl": []
     },
     "reports": {
       "kind": "table",
@@ -464,15 +455,6 @@
         "megagrupos_app_admin:EXECUTE"
       ]
     },
-    "auth_revoke_user_everything(p_user bigint, p_reason text)": {
-      "owner": "megagrupos_definer",
-      "securityDefiner": true,
-      "config": [
-        "search_path=pg_catalog, public, pg_temp"
-      ],
-      "bodyHash": "5359e716ba17951806ccc427c17cfc3b",
-      "acl": []
-    },
     "auth_try_activate(p_user bigint)": {
       "owner": "megagrupos_definer",
       "securityDefiner": true,
@@ -504,17 +486,6 @@
         "megagrupos_auth_verifier:EXECUTE"
       ]
     },
-    "auth_verifier_approve_recovery(p_session_hash bytea, p_request bigint)": {
-      "owner": "megagrupos_definer",
-      "securityDefiner": true,
-      "config": [
-        "search_path=pg_catalog, public, pg_temp"
-      ],
-      "bodyHash": "8ce2d0f17e543a7b1d7686d89648be01",
-      "acl": [
-        "megagrupos_auth_verifier:EXECUTE"
-      ]
-    },
     "auth_verifier_begin_totp(p_session_hash bytea, p_secret_enc bytea)": {
       "owner": "megagrupos_definer",
       "securityDefiner": true,
@@ -522,17 +493,6 @@
         "search_path=pg_catalog, public, pg_temp"
       ],
       "bodyHash": "c76dc783b3ae03c4063ec4800aa8e9ae",
-      "acl": [
-        "megagrupos_auth_verifier:EXECUTE"
-      ]
-    },
-    "auth_verifier_cancel_recovery(p_session_hash bytea, p_request bigint)": {
-      "owner": "megagrupos_definer",
-      "securityDefiner": true,
-      "config": [
-        "search_path=pg_catalog, public, pg_temp"
-      ],
-      "bodyHash": "fab0384efa027cf582fe8aee5cceb689",
       "acl": [
         "megagrupos_auth_verifier:EXECUTE"
       ]
@@ -555,17 +515,6 @@
         "search_path=pg_catalog, public, pg_temp"
       ],
       "bodyHash": "28306f6190c459095fdff82b06945689",
-      "acl": [
-        "megagrupos_auth_verifier:EXECUTE"
-      ]
-    },
-    "auth_verifier_complete_recovery(p_request bigint, p_invitation_hash bytea)": {
-      "owner": "megagrupos_definer",
-      "securityDefiner": true,
-      "config": [
-        "search_path=pg_catalog, public, pg_temp"
-      ],
-      "bodyHash": "0932db37a24b12fd38a1b67f18687e4e",
       "acl": [
         "megagrupos_auth_verifier:EXECUTE"
       ]
@@ -737,7 +686,16 @@
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
-      "bodyHash": "71eda00445b8cb7679c2749e07315dc6",
+      "bodyHash": "4eb6df5ff1ab19b5a1f50f35da10f6e0",
+      "acl": []
+    },
+    "check_recovery_completion()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "48457d0adcdda24041d97262d641bb1e",
       "acl": []
     },
     "check_session_matches_verification()": {
@@ -1075,7 +1033,8 @@
     "moderation_events.moderation_events_append_only | O | CREATE TRIGGER moderation_events_append_only BEFORE DELETE OR UPDATE ON public.moderation_events FOR EACH ROW EXECUTE FUNCTION forbid_modification()",
     "moderation_events.moderation_events_consume_change | O | CREATE TRIGGER moderation_events_consume_change BEFORE INSERT ON public.moderation_events FOR EACH ROW WHEN (((new.community_id IS NOT NULL) AND (new.action = ANY (ARRAY['approve'::text, 'reject'::text, 'suspend'::text, 'restore'::text, 'archive'::text, 'reclassify_age'::text])))) EXECUTE FUNCTION moderation_events_consume_change()",
     "moderation_events.moderation_events_no_truncate | O | CREATE TRIGGER moderation_events_no_truncate BEFORE TRUNCATE ON public.moderation_events FOR EACH STATEMENT EXECUTE FUNCTION forbid_modification()",
-    "recovery_approvals.recovery_approvals_not_subject | O | CREATE TRIGGER recovery_approvals_not_subject BEFORE INSERT ON public.recovery_approvals FOR EACH ROW EXECUTE FUNCTION check_recovery_approver()",
+    "recovery_approvals.recovery_approvals_checked | O | CREATE TRIGGER recovery_approvals_checked BEFORE INSERT ON public.recovery_approvals FOR EACH ROW EXECUTE FUNCTION check_recovery_approver()",
+    "recovery_requests.recovery_requests_checked | O | CREATE TRIGGER recovery_requests_checked BEFORE UPDATE ON public.recovery_requests FOR EACH ROW EXECUTE FUNCTION check_recovery_completion()",
     "reports.reports_assign_legal_hold | O | CREATE TRIGGER reports_assign_legal_hold BEFORE INSERT ON public.reports FOR EACH ROW EXECUTE FUNCTION reports_assign_legal_hold()",
     "reports.reports_born_open | O | CREATE TRIGGER reports_born_open BEFORE INSERT ON public.reports FOR EACH ROW EXECUTE FUNCTION reports_born_open()",
     "reports.reports_guard_update | O | CREATE TRIGGER reports_guard_update BEFORE UPDATE ON public.reports FOR EACH ROW EXECUTE FUNCTION reports_guard_update()",
@@ -1170,6 +1129,7 @@
     "moderation_events.moderation_events_reason_valid | CHECK (((reason_code IS NULL) OR (reason_code = ANY (ARRAY['policy_violation'::text, 'adult_content'::text, 'illegal_content'::text, 'spam'::text, 'duplicate'::text, 'invalid_link'::text, 'inactive'::text, 'owner_request'::text, 'other'::text]))))",
     "moderation_events.moderation_events_values_length | CHECK ((((from_value IS NULL) OR (char_length(from_value) <= 120)) AND ((to_value IS NULL) OR (char_length(to_value) <= 120))))",
     "recovery_approvals.recovery_approvals_approver_user_id_fkey | FOREIGN KEY (approver_user_id) REFERENCES users(id) ON DELETE RESTRICT",
+    "recovery_approvals.recovery_approvals_attested_length | CHECK (((length(attested_by) >= 1) AND (length(attested_by) <= 100)))",
     "recovery_approvals.recovery_approvals_pkey | PRIMARY KEY (request_id, approver_user_id)",
     "recovery_approvals.recovery_approvals_request_id_fkey | FOREIGN KEY (request_id) REFERENCES recovery_requests(id) ON DELETE RESTRICT",
     "recovery_codes.recovery_codes_hash_key | UNIQUE (code_hash)",

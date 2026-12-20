@@ -6,6 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runMigrations } from "../../src/db/migrate.ts";
 import { NonceCache, signRequest } from "../../src/auth/channel.ts";
 import {
+  approveRecovery,
+  completeRecovery,
   configureAuth,
   createInvitedUser,
   disableUser,
@@ -448,8 +450,6 @@ describe("TOTP and recovery codes: fallback only, never a privileged session", (
     expect((await service.loginWithTotp(person.email, code)).ok).toBe(false);
     expect((await service.beginReauthentication(result.token)).ok).toBe(false);
     expect((await service.replaceRecoveryCodes(result.token)).ok).toBe(false);
-    expect((await service.approveRecovery(result.token, 1)).ok).toBe(false);
-    expect((await service.cancelRecovery(result.token, 1)).ok).toBe(false);
     // It can enroll a passkey (that is what it is for) but that does not raise its level.
     expect((await service.beginRegistration(result.token)).ok).toBe(true);
     expect((await validateSession(adminLogin.pool, result.token))!.aal).toBe(1);
@@ -527,21 +527,22 @@ describe("administrator recovery, end to end", () => {
     const b = await enroll();
     const subjectToken = await signedIn(subject);
     const request = await openRecovery(owner(), subject.userId, "operator");
-    const tokenA = await signedIn(a);
-    const tokenB = await signedIn(b);
-    expect((await service.approveRecovery(subjectToken, request)).ok).toBe(false);
-    expect((await service.approveRecovery(tokenA, request)).ok).toBe(true);
-    expect((await service.approveRecovery(tokenA, request)).ok).toBe(false);
-    expect((await service.completeRecovery(request)).ok).toBe(false);
-    expect((await service.approveRecovery(tokenB, request)).ok).toBe(true);
-    expect((await service.completeRecovery(request)).ok).toBe(false); // the delay has not elapsed
+    // Both approvers hold live level-2 sessions; it changes nothing.
+    await signedIn(a);
+    await signedIn(b);
+    // Ordinary accounts, even with valid level-2 sessions, have no way to approve or complete: the
+    // verifier exposes nothing for it (operator-only until S3).
+    expect("approveRecovery" in service).toBe(false);
+    expect("completeRecovery" in service).toBe(false);
+    await approveRecovery(owner(), request, a.userId, "operator");
+    await expect(completeRecovery(owner(), request, "operator")).rejects.toThrow();
+    await approveRecovery(owner(), request, b.userId, "operator");
+    await expect(completeRecovery(owner(), request, "operator")).rejects.toThrow(); // the delay has not elapsed
     await owner().query(
       "UPDATE recovery_requests SET opened_at = now() - interval '3 days', not_before = now() - interval '2 days' WHERE id = $1",
       [request],
     );
-    const done = await service.completeRecovery(request);
-    expect(done.ok).toBe(true);
-    if (!done.ok) return;
+    const done = await completeRecovery(owner(), request, "operator");
     expect(await validateSession(adminLogin.pool, subjectToken)).toBeNull();
     expect((await login(subject.keys[0])).ok).toBe(false);
     expect((await login(subject.keys[1])).ok).toBe(false);
@@ -717,6 +718,11 @@ describe("the internal channel", () => {
     );
     expect((await client.call("/login/begin", {}, forBody)).status).toBe(403);
     expect((await client.call("/nope", {})).status).toBe(404);
+    for (const path of ["/recovery/approve", "/recovery/cancel", "/recovery/complete"]) {
+      expect((await client.call(path, { session: "x".repeat(43), request: 1 })).status, path).toBe(
+        404,
+      );
+    }
     expect((await client.call("/login/begin", { pad: "x".repeat(70_000) })).status).toBe(413);
     const after = await one("SELECT count(*)::int AS n FROM webauthn_challenges");
     expect(after.n - before.n).toBe(1); // only the one genuine, first replay-protected request did work
@@ -749,6 +755,34 @@ describe("the verifier process", () => {
       expect(result.status, name).toBe(1);
       expect(result.stderr).toContain("Refusing to start");
       expect(result.stderr + result.stdout).not.toContain("postgres://");
+    }
+  });
+
+  it("the operator process refuses to start while any of the verifier's secrets is in its environment", () => {
+    for (const name of ["DATABASE_URL_AUTH_VERIFIER", "AUTH_TOTP_KEY", "AUTH_CHANNEL_SECRET"]) {
+      const result = spawnSync(
+        process.execPath,
+        [
+          "--no-warnings",
+          "--experimental-strip-types",
+          "scripts/auth-operator.ts",
+          "recovery-complete",
+          "1",
+          "x",
+        ],
+        {
+          env: {
+            PATH: process.env.PATH,
+            SystemRoot: process.env.SystemRoot,
+            [name]: "secret-value-123",
+          } as unknown as NodeJS.ProcessEnv,
+          encoding: "utf8",
+          timeout: 20_000,
+        },
+      );
+      expect(result.status, name).toBe(1);
+      expect(result.stderr).toContain("Refusing to run");
+      expect(result.stderr + result.stdout).not.toContain("secret-value-123");
     }
   });
 });

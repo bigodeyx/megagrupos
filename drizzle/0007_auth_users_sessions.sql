@@ -250,7 +250,10 @@ CREATE TABLE recovery_approvals (
   request_id bigint NOT NULL REFERENCES recovery_requests (id) ON DELETE RESTRICT,
   approver_user_id bigint NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
   approved_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (request_id, approver_user_id)
+  -- Who at the operator side validated this approver out of band (D4). Free text, audit only.
+  attested_by text NOT NULL,
+  PRIMARY KEY (request_id, approver_user_id),
+  CONSTRAINT recovery_approvals_attested_length CHECK (length(attested_by) BETWEEN 1 AND 100)
 );
 --> statement-breakpoint
 CREATE TABLE auth_events (
@@ -318,34 +321,78 @@ $fn$;
 CREATE TRIGGER sessions_match_verification BEFORE INSERT ON sessions
   FOR EACH ROW EXECUTE FUNCTION check_session_matches_verification();
 --> statement-breakpoint
--- Nobody approves their own recovery.
+-- Administrative recovery is OPERATOR-ONLY until S3 (RBAC) defines who may approve. Only the owner
+-- (the migration role, used from a trusted machine) can touch these two tables: the web role, the
+-- public role and the verifier have neither a privilege nor a function for it, so an ordinary account
+-- with valid passkeys can never approve or complete a recovery. The database still enforces the rules:
+-- the subject cannot approve, an approver must be an active user, an open request is needed, and a
+-- request completes only after the delay and with two distinct active approvers other than the subject.
 CREATE FUNCTION check_recovery_approver() RETURNS trigger LANGUAGE plpgsql
 SET search_path = pg_catalog, public, pg_temp
 AS $fn$
+DECLARE
+  r recovery_requests;
 BEGIN
-  IF EXISTS (SELECT 1 FROM recovery_requests r WHERE r.id = NEW.request_id AND r.subject_user_id = NEW.approver_user_id) THEN
+  SELECT * INTO r FROM recovery_requests WHERE id = NEW.request_id;
+  IF NOT FOUND OR r.cancelled_at IS NOT NULL OR r.completed_at IS NOT NULL THEN
+    RAISE EXCEPTION 'the recovery request is not open' USING ERRCODE = '23514';
+  END IF;
+  IF r.subject_user_id = NEW.approver_user_id THEN
     RAISE EXCEPTION 'the subject of a recovery cannot approve it' USING ERRCODE = '23514';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM users u WHERE u.id = NEW.approver_user_id AND u.state = 'active') THEN
+    RAISE EXCEPTION 'an approver must be an active user' USING ERRCODE = '23514';
   END IF;
   RETURN NEW;
 END
 $fn$;
 --> statement-breakpoint
-CREATE TRIGGER recovery_approvals_not_subject BEFORE INSERT ON recovery_approvals
+CREATE TRIGGER recovery_approvals_checked BEFORE INSERT ON recovery_approvals
   FOR EACH ROW EXECUTE FUNCTION check_recovery_approver();
+--> statement-breakpoint
+CREATE FUNCTION check_recovery_completion() RETURNS trigger LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp
+AS $fn$
+DECLARE
+  v_approvers integer;
+BEGIN
+  IF OLD.completed_at IS NULL AND NEW.completed_at IS NOT NULL THEN
+    IF OLD.cancelled_at IS NOT NULL OR NEW.cancelled_at IS NOT NULL THEN
+      RAISE EXCEPTION 'a cancelled recovery cannot be completed' USING ERRCODE = '23514';
+    END IF;
+    IF now() < OLD.not_before THEN
+      RAISE EXCEPTION 'the recovery security delay has not elapsed' USING ERRCODE = '23514';
+    END IF;
+    SELECT count(DISTINCT a.approver_user_id) INTO v_approvers
+      FROM recovery_approvals a JOIN users u ON u.id = a.approver_user_id
+     WHERE a.request_id = OLD.id AND a.approver_user_id <> OLD.subject_user_id AND u.state = 'active';
+    IF v_approvers < 2 THEN
+      RAISE EXCEPTION 'a recovery needs two independent active approvers' USING ERRCODE = '23514';
+    END IF;
+  END IF;
+  IF OLD.completed_at IS NOT NULL AND NEW.completed_at IS DISTINCT FROM OLD.completed_at THEN
+    RAISE EXCEPTION 'a completed recovery cannot change' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END
+$fn$;
+--> statement-breakpoint
+CREATE TRIGGER recovery_requests_checked BEFORE UPDATE ON recovery_requests
+  FOR EACH ROW EXECUTE FUNCTION check_recovery_completion();
 --> statement-breakpoint
 
 -- 4. The definer role uses these tables only inside the functions below. No DELETE or TRUNCATE for
 --    anyone; the log and the verification records are insert-only.
 GRANT SELECT, INSERT, UPDATE ON users, webauthn_credentials, webauthn_challenges, sessions,
-  totp_factors, recovery_codes, invitations, recovery_requests TO megagrupos_definer;
+  totp_factors, recovery_codes, invitations TO megagrupos_definer;
 --> statement-breakpoint
-GRANT SELECT, INSERT ON login_verifications, recovery_approvals, auth_events TO megagrupos_definer;
+GRANT SELECT, INSERT ON login_verifications, auth_events TO megagrupos_definer;
 --> statement-breakpoint
 GRANT SELECT ON auth_config TO megagrupos_definer;
 --> statement-breakpoint
 GRANT USAGE ON SEQUENCE users_id_seq, webauthn_credentials_id_seq, webauthn_challenges_id_seq,
   sessions_id_seq, totp_factors_id_seq, recovery_codes_id_seq, invitations_id_seq,
-  recovery_requests_id_seq, login_verifications_id_seq, auth_events_id_seq TO megagrupos_definer;
+  login_verifications_id_seq, auth_events_id_seq TO megagrupos_definer;
 --> statement-breakpoint
 
 -- 5. Internal helpers (nobody has EXECUTE; other definer functions call them as their owner).
@@ -400,24 +447,6 @@ BEGIN
     UPDATE sessions SET last_used_at = now() WHERE id = s.id RETURNING * INTO s;
   END IF;
   RETURN s;
-END
-$fn$;
---> statement-breakpoint
--- Revokes everything that can authenticate a user. Called inside recovery and by operator tooling.
-CREATE FUNCTION auth_revoke_user_everything(p_user bigint, p_reason text)
-RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp
-AS $fn$
-BEGIN
-  PERFORM 1 FROM users WHERE id = p_user FOR UPDATE;
-  UPDATE sessions SET revoked_at = now(), revoked_reason = p_reason WHERE user_id = p_user AND revoked_at IS NULL;
-  UPDATE webauthn_credentials SET revoked_at = now(), revoked_reason = p_reason WHERE user_id = p_user AND revoked_at IS NULL;
-  UPDATE totp_factors SET revoked_at = now() WHERE user_id = p_user AND revoked_at IS NULL;
-  UPDATE recovery_codes SET revoked_at = now() WHERE user_id = p_user AND revoked_at IS NULL AND used_at IS NULL;
-  UPDATE invitations SET revoked_at = now() WHERE user_id = p_user AND revoked_at IS NULL AND used_at IS NULL;
-  PERFORM auth_record_event('sessions_revoked_all', p_user, NULL, NULL, jsonb_build_object('reason', p_reason));
 END
 $fn$;
 --> statement-breakpoint
@@ -985,94 +1014,13 @@ BEGIN
 END
 $fn$;
 --> statement-breakpoint
--- Administrative recovery. The request is opened by the operator (migrator) with a security delay of
--- 24 hours. Two distinct approvers, neither the subject, each with a level-2 session reauthenticated
--- in the last 10 minutes, are required.
-CREATE FUNCTION auth_verifier_approve_recovery(p_session_hash bytea, p_request bigint)
-RETURNS text
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp
-AS $fn$
-DECLARE
-  s sessions;
-  r recovery_requests;
-BEGIN
-  s := auth_resolve_session(p_session_hash, 2::smallint, 600, true, false);
-  IF s.id IS NULL THEN RETURN 'rejected_session'; END IF;
-  SELECT * INTO r FROM recovery_requests WHERE id = p_request FOR UPDATE;
-  IF NOT FOUND OR r.cancelled_at IS NOT NULL OR r.completed_at IS NOT NULL THEN RETURN 'rejected_request'; END IF;
-  IF r.subject_user_id = s.user_id THEN
-    PERFORM auth_record_event('recovery_approval_rejected', s.user_id, s.id, NULL, '{"reason":"subject"}'::jsonb);
-    RETURN 'rejected_subject';
-  END IF;
-  BEGIN
-    INSERT INTO recovery_approvals (request_id, approver_user_id) VALUES (p_request, s.user_id);
-  EXCEPTION WHEN unique_violation THEN
-    RETURN 'rejected_duplicate';
-  END;
-  PERFORM auth_record_event('recovery_approved', s.user_id, s.id, NULL, jsonb_build_object('request', p_request));
-  RETURN 'ok';
-END
-$fn$;
---> statement-breakpoint
-CREATE FUNCTION auth_verifier_cancel_recovery(p_session_hash bytea, p_request bigint)
-RETURNS text
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp
-AS $fn$
-DECLARE
-  s sessions;
-  r recovery_requests;
-BEGIN
-  s := auth_resolve_session(p_session_hash, 2::smallint, 600, true, false);
-  IF s.id IS NULL THEN RETURN 'rejected_session'; END IF;
-  SELECT * INTO r FROM recovery_requests WHERE id = p_request FOR UPDATE;
-  IF NOT FOUND OR r.cancelled_at IS NOT NULL OR r.completed_at IS NOT NULL THEN RETURN 'rejected_request'; END IF;
-  UPDATE recovery_requests SET cancelled_at = now(), cancelled_by = s.user_id WHERE id = p_request;
-  PERFORM auth_record_event('recovery_cancelled', s.user_id, s.id, NULL, jsonb_build_object('request', p_request));
-  RETURN 'ok';
-END
-$fn$;
---> statement-breakpoint
--- Completes an approved recovery after the delay: revokes every session, credential, TOTP factor and
--- unused recovery code of the subject, marks the user as recovering and stores a one-use enrollment
--- invitation (its hash; the token is delivered out of band by the operator).
-CREATE FUNCTION auth_verifier_complete_recovery(p_request bigint, p_invitation_hash bytea)
-RETURNS text
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp
-AS $fn$
-DECLARE
-  r recovery_requests;
-  v_approvers integer;
-BEGIN
-  IF p_invitation_hash IS NULL OR length(p_invitation_hash) <> 32 THEN RETURN 'rejected_bad_request'; END IF;
-  SELECT * INTO r FROM recovery_requests WHERE id = p_request FOR UPDATE;
-  IF NOT FOUND OR r.cancelled_at IS NOT NULL OR r.completed_at IS NOT NULL THEN RETURN 'rejected_request'; END IF;
-  IF now() < r.not_before THEN RETURN 'rejected_delay'; END IF;
-  SELECT count(DISTINCT a.approver_user_id) INTO v_approvers
-    FROM recovery_approvals a JOIN users u ON u.id = a.approver_user_id
-   WHERE a.request_id = p_request AND a.approver_user_id <> r.subject_user_id AND u.state = 'active';
-  IF v_approvers < 2 THEN RETURN 'rejected_approvals'; END IF;
-  PERFORM auth_revoke_user_everything(r.subject_user_id, 'admin_recovery');
-  UPDATE users SET state = 'recovering' WHERE id = r.subject_user_id AND state IN ('active', 'recovering', 'invited');
-  INSERT INTO invitations (user_id, token_hash, purpose, created_by, expires_at)
-  VALUES (r.subject_user_id, p_invitation_hash, 'recovery', 'recovery_request:' || p_request, now() + interval '24 hours');
-  UPDATE recovery_requests SET completed_at = now() WHERE id = p_request;
-  PERFORM auth_record_event('recovery_completed', r.subject_user_id, NULL, NULL, jsonb_build_object('request', p_request));
-  RETURN 'ok';
-END
-$fn$;
---> statement-breakpoint
+
+-- Administrative recovery has no verifier or application function: it is operator-only (above).
 
 -- 8. Execution rights: closed by default; only these.
 REVOKE ALL ON FUNCTION
   auth_record_event(text, bigint, bigint, bigint, jsonb),
   auth_resolve_session(bytea, smallint, integer, boolean, boolean),
-  auth_revoke_user_everything(bigint, text),
   auth_try_activate(bigint),
   auth_is_locked(bigint),
   auth_validate_session(bytea),
@@ -1093,10 +1041,7 @@ REVOKE ALL ON FUNCTION
   auth_verifier_accept_totp(bigint, bigint, bytea),
   auth_verifier_log_rejection(text, bigint, text),
   auth_verifier_redeem_recovery_code(bigint, bytea, bytea),
-  auth_verifier_replace_recovery_codes(bytea, bytea[]),
-  auth_verifier_approve_recovery(bytea, bigint),
-  auth_verifier_cancel_recovery(bytea, bigint),
-  auth_verifier_complete_recovery(bigint, bytea)
+  auth_verifier_replace_recovery_codes(bytea, bytea[])
 FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION auth_validate_session(bytea), auth_revoke_session(bytea) TO megagrupos_app_admin;
@@ -1118,10 +1063,7 @@ GRANT EXECUTE ON FUNCTION
   auth_verifier_accept_totp(bigint, bigint, bytea),
   auth_verifier_log_rejection(text, bigint, text),
   auth_verifier_redeem_recovery_code(bigint, bytea, bytea),
-  auth_verifier_replace_recovery_codes(bytea, bytea[]),
-  auth_verifier_approve_recovery(bytea, bigint),
-  auth_verifier_cancel_recovery(bytea, bigint),
-  auth_verifier_complete_recovery(bigint, bytea)
+  auth_verifier_replace_recovery_codes(bytea, bytea[])
 TO megagrupos_auth_verifier;
 --> statement-breakpoint
 
