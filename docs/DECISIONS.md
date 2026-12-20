@@ -202,3 +202,14 @@ Decisões técnicas tomadas na implementação:
 - Procedimento normal: duas validações de duas pessoas responsáveis diferentes, nenhuma a que abriu o pedido, conferido de novo na conclusão. Procedimento emergencial: marcado no pedido, exige a prova de um autorizador de emergência, e é o único em que uma pessoa valida os dois aprovadores; mantém o atraso de 24 h e os dois aprovadores distintos.
 - Prazo imutável no PostgreSQL, inclusive contra o dono: não há `opened_at` retroativo, e `opened_at`, `not_before`, sujeito, quem abriu e a marca de emergência não mudam depois de criados. Os testes simulam o tempo com fixture de superusuário (`session_replication_role = replica`), sem caminho equivalente em produção.
 - Limite assumido: o dono do esquema continua a raiz de confiança (pode registrar identidades e, como superusuário, desligar triggers); isso é visível ao `db:verify-integrity` e ao registro de eventos, mas não é impedido por SQL.
+
+## Conclusão da S2 (PR #16, merge `3e7bac9`)
+
+- A S2 foi integrada à `main` (merge commit `3e7bac9`; CI da `main` verde: `validate` e `integration`). A migration `0007` **não foi aplicada a nenhum banco persistente**; não há conta, segredo, rota, interface, dado real nem deploy, e Adultos (+18) segue desativado.
+- Condições para qualquer ativação futura (definidas pelo ChatGPT na aprovação final):
+  1. Configurar os logs do PostgreSQL para não expor parâmetros sensíveis (`log_statement` diferente de `all`, `log_parameter_max_length_on_error = 0`).
+  2. Definir os responsáveis reais, a custódia dos tokens de prova e a conta de emergência.
+  3. Isolar processos e credenciais do operador, da aplicação e do verificador.
+  4. Configurar `pg_hba` e o monitoramento de violações (`permission denied` em objetos `auth_*`, eventos `credential_clone_suspected`, `login_rejected`).
+  5. Testar restauração, recuperação e procedimentos emergenciais em ambiente de ensaio.
+- Próximas etapas (S3 RBAC, S4 autoria confiável, S5 interface de login) dependem de nova autorização; nenhuma foi iniciada.
