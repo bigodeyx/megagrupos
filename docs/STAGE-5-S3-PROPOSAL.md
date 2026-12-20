@@ -1,109 +1,182 @@
-# S3 — RBAC, papéis e permissões: proposta técnica
+# S3 — RBAC, papéis e permissões: proposta técnica (revisão 2)
 
-Status: **proposta para revisão do ChatGPT. Nada foi implementado: sem migration, código, dependência, rota, interface, conta, segredo, dado real ou deploy.** Escopo: somente a **autorização** (quem pode o quê, em qual escopo) e o **ator tipado** no servidor. Fora do escopo: autoria gravada nas decisões, cadeia de hash e funções de moderação (S4); interface e login (S5); limites de uso e monitoramento (S6/S7). Adultos (+18) continua desativado e sem nenhum usuário com papel adulto.
+Status: **proposta revisada após a revisão de arquitetura do ChatGPT (PR #18); aguarda aprovação final. Nada foi implementado: sem migration, código, dependência, rota, interface, conta, segredo, dado real ou deploy.** Escopo: somente a **autorização** (quem pode o quê, em qual escopo) e o **ator tipado** no servidor. Fora do escopo: funções de moderação, autoria gravada e cadeia de hash (S4); interface e login (S5); limites de uso e monitoramento (S6/S7). Adultos (+18) continua desativado, e **nenhuma autorização adulta pode existir na S3**.
 
-Base: `docs/STAGE-5-SECURITY-PLAN.md` (seções 5, 6 e 7), `docs/STAGE-5-S2-PROPOSAL.md` e a S2 integrada (PR #16, merge `3e7bac9`). Prioridades do projeto: **segurança, desempenho e SEO**.
+Base: `docs/STAGE-5-SECURITY-PLAN.md` (seções 5 a 7), `docs/STAGE-5-S2-PROPOSAL.md` e a S2 integrada (PR #16, merge `3e7bac9`). Prioridades: **segurança, desempenho e SEO**.
+
+## Decisões do proprietário já registradas (revisão do ChatGPT)
+- **D5:** os cinco papéis da proposta. `admin` sem moderação; `auditor` somente leitura. Permissões sensíveis que dependem da S4 ficam **reservadas, sem caminho de execução antecipado**.
+- **D6:** concessão e revogação de papéis **exclusivamente pelo operador** na S3. Nenhuma função de gestão de papéis exposta ao `app_admin` nesta etapa.
+- **D7:** validade máxima de **180 dias**, renovação explícita e **dois responsáveis independentes** para `admin`, `trust_safety` e `moderator_adult`.
+- **D8:** `recovery.approve` permanece reservada, sem atribuição a papéis e sem alterar a recuperação da S2.
+- **D9:** `moderator_adult` e quaisquer autorizações adultas continuam impossíveis até a liberação formal de Adultos (+18).
 
 ## 1. O que a S2 já entrega e o que falta
 
-| Já existe (S2) | Falta (S3) |
+| Já existe (S2, integrado) | Falta (S3) |
 |---|---|
-| `users`, `sessions` com `aal`, expiração, ociosidade e `reauthenticated_at`; `auth_validate_session(token_hash)` para a aplicação; verificador separado | Dizer **o que** um usuário autenticado pode fazer |
-| `role_assignments` apenas como esquema (usuário, papel texto livre, escopo texto livre, quem concedeu, validade, revogação), sem trigger, sem catálogo e sem função que a leia | Catálogo fechado de papéis e permissões, regras de concessão, leitura segura e testes |
-| `Actor = null` nos serviços (`src/services`) | Tipo `Actor` opaco, construído só pela camada de sessão, e `authorize` antes de cada serviço |
-| Recuperação administrativa exclusiva do operador (fail-closed) | **Não** habilitar contas comuns para ela na S3 (ver 7) |
+| `users`, `sessions` (`aal`, expiração, ociosidade, `reauthenticated_at`), `auth_resolve_session`, `auth_validate_session` para a aplicação, verificador separado | Dizer **o que** um usuário autenticado poderá fazer |
+| `role_assignments` só como esquema (papel e escopo em texto livre, sem catálogo, sem regra, sem função que a leia, **vazia**: nada a escreve) | Catálogo fechado, regras de concessão pelo operador, leitura segura, testes |
+| `Actor = null` nos serviços | Tipo `Actor` opaco emitido apenas por uma sessão validada, e `authorize` |
+| Recuperação administrativa exclusiva do operador, com identidades de operador e provas | Reaproveitar o **mesmo mecanismo** de identidades do operador para conceder papéis |
 
-Nenhuma decisão de moderação é gravada com autoria na S3: isso é a S4 (colunas `actor_id` com chave estrangeira, `actor_kind`, funções de moderação `SECURITY DEFINER` e cadeia de hash). A S3 entrega a **primitiva de autorização** que a S4 chama.
+A S3 **não** cria funções de moderação, não grava autoria em decisões e não altera `communities`, `submissions`, `reports` nem `moderation_events`: isso é a S4.
 
-## 2. Princípios (herdados do plano)
-1. **Falhar fechado:** sem sessão válida, sem papel vigente, sem a permissão ou fora do escopo, a resposta é recusa. Sem papéis concedidos, ninguém pode nada, e a S3 não concede nenhum.
-2. **A autoridade é do banco.** Papel, escopo e permissão vêm de `role_assignments` e do catálogo, nunca de dado enviado pelo cliente, de variável de sessão (`set_config`) ou de parâmetro `actor_*`.
-3. **Mínimo privilégio e separação de funções:** papéis aditivos e explícitos; `admin` gere usuários e papéis mas não decide moderação; `auditor` só lê.
-4. **Isolamento geral/adulto (P1):** o escopo etário faz parte da permissão. Entidade fora do escopo do ator devolve `not_found`, não `forbidden` (não confirmar existência).
-5. **Concessão de papel é ação sensível:** reautenticação recente e, para papéis de risco, dois responsáveis distintos (regra dos quatro olhos).
-6. **Nada novo no caminho público.** As funções de autorização só rodam na área restrita. Páginas públicas, SEO e desempenho não mudam (ver 9).
+## 2. Princípios
+1. **Falhar fechado.** Sem sessão válida, sem concessão vigente, sem permissão **habilitada** ou fora do escopo: recusa. A S3 não concede nenhum papel e semeia todas as permissões como **reservadas**: logo, **nada é autorizado** ao fim da S3, nem para quem recebesse um papel (seção 5).
+2. **A autoridade é do banco.** Papel, escopo e permissão vêm de tabelas protegidas, nunca de dado do cliente, variável de sessão ou parâmetro `actor_*`.
+3. **Mínimo privilégio e separação de funções:** papéis aditivos e explícitos.
+4. **Isolamento geral/adulto (P1)** dentro da permissão: entidade fora do escopo do ator devolve `not_found`.
+5. **Nada novo no caminho público** (seção 11).
 
-## 3. Modelo de dados proposto (migration `0008`, aditiva)
+## 3. Duas vias de concessão, separadas
 
-Todas as tabelas do `megagrupos_migrator`, **sem nenhum privilégio** para os papéis da aplicação, público e verificador (mesmo padrão da S2); o `megagrupos_definer` recebe só o que cada função precisa.
+A concessão de papéis tem **duas vias que não se misturam**, para que a S3 não dependa de uma sessão de operador que não existe:
 
-- **Catálogo fechado, semeado pela própria migration (sem dados reais):**
-  - `rbac_roles(role text PK, description, adult_scope_only boolean)`: `moderator_general`, `moderator_adult`, `trust_safety`, `admin`, `auditor`.
-  - `rbac_permissions(permission text PK, sensitive boolean, needs_two_people boolean, adult_aware boolean)`: nomes como `submission.review`, `submission.approve`, `community.suspend`, `community.restore`, `community.archive`, `report.resolve`, `report.resolve.grave`, `age.reclassify`, `age.confirm`, `legal_hold.release`, `verification.record`, `user.invite`, `role.grant`, `role.revoke`, `audit.read`.
-  - `rbac_role_permissions(role, permission)`: a matriz, versionada na migration. Trigger de proteção contra `UPDATE`, `DELETE` e `TRUNCATE` (mudar a matriz exige nova migration revisada). A matriz entra no `db/schema-manifest.json` (hash do conteúdo) e no `db:verify-integrity`.
-- **`role_assignments` endurecida** (a tabela de S2 passa a ter regras):
-  - `role` e `scope` com chave estrangeira para o catálogo; `scope` limitado a `general`, `adult` e `global` (global só para `admin` e `auditor`, nunca para moderação);
-  - `moderator_adult` só com `scope = 'adult'` e **bloqueado por uma regra de banco enquanto `adult_section_enabled` não for liberado por migration/decisão formal** (a linha só pode ser criada quando existir o registro de liberação; hoje não existe, logo nenhum usuário recebe o papel adulto);
-  - `granted_by` obrigatório e diferente do próprio usuário (ninguém concede papel a si mesmo); usuário concedente precisa ter `role.grant` vigente, sessão `aal=2` reautenticada, estado `active`;
-  - concessão com validade máxima (por exemplo, 180 dias, renovação explícita); revogação não apaga (`revoked_at`, `revoked_by`, motivo); histórico append-only em `auth_events` (`role_granted`, `role_revoked`, `role_expired`);
-  - índice parcial único: uma concessão vigente por (usuário, papel, escopo).
-- **Segunda aprovação** (`role_grant_requests` + `role_grant_approvals`): para papéis de risco (`trust_safety`, `admin`, `moderator_adult`) a concessão só conclui com dois responsáveis distintos, válidos e com `role.grant`, nenhum deles o destinatário; mesma disciplina de gatilhos da recuperação (prova no banco, pedido imutável, atraso opcional). Para `moderator_general` e `auditor`, uma concessão por quem tem `role.grant`.
-
-## 4. Funções do banco (todas `SECURITY DEFINER`, dono `megagrupos_definer`, `search_path` fixo, `EXECUTE` fechado por padrão)
-
-| Função | Quem executa | O que faz |
+| | **Via operacional (S3, única ativa)** | **Via por sessão AAL2 (futura, S5 ou depois)** |
 |---|---|---|
-| `auth_authorize(p_token_hash, p_permission, p_scope, p_min_recent_seconds)` (interna) | nenhum papel de login diretamente; chamada pelas funções da S4 e pela função abaixo | Resolve a sessão (reaproveita `auth_resolve_session`: não revogada, não expirada, ociosidade, `aal`, usuário ativo), lê concessões vigentes, confere permissão no catálogo **e** escopo, exige reautenticação recente quando a permissão é sensível; devolve o ator (`user_id`, papel efetivo, escopo) **derivado das leituras** ou nada. Não aceita `actor_*` de ninguém |
-| `auth_check_permission(p_token_hash, p_permission, p_scope)` | `megagrupos_app_admin` | Versão de **consulta** para a camada de servidor decidir o que mostrar e para o `authorize` do TypeScript falhar cedo; devolve apenas `allowed boolean` (e papel efetivo). **Não é a barreira final:** a barreira são as funções da S4, que repetem a verificação dentro da mesma transação, sob bloqueio de linha |
-| `auth_grant_role`, `auth_revoke_role`, `auth_approve_role_grant` | **ninguém por login na S3** (somente o operador, como na recuperação) | Gestão de papéis fica **exclusiva do operador** até a S5 e a revisão do ChatGPT, evitando criar uma superfície de elevação antes de existir interface e processo de custódia. Os gatilhos garantem as mesmas regras contra o dono |
+| Quem age | Pessoa responsável **registrada** em `operator_identities` (S2), autenticada por **token de prova** verificado por trigger e nunca gravado | Usuário com `role.grant` vigente, sessão `aal=2` reautenticada em 10 min |
+| Prova exigida | Identidade do operador (não há sessão do operador, e a S3 **não a exige**) | Sessão validada pelo banco |
+| Ferramenta | `pnpm auth:operator` com a conexão do dono (processo separado do verificador e da aplicação) | Função `SECURITY DEFINER` futura, **não criada na S3** |
+| Colunas | `granted_via = 'operator'`, `granted_by_operator` (FK), `granted_by` nulo | `granted_via = 'session'`, `granted_by` (FK `users`) |
+| Estado na S3 | Ativa | **Reservada**: `CHECK (granted_via = 'operator')` impede a linha; a migration que abrir a via por sessão relaxa o `CHECK` e cria as funções, com nova revisão |
 
-Concorrência: leitura da concessão sob `FOR SHARE` na sessão e no usuário; revogar papel ou sessão durante a ação não deixa a ação concluir com a autorização antiga (mesma ordem de bloqueio da S2: `users` → credenciais → `sessions` → `role_assignments`).
+Regras da via operacional (impostas por trigger, **inclusive contra o dono**, no mesmo padrão da recuperação da S2):
+- **Papéis comuns** (`moderator_general`, `auditor`): uma identidade de operador `responsible` autenticada abre e conclui.
+- **Papéis de risco** (`admin`, `trust_safety`, `moderator_adult`): **duas** validações de duas identidades `responsible` **diferentes**, nenhuma delas quem abriu o pedido; a conclusão reconta apenas validadores ainda ativos. Não existe procedimento emergencial para concessão de papéis.
+- Destinatário: usuário `active`. Não existe autoconcessão por construção (o operador não é um usuário), mas o trigger também recusa que um usuário seja destinatário de um pedido cujo `granted_by` (via futura) seja ele mesmo.
+- **Validade:** `expires_at` obrigatório, no máximo 180 dias após a concessão. **Renovação explícita:** é um novo pedido, com as mesmas aprovações; ao concluir, a concessão anterior daquele (usuário, papel, escopo) é revogada na mesma transação. Nada renova sozinho.
+- **Revogação** pelo operador autenticado (uma identidade basta, mesmo para papel de risco, para reduzir poder rápido): grava `revoked_at`, `revoked_by_operator` e motivo; nunca apaga.
+- Tudo grava evento em `auth_events` (`role_grant_opened`, `role_grant_validated`, `role_granted`, `role_revoked`, `role_expired`), sem tokens.
+- Tabelas: `role_grant_requests` (pedido imutável depois de criado, como `recovery_requests`: usuário, papel, escopo, validade pedida, quem abriu, provas transitórias nunca gravadas) e `role_grant_approvals` (validador, prova transitória). **Nenhum privilégio** para aplicação, público ou verificador.
 
-## 5. Camada TypeScript (sem rotas)
-- **`Actor` opaco:** o tipo `Actor = null` dos serviços é substituído por um tipo de marca (`unique symbol`) cujo único construtor, `actorFromSession`, não é exportado ao resto do código e só é chamado pelo módulo de sessão. Um teste de tipo (`@ts-expect-error`) e um teste de arquitetura impedem fabricar um `Actor`.
-- **`authorize(actor, permission, resource)`:** função única chamada **antes** de cada serviço; permissões são constantes nomeadas (união fechada), nunca papéis soltos. Falha fechada com `forbidden` (ou `not_found` no escopo etário errado). Também registra recusas relevantes em `auth_events` (sem segredos).
-- **Teste de arquitetura trocado por lista explícita:** hoje "nenhuma rota alcança `src/services`". Passa a ser "somente módulos de entrada autenticados (por exemplo `src/server/admin/**`, ainda inexistente) podem importar serviços, e toda função exportada de serviço recebe `Actor` e chama `authorize`" (verificação estática). **A regra atual continua valendo até existir esse módulo**, portanto nenhuma rota é criada na S3.
-- Os serviços passam a exigir o ator; os testes existentes recebem um ator sintético só em banco descartável. `Actor = null` deixa de compilar.
+## 4. Matriz papel × escopo × permissão
 
-## 6. Matriz inicial de papéis (a confirmar pelo proprietário, D5)
+Escopos de **concessão**: `general`, `adult`, `global`. Escopos de **recurso**: `general` e `adult` (um recurso nunca é `global`). `global` cobre somente permissões marcadas `global_ok` (as não relacionadas a moderação).
 
-| Papel | Escopo | Permissões iniciais |
+| Papel | Escopo(s) de concessão permitido(s) | Escopo `global` | Escopo `adult` | Estado na S3 |
+|---|---|---|---|---|
+| `moderator_general` | `general` | **não** | **não** | concedível |
+| `trust_safety` | `general` somente | **não** | **não** | concedível (dois responsáveis) |
+| `admin` | `global` somente | sim (só `global_ok`) | **não** | concedível (dois responsáveis); **sem nenhuma permissão de moderação** |
+| `auditor` | `global` somente | sim (só `global_ok`) | **não** | concedível; somente `audit.read` |
+| `moderator_adult` | nenhum | **não** | (futuro) | **desabilitado**: `rbac_roles.enabled = false` |
+
+Duas barreiras **independentes** contra autorização adulta, ambas no banco:
+1. `CHECK` em `role_assignments`: `scope IN ('general','global')` (a migration que um dia liberar Adultos relaxa o `CHECK`, junto com o registro formal de liberação e a revisão do ChatGPT) e `rbac_roles.enabled` verdadeiro para o papel (trigger).
+2. `auth_authorize` recusa `p_scope = 'adult'` **no código da função**, qualquer que seja o dado. Sem linha adulta possível, e mesmo que uma existisse por adulteração, a função não autoriza.
+
+Pares `(papel, escopo)` válidos ficam em `rbac_role_scopes` (semeada, imutável): `moderator_general/general`, `trust_safety/general`, `admin/global`, `auditor/global`. Um trigger recusa qualquer concessão fora dessa tabela (por exemplo `trust_safety/global` ou `admin/general`).
+
+## 5. Permissões catalogadas × operações efetivamente habilitadas
+
+`rbac_permissions(permission, sensitive, needs_two_people, global_ok, status)` com `status IN ('reserved','enabled')`. **Todas nascem `reserved`.**
+
+- **`reserved`:** o nome existe no catálogo e pode estar na matriz, mas **`auth_authorize` nunca o autoriza**, para ninguém. Não há função de moderação nem de autoria que o use (isso é S4).
+- **`enabled`:** só quando a migration que entrega a operação correspondente (S4 em diante) muda o `status` daquela permissão, no mesmo PR e com o hash do catálogo no manifesto. Um trigger só aceita a transição `reserved → enabled` (nunca o inverso, nunca outra coluna); a matriz e os pares papel-permissão e papel-escopo são imutáveis.
+- Catalogadas na S3 (todas `reserved`): `submission.review`, `submission.approve`, `community.suspend`, `community.restore`, `community.archive`, `report.resolve`, `report.resolve.grave`, `age.confirm`, `age.reclassify`, `legal_hold.release`, `verification.record`, `audit.read`, mais `recovery.approve`, **que não é atribuída a nenhum papel** (D8) e só existe para reservar o nome.
+- **Não catalogadas:** `role.grant`, `role.revoke`, `user.invite`. A gestão de papéis e convites é operacional (via operador) na S3; essas permissões nascem com a via por sessão, numa migration futura.
+- Consequência explícita: **ao fim da S3 ninguém pode executar nenhuma operação**, mesmo com papel concedido. A S3 entrega a **primitiva** de autorização e a prova de que ela falha fechada; a primeira permissão `enabled` chega com a primeira função da S4.
+- Os papéis `admin` e `auditor` recebem na matriz somente `audit.read` (e `admin` nenhuma permissão de moderação, **verificado por teste sobre a matriz**: nenhum par `admin` com permissão de moderação). Para testar a emissão ponta a ponta, o teste habilita `audit.read` apenas **no banco descartável** (`UPDATE` permitido pela transição `reserved → enabled`), nunca em seed de produção.
+
+## 6. Modelo de dados e funções (migration `0008`)
+
+**Migration `0008` é aditiva e compatível com a `0007`:**
+- Cria tabelas e funções novas; **não** remove, renomeia nem reescreve nenhum objeto da S2; não altera funções, triggers, grants nem o `search_path` da `0007`.
+- Único ajuste em objeto existente: `ALTER TABLE role_assignments ADD COLUMN ... / ADD CONSTRAINT ...` (colunas novas anuláveis ou com valor padrão, mais `CHECK` e chaves estrangeiras). A tabela está **vazia** (nada a escreve na S2). A migration começa com uma **checagem prévia** (`DO`): se `role_assignments` tiver linhas, **aborta** com mensagem clara e não muda nada. Assim, não há reescrita nem validação cara, e não há como a `0008` perder dado.
+- **Nenhuma concessão automática:** nenhum papel, usuário, operador, sessão ou linha em `role_assignments` é criado pela migration. O catálogo semeado (papéis, permissões `reserved`, matriz, pares papel-escopo) é configuração fixa, não dado de pessoa. Nenhum `GRANT` a papéis de login além do `EXECUTE` de `auth_check_permission` ao `megagrupos_app_admin`; sem `ALTER DEFAULT PRIVILEGES`.
+- **Manifesto e verificação:** `db/schema-manifest.json` regenerado (tabelas, ACLs, triggers, funções, hash do catálogo e da matriz); regras novas em `db:verify-integrity`: nenhum login tem privilégio em `rbac_*`, `role_grant_*` ou `role_assignments`; `auth_authorize` sem `EXECUTE` para nenhum login; `auth_check_permission` só para `app_admin`; catálogo e matriz com o hash esperado; nenhuma permissão `enabled` na `0008`.
+- Teste de compatibilidade: **todos os testes da S2 passam sem alteração** sobre o banco migrado até a `0008`, e a `0008` aplicada sobre um banco com a `0007` já migrada (cenário do ensaio) produz o mesmo manifesto que a aplicação em sequência.
+
+Funções (todas `SECURITY DEFINER`, dono `megagrupos_definer`, `search_path = pg_catalog, public, pg_temp`, `REVOKE ALL FROM PUBLIC`):
+
+| Função | `EXECUTE` | O que faz |
 |---|---|---|
-| `moderator_general` | `general` | `submission.review/approve`, `community.suspend/restore/archive`, `report.resolve` (não graves), `verification.record` |
-| `moderator_adult` | `adult` | as mesmas, só no escopo adulto. **Não pode ser concedido** enquanto Adultos (+18) estiver desativado |
-| `trust_safety` | `general` (e `adult` no futuro) | `report.resolve.grave`, `legal_hold.release` (dois responsáveis), `age.confirm` |
-| `admin` | `global` | `user.invite`, `role.grant/revoke` (dois responsáveis nos papéis de risco), `audit.read`; **sem** nenhuma permissão de moderação |
-| `auditor` | `global` | `audit.read` somente |
-| (reservada) `recovery.approve` | — | **definida no catálogo, sem nenhum papel associado na S3**; a recuperação administrativa continua exclusiva do operador (seção 7) |
+| `auth_authorize(p_token_hash, p_permission, p_scope, p_min_recent_seconds)` (interna) | **nenhum login**; só outras funções do definer (as da S4) | Resolve a sessão, as concessões e o catálogo sob os bloqueios da seção 7; devolve o ator **derivado das leituras** (usuário, papel efetivo, escopo) ou nada; **não autoriza** permissão `reserved`, escopo `adult` nem papel desabilitado; não aceita `actor_*` de ninguém |
+| `auth_check_permission(p_token_hash, p_permission, p_scope)` | `megagrupos_app_admin` | Consulta somente leitura: chama `auth_authorize` e devolve o ator efetivo ou nada, **para o dono do próprio token** (mesma classe de exposição de `auth_validate_session`). Sem token válido, não revela nada. **Não é a barreira final:** as funções da S4 repetem a verificação **dentro da própria transação** |
 
-`age.reclassify` e `legal_hold.release` ficam como permissões sensíveis com dois responsáveis, reautenticação em 10 minutos e, em S4, evento com a cadeia de hash.
+Não existe função de concessão, revogação ou aprovação para nenhum login (D6). Conceder e revogar são `INSERT`/`UPDATE` do **dono**, guardados por triggers e feitos apenas por `auth:operator`.
 
-## 7. Recuperação administrativa e a S3
-A auditoria do PR #16 exigiu que contas comuns jamais aprovem recuperação e que o fluxo permaneça fail-closed até a S3. **Proposta:** a S3 só registra a permissão `recovery.approve` no catálogo, **sem associá-la a papel algum e sem função de verificador ou da aplicação**. Habilitar aprovação por papel é decisão separada, depois de definir os responsáveis reais, a custódia dos tokens e o ensaio em ambiente de teste (condições de ativação já registradas). Os gatilhos da S2 (prova do operador, atraso de 24 h, aprovadores distintos) permanecem a barreira.
+## 7. Bloqueios e ordem transacional
 
-## 8. Testes planejados (papéis PostgreSQL reais, banco descartável)
-1. **Matriz de privilégios:** nenhum login (`app_admin`, `app_public`, verificador, comum) tem privilégio em tabelas de RBAC; `EXECUTE` exato (`auth_check_permission` só para `app_admin`; o restante fechado); funções do definer com `search_path` fixo.
-2. **Negação por padrão:** usuário ativo `aal=2` sem concessão: recusado para todas as permissões; sessão `aal=1`, expirada, ociosa, revogada, usuário desativado ou em recuperação: recusado.
-3. **Elevação e forjamento:** `app_admin` comprometido tenta `INSERT`/`UPDATE` em `role_assignments`, `set_config('app.actor_id'|'app.role', ...)`, `SET ROLE` para definer/migrator/superusuário, chamar funções internas, `search_path` hostil: sem efeito e sem escrita.
-4. **Escopo etário:** `moderator_general` sobre entidade adulta recebe `not_found`; `moderator_adult` não pode ser concedido; concessão `adult` a quem não tem o papel adulto recusada por CHECK/trigger.
-5. **Regras de concessão (contra o dono também):** ninguém concede a si mesmo; concedente precisa de `role.grant` vigente; validade máxima; concessão duplicada; papel de risco com um único responsável recusado; segundo responsável igual ao primeiro ou ao destinatário recusado; revogação imediata invalida a autorização na próxima chamada (inclusive com ação em voo, por bloqueio de linha).
-6. **Catálogo e matriz imutáveis:** `UPDATE`, `DELETE`, `TRUNCATE` recusados; o hash da matriz está no manifesto e `db:verify-integrity` falha se alterado.
-7. **Recuperação preservada:** as regressões da S2 (nenhum papel de aplicação/verificador aprova ou conclui recuperação; `recovery.approve` sem papel) continuam verdes.
-8. **TypeScript:** `Actor` não fabricável (teste de tipo), `authorize` obrigatório (teste estático), recusa sem sessão e sem papel, ator sintético somente em teste.
-9. **Sem vazamento:** tokens, hashes e identidades não aparecem em mensagens de erro, `auth_events` ou saída de processos.
+**Ordem global de bloqueio (a mesma da S2, estendida):** `users` → `sessions` → `role_assignments` → recursos de negócio (S4: `communities`, `submissions`, `reports`). O catálogo (`rbac_*`) é imutável e **nunca é bloqueado** (leitura sem lock). Nenhuma rotina pode pegar um bloqueio de uma etapa anterior depois de uma posterior; isso evita *deadlock* entre autorização, revogação e desativação.
 
-## 9. Desempenho e SEO
-- **Zero impacto no caminho público:** nenhuma página pública, sitemap, `robots` ou renderização consulta RBAC; as páginas continuam estáticas ou cacheáveis. RBAC existe apenas na área restrita (que continua `noindex` e fora do sitemap).
-- Custo por chamada administrativa: uma consulta indexada por sessão e uma por (usuário, escopo) com concessões vigentes; índices parciais em `role_assignments (user_id) WHERE revoked_at IS NULL`. Sem cache de permissão no cliente nem no servidor da aplicação (um cache atrasaria a revogação); se medido necessário na S6, cache curto, em memória, invalidado por versão de concessão.
-- O catálogo é pequeno e semeado; nenhum `JOIN` novo entra nas consultas das visões públicas.
+**Autorização** (`auth_authorize`, dentro da transação do chamador):
+1. `SELECT ... FROM users WHERE id = <dono do token> FOR SHARE` (como `auth_resolve_session` na S2, sem alterá-lo);
+2. `SELECT ... FROM sessions WHERE token_hash = ... FOR UPDATE` (a S2 já bloqueia a linha da sessão; validações da mesma sessão se serializam);
+3. `SELECT ... FROM role_assignments WHERE user_id = ... AND scope ... AND revoked_at IS NULL AND expires_at > clock_timestamp() FOR SHARE`. Usa `clock_timestamp()` e não `now()`: em transação longa, `now()` é o início da transação e deixaria um papel expirado passar;
+4. confere catálogo, matriz, escopo e `status = 'enabled'`.
+Os bloqueios **ficam até o fim da transação do chamador**: a função da S4 que age sobre um recurso faz a autorização, depois a escrita, e só então confirma. Enquanto isso, a concessão e o usuário não podem mudar sob ela.
 
-## 10. Entrega em etapas (para o PR de implementação, após aprovação)
-1. Migration `0008`: catálogo, matriz semeada, regras de `role_assignments`, pedidos de concessão, gatilhos, funções `auth_authorize`/`auth_check_permission`, manifesto e integridade.
-2. Testes de banco com papéis reais (itens 1 a 7).
-3. `Actor` opaco, `authorize` e testes de tipo e de arquitetura (item 8), sem rotas.
-4. Comandos do operador para conceder e revogar papéis (com os mesmos gatilhos), sem interface.
-5. Documentação (`DATABASE.md`, `DECISIONS.md`, plano de segurança) e `pnpm validate` com CI verde.
+**Revogação, expiração e desativação** (`auth:operator`, uma transação):
+1. `users FOR UPDATE` (o destinatário, ou o usuário a desativar);
+2. `sessions` do usuário, quando aplicável;
+3. `role_assignments ... FOR UPDATE` e `revoked_at = now()`.
+Uma revogação espera as autorizações em andamento (que seguram `SHARE`) até elas confirmarem ou reverterem; **toda autorização que começa depois** relê a linha (`READ COMMITTED` reavalia a linha atualizada depois da espera) e vê `revoked_at`. Autorização iniciada **antes** da revogação confirmada conclui com a autoridade então vigente, na mesma transação, e a revogação passa logo depois: não existe janela em que uma ação comece depois de a revogação ter confirmado. Em isolamento mais forte, um conflito vira `serialization_failure`: **falha fechada** (a ação é recusada, não concluída com a autoridade antiga).
 
-Sem nova dependência. Sem rota, interface, dado real, deploy ou migration em banco persistente.
+**Concessão:** `users FOR UPDATE` (destinatário) → inserção em `role_assignments`; o índice parcial único (uma vigente por usuário, papel, escopo) serializa concessões concorrentes. As aprovações do pedido seguem a regra de pedido aberto da recuperação (`recovery_approvals`): trigger com o pedido bloqueado pela PK e pela linha do pedido.
 
-## 11. Decisões pedidas ao proprietário (ChatGPT/proprietário)
-- **D5 — matriz de papéis** da seção 6: aprovar, cortar ou ajustar permissões, em especial `trust_safety` (graves e `legal_hold`) e a separação do `admin`.
-- **D6 — concessão exclusiva do operador na S3** (recomendado) ou concessão por `admin` com dois responsáveis já na S3.
-- **D7 — validade máxima de concessão** (proposta: 180 dias com renovação explícita) e quais papéis exigem dois responsáveis (proposta: `trust_safety`, `admin`, `moderator_adult`).
-- **D8 — `recovery.approve`:** manter apenas reservada (recomendado) até o ensaio de recuperação e a definição dos responsáveis reais.
-- **D9 — papel adulto:** manter impossível de conceder até existir o registro formal de liberação de Adultos (+18) (recomendado).
+**Testes de corrida com várias conexões PostgreSQL reais** (conexões separadas, esperas observadas em `pg_stat_activity`, sem `sleep` cego):
+1. A mantém uma transação aberta depois de `auth_authorize` bem-sucedido; B tenta revogar → B **espera** até A confirmar; depois a revogação conclui, e uma nova autorização é negada.
+2. B revoga e não confirma; A chama `auth_authorize` → A **espera**; B confirma → A é **negada** (e o inverso com B revertendo: A é autorizada).
+3. Desativação do usuário concorrente com autorização: sem ação concluída depois da desativação confirmada.
+4. Expiração no limite: concessão que expira durante uma transação longa é negada pela segunda chamada (`clock_timestamp()`), não pela primeira.
+5. Duas concessões idênticas simultâneas: uma vence, a outra recebe violação do índice único.
+6. Duas validações do mesmo pedido de papel de risco em paralelo, e validação concorrente com revogação de um validador: a conclusão só passa com dois validadores ativos no instante de conclusão.
+7. Mistura aleatória (autorizar, revogar, desativar, conceder, reautenticar) com N conexões: **nenhum `deadlock_detected` (40P01)**, nenhuma ação concluída depois da revogação confirmada, nenhuma linha órfã.
 
-## 12. Riscos e limites assumidos
-- **Roubo de sessão** continua o limite honesto da autenticação: uma sessão `aal=2` válida age com os poderes **daquele** usuário e com autoria dele (mitigação: MFA, expiração curta, reautenticação para ações sensíveis, revogação imediata, S6/S7 para detecção).
-- O **dono do esquema** (migrator) e o superusuário continuam raiz de confiança: podem alterar catálogo e concessões, mas os gatilhos e o `db:verify-integrity` tornam isso detectável; a cadeia de hash e a custódia externa da cabeça chegam na S4.
-- O `authorize` do TypeScript é **conveniência e falha precoce**; a barreira real é a verificação repetida dentro de cada função de moderação (S4). Um bug na camada TypeScript não concede poder sobre o banco.
+## 8. `Actor` opaco, `authorize` e testes de arquitetura (sem rotas)
+
+**Como o `Actor` nasce (e só assim):**
+- Módulo `src/auth/authorize.ts` exporta apenas `authorizeSession(pool, sessionToken, permission, scope): Promise<Actor | null>`. Ele chama `auth_check_permission` (com o `app_admin` real), e **somente com a resposta positiva do banco** cria o `Actor` por uma função **não exportada**.
+- `Actor` é um tipo com marca (`unique symbol` não exportado), imutável (`Object.freeze`), e cada instância é registrada num `WeakSet` privado do módulo. `isActor(x)` (exportada) consulta o `WeakSet`: um objeto com a mesma forma criado por *cast* falha em **tempo de execução**, não só na compilação. O `Actor` carrega o usuário, o papel efetivo, o escopo e **a permissão para a qual foi emitido** (um ator de `audit.read` não vale para outra), e guarda o hash da sessão num campo privado não enumerável, para a S4 repetir a verificação no banco; `toJSON` e `toString` não expõem nada (nada de token, hash ou identificadores em log).
+- Nenhum outro módulo importa o construtor, porque ele não é exportado; o ESLint (`no-restricted-imports`) e um teste de arquitetura proíbem importar `src/auth/authorize.ts` fora da lista explícita de módulos de entrada autenticados. **Na S3 essa lista é vazia**: não há rota, ação de servidor nem módulo de entrada.
+- Um `Actor` só pode ser emitido quando existe permissão `enabled`. Como a S3 semeia todas como `reserved`, **nenhum `Actor` real é emitido em produção na S3**; os testes habilitam uma permissão só em banco descartável.
+
+**`authorize(actor, permission, resource)`:** função pura de TypeScript chamada antes de cada serviço; confere `isActor`, a permissão do ator e o escopo do recurso; recusa `forbidden` ou `not_found` (escopo etário errado, sem confirmar a existência). É falha precoce e conveniência; **a barreira real continua no banco** (S4 repete dentro de cada função).
+
+**Serviços na S3 (ponto de atenção para a revisão, D10):** o plano geral dizia que os serviços "passam a exigir ator" na S3. Exigi-lo agora significaria alterar o comportamento dos serviços (e os testes) sem a barreira correspondente no banco, o que antecipa a S4. **Proposta:** na S3, `Actor` passa a ser o tipo opaco, mas os serviços **mantêm** o parâmetro `Actor | null` com `null` como ator **estrutural** explícito (testes e sintéticos, sem decisão humana), sem mudança de comportamento. A exigência de ator humano (`null` deixa de compilar) entra junto com a S4, em que o banco recusa decisões humanas sem ator validado. Se o ChatGPT preferir a exigência já na S3, os serviços passam a receber `Actor` e os testes usam o banco descartável com permissão habilitada.
+
+**Testes de arquitetura preservados e ampliados** (nada é afrouxado):
+- **Mantém-se** o teste atual: nenhuma rota, ação de servidor, middleware ou instrumentação alcança `src/services` (grafo de importações + ESLint). A lista de permissão de módulos de entrada é **vazia** e só cresce por mudança revisada deste teste.
+- Novo: `src/auth/authorize.ts` e `src/auth/actor.ts` só são importados por módulos da lista explícita (vazia) e por testes; o conjunto de exportações de `actor.ts` é fixo (teste estático): nenhum construtor.
+- Novo: teste de tipo (`@ts-expect-error`) de que `{ ...} as Actor` e `Actor` literal não compilam sem *cast* e de que o *cast* falha em `isActor`; teste de que `toJSON` não vaza.
+- Novo: nenhum módulo de `src/app`, `src/lib` ou `src/domain` importa `src/auth/**` (as rotas públicas continuam sem tocar em autenticação).
+
+## 9. Papéis do banco e privilégios
+Sem papel novo. `megagrupos_app_admin` ganha **somente** `EXECUTE` em `auth_check_permission`. Aplicação (`app_public`), verificador e login comum: nenhum acesso novo. Nenhum papel de login tem privilégio em `rbac_*`, `role_grant_*` nem `role_assignments` (matriz de privilégios por `has_table_privilege` e `has_function_privilege`, testada com logins reais). O verificador não ganha nada: a recuperação da S2 e a regra de que o verificador não aprova nem conclui permanecem testadas.
+
+## 10. Testes planejados (papéis PostgreSQL reais, banco descartável, CI obrigatório)
+1. **Privilégios:** nenhuma tabela nova acessível a nenhum login; `EXECUTE` exato; funções do definer com `search_path` fixo.
+2. **Negação por padrão:** usuário ativo `aal=2` sem concessão: tudo negado. **Com papel concedido e permissão `reserved`: tudo negado.** Sessão `aal=1`, expirada, ociosa, revogada, usuário desativado ou em recuperação: negado.
+3. **Elevação e forjamento** por `app_admin` comprometido: `INSERT`/`UPDATE` em `role_assignments` e tabelas de pedidos, `set_config('app.actor_id'|'app.role', ...)`, `SET ROLE` e `SET SESSION AUTHORIZATION`, chamada a `auth_authorize`, `search_path` hostil: sem efeito, sem escrita.
+4. **Matriz papel × escopo:** todos os pares fora de `rbac_role_scopes` recusados (por exemplo `trust_safety/global`, `admin/general`, `moderator_general/global`); escopo `adult` e papel `moderator_adult` recusados por `CHECK`/trigger **e** por `auth_authorize`, inclusive com linha injetada por superusuário em teste (a função ainda nega); `admin` sem nenhuma permissão de moderação.
+5. **Via operacional:** pedidos sem prova, com prova alheia, de identidade revogada, com identidade do tipo errado: recusados; papel de risco com um só validador ou com o mesmo validador duas vezes ou com o opener como validador: recusado; validade acima de 180 dias, sem validade, retroativa: recusada; renovação revoga a anterior na mesma transação; revogação grava quem e quando; token de prova nunca em tabela, erro, evento ou saída do processo (processo real).
+6. **Corridas** da seção 7 (itens 1 a 7), com conexões reais.
+7. **Catálogo:** `UPDATE`/`DELETE`/`TRUNCATE` recusados (exceto `reserved → enabled`); hash no manifesto; `db:verify-integrity` falha ao alterar a matriz.
+8. **Compatibilidade 0007/0008** e migration sem concessão automática (tabelas de pessoas vazias; nenhuma permissão `enabled`; checagem prévia aborta com `role_assignments` não vazia).
+9. **Regressões da S2:** nenhum papel de aplicação ou do verificador aprova, cancela ou conclui recuperação; `recovery.approve` sem papel; a recuperação continua exclusiva do operador.
+10. **TypeScript:** `Actor` não fabricável, `isActor` em tempo de execução, `authorizeSession` recusa quando o banco recusa, ator de uma permissão não vale para outra.
+
+## 11. Desempenho e SEO
+- **Zero impacto no caminho público:** nenhuma página pública, sitemap, `robots` ou renderização consulta RBAC nem importa `src/auth/**` (teste de arquitetura). A área restrita continua `noindex` e fora do sitemap, e nem existe ainda.
+- Custo por chamada administrativa futura: uma resolução de sessão (já existente) e uma leitura indexada de concessões vigentes (índice parcial em `role_assignments (user_id) WHERE revoked_at IS NULL`); o catálogo é minúsculo. **Sem cache de permissão** (atrasaria a revogação); cache curto só se medido necessário na S6, invalidado por versão de concessão.
+
+## 12. Entrega em etapas (PR de implementação, depois da aprovação)
+1. Migration `0008` (catálogo `reserved`, pares papel-escopo, endurecimento de `role_assignments`, pedidos de concessão, triggers, `auth_authorize`, `auth_check_permission`), manifesto e regras de integridade.
+2. Testes de banco com papéis reais, incluindo as corridas com várias conexões.
+3. Comandos do operador para abrir, validar, concluir e revogar concessões (processo do operador separado do verificador; reaproveita `operator_identities`).
+4. `Actor` opaco, `isActor`, `authorize`, lista de entrada vazia e testes de tipo e de arquitetura, **sem rotas**.
+5. Documentação, `pnpm validate` e CI verdes. Sem nova dependência.
+
+## 13. Decisões e riscos
+**Pendências para a aprovação final:**
+- **D10:** serviços mantêm `Actor | null` na S3 (recomendado) ou já exigem `Actor` (antecipa parte da S4).
+- Confirmar a matriz da seção 4 (`trust_safety` só `general`; `admin` e `auditor` só `global`; nenhum `global` para moderação) e o conjunto de permissões `reserved` da seção 5.
+- Confirmar que revogar exige **uma** identidade de operador, mesmo para papel de risco (reduzir poder é a direção segura).
+
+**Riscos e limites assumidos:**
+- **Roubo de sessão** é o limite honesto da autenticação: uma sessão `aal=2` válida age com os poderes daquele usuário e autoria dele (MFA, expiração curta, reautenticação, revogação imediata; detecção na S6/S7).
+- O **dono do esquema** e o superusuário continuam a raiz de confiança: podem alterar catálogo e concessões, mas gatilhos, manifesto e `db:verify-integrity` tornam isso detectável (a cadeia de hash e a custódia externa chegam na S4).
+- A custódia dos tokens dos operadores e a definição dos responsáveis reais continuam condições de **ativação** (já registradas), não da S3.
+- O `authorize` do TypeScript não é barreira: um bug nessa camada não concede poder sobre o banco, porque nada está `enabled` na S3 e a S4 repete a verificação dentro de cada função.
