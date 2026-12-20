@@ -97,6 +97,7 @@ describe("migrations on a disposable database", () => {
       "invitations",
       "login_verifications",
       "moderation_events",
+      "operator_identities",
       "recovery_approvals",
       "recovery_codes",
       "recovery_requests",

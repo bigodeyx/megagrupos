@@ -43,35 +43,133 @@ export async function createInvitedUser(
   }
 }
 
-/** Opens an administrator recovery request; it can be completed only after the 24-hour delay. */
-export async function openRecovery(
+export type OperatorKind = "responsible" | "emergency_authorizer";
+
+/** What an operator presents: the registered identity and its proof token (never free text). */
+export interface OperatorProof {
+  id: number;
+  token: string;
+}
+
+/** The proof the database checks: the raw token; only its SHA-256 is ever stored. */
+const proofOf = (token: string): Buffer => Buffer.from(token, "utf8");
+
+/**
+ * Registers a responsible person (or an emergency authorizer) and returns their proof token ONCE, to
+ * be delivered out of band. Only the SHA-256 is stored. An owner action, recorded in the log.
+ */
+export async function registerOperator(
   pool: Pool,
-  subjectUserId: number,
-  openedBy: string,
-): Promise<number> {
-  const result = await pool.query<{ id: string }>(
-    `INSERT INTO recovery_requests (subject_user_id, opened_by, opened_at, not_before)
-     VALUES ($1, $2, now(), now() + interval '24 hours') RETURNING id`,
-    [subjectUserId, openedBy],
+  label: string,
+  kind: OperatorKind,
+): Promise<{ operatorId: number; token: string }> {
+  const token = generateToken();
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const created = await client.query<{ id: string }>(
+      "INSERT INTO operator_identities (label, kind, proof_hash) VALUES ($1, $2, $3) RETURNING id",
+      [label, kind, hashToken(token)],
+    );
+    const operatorId = Number(created.rows[0]!.id);
+    await client.query(
+      "INSERT INTO auth_events (kind, detail) VALUES ('operator_registered', jsonb_build_object('operator', $1::bigint, 'kind', $2::text))",
+      [operatorId, kind],
+    );
+    await client.query("COMMIT");
+    return { operatorId, token };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function revokeOperator(pool: Pool, operatorId: number): Promise<void> {
+  const result = await pool.query(
+    "UPDATE operator_identities SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL",
+    [operatorId],
   );
-  return Number(result.rows[0]!.id);
+  if (result.rowCount !== 1) throw new Error("operator identity not found or already revoked");
+  await pool.query(
+    "INSERT INTO auth_events (kind, detail) VALUES ('operator_revoked', jsonb_build_object('operator', $1::bigint))",
+    [operatorId],
+  );
 }
 
 /**
- * Records that the operator validated, out of band, a responsible person as an approver of this
- * recovery. Until S3 defines who may approve, this is the ONLY way to approve: no session, passkey
- * or verifier call can. The database refuses the subject, inactive users and closed requests.
+ * Opens an administrator recovery request; it can be completed only after the 24-hour delay. The
+ * opener must be an authenticated responsible person. The emergency procedure additionally needs the
+ * proof of an emergency authorizer (a different identity kind).
+ */
+export async function openRecovery(
+  pool: Pool,
+  subjectUserId: number,
+  opener: OperatorProof,
+  emergency?: OperatorProof,
+): Promise<number> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query<{ id: string }>(
+      `INSERT INTO recovery_requests
+         (subject_user_id, opened_by, opener_proof, emergency, emergency_authorized_by, authorizer_proof, opened_at, not_before)
+       VALUES ($1, $2, $3, $4, $5, $6, now(), now() + interval '24 hours') RETURNING id`,
+      [
+        subjectUserId,
+        opener.id,
+        proofOf(opener.token),
+        emergency !== undefined,
+        emergency?.id ?? null,
+        emergency ? proofOf(emergency.token) : null,
+      ],
+    );
+    const id = Number(result.rows[0]!.id);
+    await client.query(
+      "INSERT INTO auth_events (kind, user_id, detail) VALUES ('recovery_opened', $1, jsonb_build_object('request', $2::bigint, 'opened_by', $3::bigint, 'emergency', $4::boolean))",
+      [subjectUserId, id, opener.id, emergency !== undefined],
+    );
+    await client.query("COMMIT");
+    return id;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Records that a registered responsible person validated an approver out of band. Until S3 defines
+ * who may approve, this is the ONLY way to approve: no session, passkey or verifier call can. The
+ * database refuses the subject, inactive users, closed requests, unauthenticated validators, the
+ * opener, and (outside the emergency procedure) one person validating both approvers.
  */
 export async function approveRecovery(
   pool: Pool,
   requestId: number,
   approverUserId: number,
-  attestedBy: string,
+  validator: OperatorProof,
 ): Promise<void> {
-  await pool.query(
-    "INSERT INTO recovery_approvals (request_id, approver_user_id, attested_by) VALUES ($1, $2, $3)",
-    [requestId, approverUserId, attestedBy],
-  );
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      "INSERT INTO recovery_approvals (request_id, approver_user_id, validated_by, validator_proof) VALUES ($1, $2, $3, $4)",
+      [requestId, approverUserId, validator.id, proofOf(validator.token)],
+    );
+    await client.query(
+      "INSERT INTO auth_events (kind, user_id, detail) VALUES ('recovery_approved', $1, jsonb_build_object('request', $2::bigint, 'validated_by', $3::bigint))",
+      [approverUserId, requestId, validator.id],
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function cancelRecovery(pool: Pool, requestId: number, reason: string): Promise<void> {

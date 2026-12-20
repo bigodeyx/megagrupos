@@ -233,27 +233,53 @@ ALTER TABLE sessions
   ADD CONSTRAINT sessions_login_verification_fk
   FOREIGN KEY (login_verification_id) REFERENCES login_verifications (id) ON DELETE RESTRICT;
 --> statement-breakpoint
+-- Responsible people who run the administrator-recovery procedure (operator side, not users). Each
+-- holds a high-entropy proof token delivered out of band; only its SHA-256 is stored. Registering or
+-- revoking one is an owner action recorded in auth_events. The identity is controlled data, not free text.
+CREATE TABLE operator_identities (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  label text NOT NULL,
+  kind text NOT NULL,
+  proof_hash bytea NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  revoked_at timestamptz,
+  CONSTRAINT operator_identities_label_key UNIQUE (label),
+  CONSTRAINT operator_identities_proof_key UNIQUE (proof_hash),
+  CONSTRAINT operator_identities_label_length CHECK (length(label) BETWEEN 1 AND 50),
+  CONSTRAINT operator_identities_kind_valid CHECK (kind IN ('responsible', 'emergency_authorizer')),
+  CONSTRAINT operator_identities_proof_length CHECK (length(proof_hash) = 32)
+);
+--> statement-breakpoint
+-- opener_proof and authorizer_proof carry a presented proof token only for the INSERT: the BEFORE INSERT
+-- trigger verifies them and clears them, and the CHECKs prove nothing is ever stored.
 CREATE TABLE recovery_requests (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   subject_user_id bigint NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
-  opened_by text NOT NULL,
+  opened_by bigint NOT NULL REFERENCES operator_identities (id) ON DELETE RESTRICT,
+  emergency boolean NOT NULL DEFAULT false,
+  emergency_authorized_by bigint REFERENCES operator_identities (id) ON DELETE RESTRICT,
   opened_at timestamptz NOT NULL DEFAULT now(),
   not_before timestamptz NOT NULL,
   cancelled_at timestamptz,
   cancelled_by bigint REFERENCES users (id) ON DELETE RESTRICT,
   completed_at timestamptz,
+  opener_proof bytea,
+  authorizer_proof bytea,
   CONSTRAINT recovery_requests_security_delay CHECK (not_before >= opened_at + interval '24 hours'),
-  CONSTRAINT recovery_requests_not_both CHECK (cancelled_at IS NULL OR completed_at IS NULL)
+  CONSTRAINT recovery_requests_not_both CHECK (cancelled_at IS NULL OR completed_at IS NULL),
+  CONSTRAINT recovery_requests_emergency_authorized CHECK (emergency = (emergency_authorized_by IS NOT NULL)),
+  CONSTRAINT recovery_requests_proofs_not_stored CHECK (opener_proof IS NULL AND authorizer_proof IS NULL)
 );
 --> statement-breakpoint
 CREATE TABLE recovery_approvals (
   request_id bigint NOT NULL REFERENCES recovery_requests (id) ON DELETE RESTRICT,
   approver_user_id bigint NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
   approved_at timestamptz NOT NULL DEFAULT now(),
-  -- Who at the operator side validated this approver out of band (D4). Free text, audit only.
-  attested_by text NOT NULL,
+  -- The registered responsible person who validated this approver out of band (D4).
+  validated_by bigint NOT NULL REFERENCES operator_identities (id) ON DELETE RESTRICT,
+  validator_proof bytea,
   PRIMARY KEY (request_id, approver_user_id),
-  CONSTRAINT recovery_approvals_attested_length CHECK (length(attested_by) BETWEEN 1 AND 100)
+  CONSTRAINT recovery_approvals_proof_not_stored CHECK (validator_proof IS NULL)
 );
 --> statement-breakpoint
 CREATE TABLE auth_events (
@@ -322,11 +348,70 @@ CREATE TRIGGER sessions_match_verification BEFORE INSERT ON sessions
   FOR EACH ROW EXECUTE FUNCTION check_session_matches_verification();
 --> statement-breakpoint
 -- Administrative recovery is OPERATOR-ONLY until S3 (RBAC) defines who may approve. Only the owner
--- (the migration role, used from a trusted machine) can touch these two tables: the web role, the
--- public role and the verifier have neither a privilege nor a function for it, so an ordinary account
--- with valid passkeys can never approve or complete a recovery. The database still enforces the rules:
--- the subject cannot approve, an approver must be an active user, an open request is needed, and a
--- request completes only after the delay and with two distinct active approvers other than the subject.
+-- (the migration role, used from a trusted machine) can touch these tables: the web role, the public
+-- role and the verifier have neither a privilege nor a function for it, so an ordinary account with
+-- valid passkeys can never approve or complete a recovery. The database still enforces, against the
+-- owner too:
+--   * the operator side is authenticated by registered identities with proof tokens (never free text);
+--   * the normal procedure needs two DIFFERENT responsible people to validate the two approvers, and
+--     neither may be the person who opened the request;
+--   * the emergency procedure (emergency = true) needs a third identity of kind emergency_authorizer,
+--     who is a different person by construction, and is the only way one responsible person may
+--     validate both approvers; it is flagged on the request and in the audit trail;
+--   * the subject cannot approve, approvers are active users, completion needs two distinct approvers
+--     and the 24-hour delay, and opened_at / not_before / subject / opener / emergency never change.
+CREATE FUNCTION check_operator_identity_change() RETURNS trigger LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp
+AS $fn$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'operator identities are never deleted' USING ERRCODE = '23514';
+  END IF;
+  IF NEW.label IS DISTINCT FROM OLD.label OR NEW.kind IS DISTINCT FROM OLD.kind
+     OR NEW.proof_hash IS DISTINCT FROM OLD.proof_hash OR NEW.created_at IS DISTINCT FROM OLD.created_at
+     OR (OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at) THEN
+    RAISE EXCEPTION 'an operator identity can only be revoked' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END
+$fn$;
+--> statement-breakpoint
+CREATE TRIGGER operator_identities_guarded BEFORE UPDATE OR DELETE ON operator_identities
+  FOR EACH ROW EXECUTE FUNCTION check_operator_identity_change();
+--> statement-breakpoint
+CREATE FUNCTION check_recovery_open() RETURNS trigger LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp
+AS $fn$
+BEGIN
+  -- The clock cannot be set back: the 24 hours start now.
+  IF NEW.opened_at <> now() THEN
+    RAISE EXCEPTION 'a recovery request opens now' USING ERRCODE = '23514';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM operator_identities o
+     WHERE o.id = NEW.opened_by AND o.kind = 'responsible' AND o.revoked_at IS NULL
+       AND o.proof_hash = sha256(NEW.opener_proof)
+  ) THEN
+    RAISE EXCEPTION 'the opener is not an authenticated responsible person' USING ERRCODE = '23514';
+  END IF;
+  IF NEW.emergency THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM operator_identities o
+       WHERE o.id = NEW.emergency_authorized_by AND o.kind = 'emergency_authorizer' AND o.revoked_at IS NULL
+         AND o.proof_hash = sha256(NEW.authorizer_proof)
+    ) THEN
+      RAISE EXCEPTION 'the emergency procedure needs an authenticated emergency authorizer' USING ERRCODE = '23514';
+    END IF;
+  END IF;
+  NEW.opener_proof := NULL;
+  NEW.authorizer_proof := NULL;
+  RETURN NEW;
+END
+$fn$;
+--> statement-breakpoint
+CREATE TRIGGER recovery_requests_open BEFORE INSERT ON recovery_requests
+  FOR EACH ROW EXECUTE FUNCTION check_recovery_open();
+--> statement-breakpoint
 CREATE FUNCTION check_recovery_approver() RETURNS trigger LANGUAGE plpgsql
 SET search_path = pg_catalog, public, pg_temp
 AS $fn$
@@ -343,6 +428,22 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM users u WHERE u.id = NEW.approver_user_id AND u.state = 'active') THEN
     RAISE EXCEPTION 'an approver must be an active user' USING ERRCODE = '23514';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM operator_identities o
+     WHERE o.id = NEW.validated_by AND o.kind = 'responsible' AND o.revoked_at IS NULL
+       AND o.proof_hash = sha256(NEW.validator_proof)
+  ) THEN
+    RAISE EXCEPTION 'the validator is not an authenticated responsible person' USING ERRCODE = '23514';
+  END IF;
+  IF NOT r.emergency THEN
+    IF NEW.validated_by = r.opened_by THEN
+      RAISE EXCEPTION 'the person who opened the request cannot validate its approvers' USING ERRCODE = '23514';
+    END IF;
+    IF EXISTS (SELECT 1 FROM recovery_approvals a WHERE a.request_id = NEW.request_id AND a.validated_by = NEW.validated_by) THEN
+      RAISE EXCEPTION 'the two validations must come from different responsible people' USING ERRCODE = '23514';
+    END IF;
+  END IF;
+  NEW.validator_proof := NULL;
   RETURN NEW;
 END
 $fn$;
@@ -355,7 +456,14 @@ SET search_path = pg_catalog, public, pg_temp
 AS $fn$
 DECLARE
   v_approvers integer;
+  v_validators integer;
 BEGIN
+  IF NEW.id IS DISTINCT FROM OLD.id OR NEW.subject_user_id IS DISTINCT FROM OLD.subject_user_id
+     OR NEW.opened_by IS DISTINCT FROM OLD.opened_by OR NEW.emergency IS DISTINCT FROM OLD.emergency
+     OR NEW.emergency_authorized_by IS DISTINCT FROM OLD.emergency_authorized_by
+     OR NEW.opened_at IS DISTINCT FROM OLD.opened_at OR NEW.not_before IS DISTINCT FROM OLD.not_before THEN
+    RAISE EXCEPTION 'the subject, opener, emergency flag and the 24-hour window of a recovery never change' USING ERRCODE = '23514';
+  END IF;
   IF OLD.completed_at IS NULL AND NEW.completed_at IS NOT NULL THEN
     IF OLD.cancelled_at IS NOT NULL OR NEW.cancelled_at IS NOT NULL THEN
       RAISE EXCEPTION 'a cancelled recovery cannot be completed' USING ERRCODE = '23514';
@@ -363,11 +471,16 @@ BEGIN
     IF now() < OLD.not_before THEN
       RAISE EXCEPTION 'the recovery security delay has not elapsed' USING ERRCODE = '23514';
     END IF;
-    SELECT count(DISTINCT a.approver_user_id) INTO v_approvers
-      FROM recovery_approvals a JOIN users u ON u.id = a.approver_user_id
+    SELECT count(DISTINCT a.approver_user_id), count(DISTINCT a.validated_by) INTO v_approvers, v_validators
+      FROM recovery_approvals a
+      JOIN users u ON u.id = a.approver_user_id
+      JOIN operator_identities o ON o.id = a.validated_by AND o.kind = 'responsible' AND o.revoked_at IS NULL
      WHERE a.request_id = OLD.id AND a.approver_user_id <> OLD.subject_user_id AND u.state = 'active';
     IF v_approvers < 2 THEN
       RAISE EXCEPTION 'a recovery needs two independent active approvers' USING ERRCODE = '23514';
+    END IF;
+    IF NOT OLD.emergency AND v_validators < 2 THEN
+      RAISE EXCEPTION 'a normal recovery needs validations from two different responsible people' USING ERRCODE = '23514';
     END IF;
   END IF;
   IF OLD.completed_at IS NOT NULL AND NEW.completed_at IS DISTINCT FROM OLD.completed_at THEN

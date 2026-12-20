@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runMigrations } from "../../src/db/migrate.ts";
+import { withDatabaseName } from "../../src/db/config.ts";
 import { NonceCache, signRequest } from "../../src/auth/channel.ts";
 import {
   approveRecovery,
@@ -12,6 +13,7 @@ import {
   createInvitedUser,
   disableUser,
   openRecovery,
+  registerOperator,
 } from "../../src/auth/operator.ts";
 import { openSecret } from "../../src/auth/secret-box.ts";
 import { revokeSession, validateSession } from "../../src/auth/session.ts";
@@ -21,7 +23,12 @@ import { createVerifierClient } from "../../src/auth/verifier-client.ts";
 import { createAuthVerifier } from "../../src/auth-verifier/service.ts";
 import { createVerifierServer, listenInternal } from "../../src/auth-verifier/server.ts";
 import { createSyntheticAuthenticator } from "../support/synthetic-authenticator.ts";
-import { createDisposableDatabase, type DisposableDatabase } from "./helpers.ts";
+import {
+  ageRecoveryRequestForTest,
+  baseDatabaseUrl,
+  createDisposableDatabase,
+  type DisposableDatabase,
+} from "./helpers.ts";
 import { canCreateRoles, createLoginRole, type LoginRole } from "./roles-kit.ts";
 
 // Stage S2 end to end: the verifier service (real WebAuthn checks with a software authenticator,
@@ -526,7 +533,13 @@ describe("administrator recovery, end to end", () => {
     const a = await enroll();
     const b = await enroll();
     const subjectToken = await signedIn(subject);
-    const request = await openRecovery(owner(), subject.userId, "operator");
+    const opener = await registerOperator(owner(), `op-${seq++}-${Date.now()}`, "responsible");
+    const v1 = await registerOperator(owner(), `op-${seq++}-${Date.now()}`, "responsible");
+    const v2 = await registerOperator(owner(), `op-${seq++}-${Date.now()}`, "responsible");
+    const request = await openRecovery(owner(), subject.userId, {
+      id: opener.operatorId,
+      token: opener.token,
+    });
     // Both approvers hold live level-2 sessions; it changes nothing.
     await signedIn(a);
     await signedIn(b);
@@ -534,14 +547,16 @@ describe("administrator recovery, end to end", () => {
     // verifier exposes nothing for it (operator-only until S3).
     expect("approveRecovery" in service).toBe(false);
     expect("completeRecovery" in service).toBe(false);
-    await approveRecovery(owner(), request, a.userId, "operator");
+    await approveRecovery(owner(), request, a.userId, { id: v1.operatorId, token: v1.token });
     await expect(completeRecovery(owner(), request, "operator")).rejects.toThrow();
-    await approveRecovery(owner(), request, b.userId, "operator");
+    // One responsible person cannot validate both approvers.
+    await expect(
+      approveRecovery(owner(), request, b.userId, { id: v1.operatorId, token: v1.token }),
+    ).rejects.toThrow();
+    await approveRecovery(owner(), request, b.userId, { id: v2.operatorId, token: v2.token });
     await expect(completeRecovery(owner(), request, "operator")).rejects.toThrow(); // the delay has not elapsed
-    await owner().query(
-      "UPDATE recovery_requests SET opened_at = now() - interval '3 days', not_before = now() - interval '2 days' WHERE id = $1",
-      [request],
-    );
+    // Elapsed time comes from the guarded test fixture; an ordinary UPDATE is refused by PostgreSQL.
+    await ageRecoveryRequestForTest(owner(), request);
     const done = await completeRecovery(owner(), request, "operator");
     expect(await validateSession(adminLogin.pool, subjectToken)).toBeNull();
     expect((await login(subject.keys[0])).ok).toBe(false);
@@ -783,6 +798,54 @@ describe("the verifier process", () => {
       expect(result.status, name).toBe(1);
       expect(result.stderr).toContain("Refusing to run");
       expect(result.stderr + result.stdout).not.toContain("secret-value-123");
+    }
+  });
+
+  it("the operator process never prints or keeps AUTH_OPERATOR_TOKEN, on failure or on success", async (context) => {
+    if (!enabled) return context.skip();
+    const good = await registerOperator(owner(), `cli-${Date.now()}-${seq++}`, "responsible");
+    const other = await registerOperator(owner(), `cli-${Date.now()}-${seq++}`, "responsible");
+    const invited = await createInvitedUser(owner(), {
+      email: `cli${Date.now().toString(36)}${seq++}@example.test`,
+      displayName: "Pessoa de teste",
+    });
+    const url = withDatabaseName(baseDatabaseUrl(), disposable.name).href;
+    const run = (args: string[], token: string) =>
+      spawnSync(
+        process.execPath,
+        ["--no-warnings", "--experimental-strip-types", "scripts/auth-operator.ts", ...args],
+        {
+          env: {
+            PATH: process.env.PATH,
+            SystemRoot: process.env.SystemRoot,
+            DATABASE_URL: url,
+            AUTH_OPERATOR_TOKEN: token,
+          } as unknown as NodeJS.ProcessEnv,
+          encoding: "utf8",
+          timeout: 30_000,
+        },
+      );
+    const wrong = run(
+      ["recovery-open", String(invited.userId), String(good.operatorId)],
+      other.token,
+    );
+    expect(wrong.status).toBe(1);
+    const mixed = run(
+      ["recovery-approve", "999999", String(invited.userId), String(good.operatorId)],
+      other.token,
+    );
+    expect(mixed.status).toBe(1);
+    const ok = run(["recovery-open", String(invited.userId), String(good.operatorId)], good.token);
+    expect(ok.status).toBe(0);
+    for (const result of [wrong, mixed, ok]) {
+      for (const token of [good.token, other.token]) {
+        expect(result.stdout + result.stderr).not.toContain(token);
+      }
+    }
+    const events = await owner().query("SELECT detail::text AS d FROM auth_events");
+    for (const row of events.rows) {
+      expect(row.d).not.toContain(good.token);
+      expect(row.d).not.toContain(other.token);
     }
   });
 });

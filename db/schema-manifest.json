@@ -131,6 +131,20 @@
       "rowSecurity": false,
       "acl": []
     },
+    "operator_identities": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
+    "operator_identities_id_seq": {
+      "kind": "sequence",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
     "public_categories": {
       "kind": "view",
       "owner": "OWNER",
@@ -680,13 +694,22 @@
       "bodyHash": "3ecd4eee46105ddc2a46fd68badd3e83",
       "acl": []
     },
+    "check_operator_identity_change()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "0797d3add6704201396e4e1c37360d0c",
+      "acl": []
+    },
     "check_recovery_approver()": {
       "owner": "OWNER",
       "securityDefiner": false,
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
-      "bodyHash": "4eb6df5ff1ab19b5a1f50f35da10f6e0",
+      "bodyHash": "91c6900c24540f285200e54387ed00da",
       "acl": []
     },
     "check_recovery_completion()": {
@@ -695,7 +718,16 @@
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
-      "bodyHash": "48457d0adcdda24041d97262d641bb1e",
+      "bodyHash": "c5fc969a076c59267734aa81e8e5dc43",
+      "acl": []
+    },
+    "check_recovery_open()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "d6f58b8d78ef404562065417e26b393f",
       "acl": []
     },
     "check_session_matches_verification()": {
@@ -1033,8 +1065,10 @@
     "moderation_events.moderation_events_append_only | O | CREATE TRIGGER moderation_events_append_only BEFORE DELETE OR UPDATE ON public.moderation_events FOR EACH ROW EXECUTE FUNCTION forbid_modification()",
     "moderation_events.moderation_events_consume_change | O | CREATE TRIGGER moderation_events_consume_change BEFORE INSERT ON public.moderation_events FOR EACH ROW WHEN (((new.community_id IS NOT NULL) AND (new.action = ANY (ARRAY['approve'::text, 'reject'::text, 'suspend'::text, 'restore'::text, 'archive'::text, 'reclassify_age'::text])))) EXECUTE FUNCTION moderation_events_consume_change()",
     "moderation_events.moderation_events_no_truncate | O | CREATE TRIGGER moderation_events_no_truncate BEFORE TRUNCATE ON public.moderation_events FOR EACH STATEMENT EXECUTE FUNCTION forbid_modification()",
+    "operator_identities.operator_identities_guarded | O | CREATE TRIGGER operator_identities_guarded BEFORE DELETE OR UPDATE ON public.operator_identities FOR EACH ROW EXECUTE FUNCTION check_operator_identity_change()",
     "recovery_approvals.recovery_approvals_checked | O | CREATE TRIGGER recovery_approvals_checked BEFORE INSERT ON public.recovery_approvals FOR EACH ROW EXECUTE FUNCTION check_recovery_approver()",
     "recovery_requests.recovery_requests_checked | O | CREATE TRIGGER recovery_requests_checked BEFORE UPDATE ON public.recovery_requests FOR EACH ROW EXECUTE FUNCTION check_recovery_completion()",
+    "recovery_requests.recovery_requests_open | O | CREATE TRIGGER recovery_requests_open BEFORE INSERT ON public.recovery_requests FOR EACH ROW EXECUTE FUNCTION check_recovery_open()",
     "reports.reports_assign_legal_hold | O | CREATE TRIGGER reports_assign_legal_hold BEFORE INSERT ON public.reports FOR EACH ROW EXECUTE FUNCTION reports_assign_legal_hold()",
     "reports.reports_born_open | O | CREATE TRIGGER reports_born_open BEFORE INSERT ON public.reports FOR EACH ROW EXECUTE FUNCTION reports_born_open()",
     "reports.reports_guard_update | O | CREATE TRIGGER reports_guard_update BEFORE UPDATE ON public.reports FOR EACH ROW EXECUTE FUNCTION reports_guard_update()",
@@ -1128,17 +1162,28 @@
     "moderation_events.moderation_events_pkey | PRIMARY KEY (id)",
     "moderation_events.moderation_events_reason_valid | CHECK (((reason_code IS NULL) OR (reason_code = ANY (ARRAY['policy_violation'::text, 'adult_content'::text, 'illegal_content'::text, 'spam'::text, 'duplicate'::text, 'invalid_link'::text, 'inactive'::text, 'owner_request'::text, 'other'::text]))))",
     "moderation_events.moderation_events_values_length | CHECK ((((from_value IS NULL) OR (char_length(from_value) <= 120)) AND ((to_value IS NULL) OR (char_length(to_value) <= 120))))",
+    "operator_identities.operator_identities_kind_valid | CHECK ((kind = ANY (ARRAY['responsible'::text, 'emergency_authorizer'::text])))",
+    "operator_identities.operator_identities_label_key | UNIQUE (label)",
+    "operator_identities.operator_identities_label_length | CHECK (((length(label) >= 1) AND (length(label) <= 50)))",
+    "operator_identities.operator_identities_pkey | PRIMARY KEY (id)",
+    "operator_identities.operator_identities_proof_key | UNIQUE (proof_hash)",
+    "operator_identities.operator_identities_proof_length | CHECK ((length(proof_hash) = 32))",
     "recovery_approvals.recovery_approvals_approver_user_id_fkey | FOREIGN KEY (approver_user_id) REFERENCES users(id) ON DELETE RESTRICT",
-    "recovery_approvals.recovery_approvals_attested_length | CHECK (((length(attested_by) >= 1) AND (length(attested_by) <= 100)))",
     "recovery_approvals.recovery_approvals_pkey | PRIMARY KEY (request_id, approver_user_id)",
+    "recovery_approvals.recovery_approvals_proof_not_stored | CHECK ((validator_proof IS NULL))",
     "recovery_approvals.recovery_approvals_request_id_fkey | FOREIGN KEY (request_id) REFERENCES recovery_requests(id) ON DELETE RESTRICT",
+    "recovery_approvals.recovery_approvals_validated_by_fkey | FOREIGN KEY (validated_by) REFERENCES operator_identities(id) ON DELETE RESTRICT",
     "recovery_codes.recovery_codes_hash_key | UNIQUE (code_hash)",
     "recovery_codes.recovery_codes_hash_length | CHECK ((length(code_hash) = 32))",
     "recovery_codes.recovery_codes_pkey | PRIMARY KEY (id)",
     "recovery_codes.recovery_codes_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT",
     "recovery_requests.recovery_requests_cancelled_by_fkey | FOREIGN KEY (cancelled_by) REFERENCES users(id) ON DELETE RESTRICT",
+    "recovery_requests.recovery_requests_emergency_authorized | CHECK ((emergency = (emergency_authorized_by IS NOT NULL)))",
+    "recovery_requests.recovery_requests_emergency_authorized_by_fkey | FOREIGN KEY (emergency_authorized_by) REFERENCES operator_identities(id) ON DELETE RESTRICT",
     "recovery_requests.recovery_requests_not_both | CHECK (((cancelled_at IS NULL) OR (completed_at IS NULL)))",
+    "recovery_requests.recovery_requests_opened_by_fkey | FOREIGN KEY (opened_by) REFERENCES operator_identities(id) ON DELETE RESTRICT",
     "recovery_requests.recovery_requests_pkey | PRIMARY KEY (id)",
+    "recovery_requests.recovery_requests_proofs_not_stored | CHECK (((opener_proof IS NULL) AND (authorizer_proof IS NULL)))",
     "recovery_requests.recovery_requests_security_delay | CHECK ((not_before >= (opened_at + '24:00:00'::interval)))",
     "recovery_requests.recovery_requests_subject_user_id_fkey | FOREIGN KEY (subject_user_id) REFERENCES users(id) ON DELETE RESTRICT",
     "reports.reports_community_id_communities_id_fk | FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE RESTRICT",

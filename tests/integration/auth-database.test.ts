@@ -1,4 +1,6 @@
 import { randomBytes } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
 import { runMigrations } from "../../src/db/migrate.ts";
@@ -9,8 +11,16 @@ import {
   cancelRecovery,
   completeRecovery,
   openRecovery,
+  registerOperator,
+  revokeOperator,
+  type OperatorKind,
+  type OperatorProof,
 } from "../../src/auth/operator.ts";
-import { createDisposableDatabase, type DisposableDatabase } from "./helpers.ts";
+import {
+  ageRecoveryRequestForTest,
+  createDisposableDatabase,
+  type DisposableDatabase,
+} from "./helpers.ts";
 import { canCreateRoles, createLoginRole, type LoginRole } from "./roles-kit.ts";
 
 // Stage S2 at the database level, with REAL PostgreSQL logins: the web application role, the public
@@ -530,29 +540,6 @@ describe("table integrity (owner connection)", () => {
         shape,
       ).toBe("23514");
     }
-  });
-
-  it("a recovery cannot be approved by its own subject, nor opened without the 24-hour delay", async (context) => {
-    if (!enabled) return context.skip();
-    const subject = await makeUser();
-    expect(
-      await code(
-        owner(),
-        "INSERT INTO recovery_requests (subject_user_id, opened_by, not_before) VALUES ($1, 'op', now() + interval '1 hour')",
-        [subject.userId],
-      ),
-    ).toBe("23514");
-    const request = await one(
-      "INSERT INTO recovery_requests (subject_user_id, opened_by, not_before) VALUES ($1, 'op', now() + interval '24 hours') RETURNING id",
-      [subject.userId],
-    );
-    expect(
-      await code(
-        owner(),
-        "INSERT INTO recovery_approvals (request_id, approver_user_id, attested_by) VALUES ($1, $2, 'x')",
-        [request.id, subject.userId],
-      ),
-    ).toBe("23514");
   });
 });
 
@@ -1236,7 +1223,14 @@ describe("enrollment and activation", () => {
 });
 
 describe("administrator recovery is operator-only: nothing but the owner can approve or complete it", () => {
-  async function scenario() {
+  let operatorSeq = 0;
+  async function makeOperator(kind: OperatorKind = "responsible"): Promise<OperatorProof> {
+    const created = await registerOperator(owner(), `op-${unique()}-${operatorSeq++}`, kind);
+    return { id: created.operatorId, token: created.token };
+  }
+  /** Simulates elapsed time through the guarded test fixture (no ordinary UPDATE of the protected columns). */
+  const age = (request: number) => ageRecoveryRequestForTest(owner(), request);
+  async function scenario(emergency = false) {
     const subject = await makeUser();
     await makeTotp(subject.userId);
     await owner().query("INSERT INTO recovery_codes (user_id, code_hash) VALUES ($1, $2)", [
@@ -1251,19 +1245,41 @@ describe("administrator recovery is operator-only: nothing but the owner can app
     const b = await makeUser();
     const sessionA = await makeSession(a.userId, { aal: 2, reauthenticatedMinutesAgo: 0 });
     const sessionB = await makeSession(b.userId, { aal: 2, reauthenticatedMinutesAgo: 0 });
-    const request = await openRecovery(owner(), subject.userId, "operator");
-    const elapse = () =>
-      owner().query(
-        "UPDATE recovery_requests SET opened_at = now() - interval '3 days', not_before = now() - interval '2 days' WHERE id = $1",
-        [request],
-      );
-    return { subject, subjectSession, a, b, sessionA, sessionB, request, elapse };
+    const opener = await makeOperator();
+    const v1 = await makeOperator();
+    const v2 = await makeOperator();
+    const authorizer = await makeOperator("emergency_authorizer");
+    const request = await openRecovery(
+      owner(),
+      subject.userId,
+      opener,
+      emergency ? authorizer : undefined,
+    );
+    return {
+      subject,
+      subjectSession,
+      a,
+      b,
+      sessionA,
+      sessionB,
+      opener,
+      v1,
+      v2,
+      authorizer,
+      request,
+    };
   }
+  /** Raw INSERT of an approval, to observe the database's own refusal (SQLSTATE). */
+  const rawApprove = (request: number, approver: number, validator: number, proof: string | null) =>
+    code(
+      owner(),
+      "INSERT INTO recovery_approvals (request_id, approver_user_id, validated_by, validator_proof) VALUES ($1, $2, $3, $4)",
+      [request, approver, validator, proof === null ? null : Buffer.from(proof)],
+    );
 
   it("two ordinary users with level-2 sessions cannot approve or complete: no role has a function or a privilege for it", async (context) => {
     if (!enabled) return context.skip();
     const s = await scenario();
-    // The functions that used to exist are gone, so a compromised verifier or application has no entry point.
     for (const name of [
       "auth_verifier_approve_recovery(bytea, bigint)",
       "auth_verifier_cancel_recovery(bytea, bigint)",
@@ -1276,29 +1292,26 @@ describe("administrator recovery is operator-only: nothing but the owner can app
     }
     const statements: [string, unknown[]][] = [
       [
-        "INSERT INTO recovery_approvals (request_id, approver_user_id, attested_by) VALUES ($1, $2, 'x')",
-        [s.request, s.a.userId],
-      ],
-      [
-        "INSERT INTO recovery_approvals (request_id, approver_user_id, attested_by) VALUES ($1, $2, 'x')",
-        [s.request, s.b.userId],
+        "INSERT INTO recovery_approvals (request_id, approver_user_id, validated_by) VALUES ($1, $2, $3)",
+        [s.request, s.a.userId, s.v1.id],
       ],
       ["UPDATE recovery_requests SET completed_at = now() WHERE id = $1", [s.request]],
       ["UPDATE recovery_requests SET not_before = now() WHERE id = $1", [s.request]],
-      [
-        "INSERT INTO recovery_requests (subject_user_id, opened_by, not_before) VALUES ($1, 'x', now() + interval '24 hours')",
-        [s.subject.userId],
-      ],
       ["SELECT * FROM recovery_approvals", []],
       ["SELECT * FROM recovery_requests", []],
+      ["SELECT * FROM operator_identities", []],
+      [
+        "INSERT INTO operator_identities (label, kind, proof_hash) VALUES ('x', 'responsible', $1)",
+        [randomBytes(32)],
+      ],
+      ["UPDATE operator_identities SET revoked_at = NULL", []],
     ];
     for (const login of [verifierLogin, adminLogin, publicLogin, plainLogin]) {
       for (const [sql, params] of statements) {
         expect(["42501", "42P01"], sql).toContain(await code(login.pool, sql, params));
       }
     }
-    // Not even the owner of every auth_* function can reach them: the definer has no privilege on them.
-    for (const table of ["recovery_requests", "recovery_approvals"]) {
+    for (const table of ["recovery_requests", "recovery_approvals", "operator_identities"]) {
       for (const privilege of [
         "SELECT",
         "INSERT",
@@ -1308,18 +1321,20 @@ describe("administrator recovery is operator-only: nothing but the owner can app
         "REFERENCES",
         "TRIGGER",
       ]) {
-        expect(
-          (
-            await one("SELECT has_table_privilege('megagrupos_definer', $1, $2) AS ok", [
-              table,
-              privilege,
-            ])
-          ).ok,
-          `${table} ${privilege}`,
-        ).toBe(false);
+        for (const role of [
+          "megagrupos_definer",
+          "megagrupos_auth_verifier",
+          "megagrupos_app_admin",
+          "megagrupos_app_public",
+        ]) {
+          expect(
+            (await one("SELECT has_table_privilege($1, $2, $3) AS ok", [role, table, privilege]))
+              .ok,
+            `${role} ${table} ${privilege}`,
+          ).toBe(false);
+        }
       }
     }
-    // Nothing changed.
     expect(
       Number(
         (
@@ -1329,17 +1344,13 @@ describe("administrator recovery is operator-only: nothing but the owner can app
         ).n,
       ),
     ).toBe(0);
-    expect(
-      (await one("SELECT completed_at FROM recovery_requests WHERE id = $1", [s.request]))
-        .completed_at,
-    ).toBeNull();
     expect(await validate(s.subjectSession.token)).toHaveLength(1);
   });
 
   it("a compromised verifier cannot complete a recovery on its own, even by elevating itself", async (context) => {
     if (!enabled) return context.skip();
     const s = await scenario();
-    await s.elapse();
+    await age(s.request);
     for (const sql of [
       "SET ROLE megagrupos_definer",
       "SET ROLE megagrupos_migrator",
@@ -1349,8 +1360,9 @@ describe("administrator recovery is operator-only: nothing but the owner can app
       "SELECT auth_record_event('recovery_completed', 1, NULL, NULL, '{}'::jsonb)",
       "SELECT auth_resolve_session('\\x00'::bytea, 2::smallint, 600, true, false)",
     ]) {
-      const result = await code(verifierLogin.pool, sql);
-      expect(["42501", "42883", "22023", "3F000"], sql).toContain(result);
+      expect(["42501", "42883", "22023", "3F000"], sql).toContain(
+        await code(verifierLogin.pool, sql),
+      );
     }
     expect(
       await code(verifierLogin.pool, "UPDATE recovery_requests SET completed_at = now()"),
@@ -1368,64 +1380,206 @@ describe("administrator recovery is operator-only: nothing but the owner can app
     expect(await validate(s.subjectSession.token)).toHaveLength(1);
   });
 
-  it("the database refuses the subject, an inactive user, a closed request and a duplicate, even from the owner", async (context) => {
+  it("identities are controlled data: unauthenticated, wrong-kind, revoked and unknown validators are refused", async (context) => {
     if (!enabled) return context.skip();
     const s = await scenario();
-    const insert = (userId: number, request = s.request) =>
-      code(
+    expect(await rawApprove(s.request, s.a.userId, s.v1.id, null)).toBe("23514");
+    expect(await rawApprove(s.request, s.a.userId, s.v1.id, "free text: operator-1")).toBe("23514");
+    expect(await rawApprove(s.request, s.a.userId, s.v1.id, s.v2.token)).toBe("23514"); // someone else's token
+    expect(await rawApprove(s.request, s.a.userId, s.authorizer.id, s.authorizer.token)).toBe(
+      "23514",
+    ); // an authorizer is not a validator
+    expect(await rawApprove(s.request, s.a.userId, 999999, s.v1.token)).toBe("23514");
+    const revoked = await makeOperator();
+    await revokeOperator(owner(), revoked.id);
+    expect(await rawApprove(s.request, s.a.userId, revoked.id, revoked.token)).toBe("23514");
+    // The proof is never stored, and the stored hash is not the token.
+    expect(await rawApprove(s.request, s.a.userId, s.v1.id, s.v1.token)).toBeNull();
+    const stored = await one(
+      "SELECT validator_proof, validated_by FROM recovery_approvals WHERE request_id = $1",
+      [s.request],
+    );
+    expect(stored.validator_proof).toBeNull();
+    expect(Number(stored.validated_by)).toBe(s.v1.id);
+    const dump = JSON.stringify(
+      await rows(
         owner(),
-        "INSERT INTO recovery_approvals (request_id, approver_user_id, attested_by) VALUES ($1, $2, 'op')",
-        [request, userId],
-      );
-    expect(await insert(s.subject.userId)).toBe("23514");
-    const invited = await makeUser("invited");
-    expect(await insert(invited.userId)).toBe("23514");
-    expect(await insert(s.a.userId)).toBeNull();
-    expect(await insert(s.a.userId)).toBe("23505");
+        "SELECT o::text AS t FROM operator_identities o UNION ALL SELECT r::text FROM recovery_requests r UNION ALL SELECT a::text FROM recovery_approvals a",
+      ),
+    );
+    for (const operator of [s.v1, s.v2, s.opener, s.authorizer]) {
+      expect(dump).not.toContain(operator.token);
+    }
+    // The opener must be authenticated too.
     expect(
       await code(
         owner(),
-        "INSERT INTO recovery_approvals (request_id, approver_user_id, attested_by) VALUES ($1, $2, '')",
-        [s.request, s.b.userId],
+        "INSERT INTO recovery_requests (subject_user_id, opened_by, opener_proof, not_before) VALUES ($1, $2, $3, now() + interval '24 hours')",
+        [s.a.userId, s.opener.id, Buffer.from("not the token")],
       ),
     ).toBe("23514");
-    await cancelRecovery(owner(), s.request, "test");
-    expect(await insert(s.b.userId)).toBe("23514");
+    await expect(
+      openRecovery(owner(), s.a.userId, { id: s.v1.id, token: s.opener.token }),
+    ).rejects.toThrow();
+    await expect(
+      openRecovery(owner(), s.a.userId, { id: s.authorizer.id, token: s.authorizer.token }),
+    ).rejects.toThrow(); // an authorizer cannot open
   });
 
-  it("completion needs the delay and two distinct active approvers other than the subject (trigger, not just code)", async (context) => {
+  it("the normal procedure refuses non-independent validations: one person cannot validate both approvers, nor the opener either", async (context) => {
     if (!enabled) return context.skip();
     const s = await scenario();
-    const complete = () =>
-      code(owner(), "UPDATE recovery_requests SET completed_at = now() WHERE id = $1", [s.request]);
-    await approveRecovery(owner(), s.request, s.a.userId, "operator");
-    expect(await complete()).toBe("23514"); // delay
-    await s.elapse();
-    expect(await complete()).toBe("23514"); // one approver
-    await approveRecovery(owner(), s.request, s.b.userId, "operator");
-    await owner().query("UPDATE users SET state = 'disabled', disabled_at = now() WHERE id = $1", [
-      s.b.userId,
-    ]);
-    expect(await complete()).toBe("23514"); // a disabled approver no longer counts
-    await expect(completeRecovery(owner(), s.request, "operator")).rejects.toThrow();
-    // Nothing was revoked by the failed attempts (the whole transaction rolled back).
-    expect(await validate(s.subjectSession.token)).toHaveLength(1);
-    expect((await one("SELECT state FROM users WHERE id = $1", [s.subject.userId])).state).toBe(
-      "active",
-    );
+    expect(await rawApprove(s.request, s.a.userId, s.opener.id, s.opener.token)).toBe("23514"); // opener
+    expect(await rawApprove(s.request, s.a.userId, s.v1.id, s.v1.token)).toBeNull();
+    expect(await rawApprove(s.request, s.b.userId, s.v1.id, s.v1.token)).toBe("23514"); // same validator again
+    await expect(approveRecovery(owner(), s.request, s.b.userId, s.v1)).rejects.toThrow();
+    // Nothing from the refused attempts was kept, in the table or in the audit trail.
     expect(
-      (await one("SELECT completed_at FROM recovery_requests WHERE id = $1", [s.request]))
-        .completed_at,
-    ).toBeNull();
+      Number(
+        (
+          await one("SELECT count(*) AS n FROM recovery_approvals WHERE request_id = $1", [
+            s.request,
+          ])
+        ).n,
+      ),
+    ).toBe(1);
+    await approveRecovery(owner(), s.request, s.b.userId, s.v2);
+    await age(s.request);
+    await expect(completeRecovery(owner(), s.request, "operator")).resolves.toBeDefined();
   });
 
-  it("a legitimate recovery keeps every guarantee: two approvals, delay, total revocation, one-use enrollment, audit trail", async (context) => {
+  it("completion checks independence again: a validator revoked after approving leaves too few independent validations", async (context) => {
     if (!enabled) return context.skip();
     const s = await scenario();
-    await approveRecovery(owner(), s.request, s.a.userId, "operator-1");
-    await approveRecovery(owner(), s.request, s.b.userId, "operator-1");
-    await expect(completeRecovery(owner(), s.request, "operator")).rejects.toThrow(); // delay
-    await s.elapse();
+    await approveRecovery(owner(), s.request, s.a.userId, s.v1);
+    await approveRecovery(owner(), s.request, s.b.userId, s.v2);
+    await age(s.request);
+    await revokeOperator(owner(), s.v2.id);
+    expect(
+      await code(owner(), "UPDATE recovery_requests SET completed_at = now() WHERE id = $1", [
+        s.request,
+      ]),
+    ).toBe("23514");
+    await expect(completeRecovery(owner(), s.request, "operator")).rejects.toThrow();
+    expect(await validate(s.subjectSession.token)).toHaveLength(1);
+  });
+
+  it("the emergency procedure needs a specific authorization, is flagged, and is the only way one person validates both approvers", async (context) => {
+    if (!enabled) return context.skip();
+    const subject = await makeUser();
+    const opener = await makeOperator();
+    const authorizer = await makeOperator("emergency_authorizer");
+    // Without, with a wrong, or with the wrong kind of authorization: refused.
+    await expect(
+      openRecovery(owner(), subject.userId, opener, { id: authorizer.id, token: "nope" }),
+    ).rejects.toThrow();
+    await expect(openRecovery(owner(), subject.userId, opener, opener)).rejects.toThrow();
+    expect(
+      await code(
+        owner(),
+        "INSERT INTO recovery_requests (subject_user_id, opened_by, opener_proof, emergency, not_before) VALUES ($1, $2, $3, true, now() + interval '24 hours')",
+        [subject.userId, opener.id, Buffer.from(opener.token)],
+      ),
+    ).toBe("23514");
+    expect(
+      await code(
+        owner(),
+        "INSERT INTO recovery_requests (subject_user_id, opened_by, opener_proof, emergency, emergency_authorized_by, authorizer_proof, not_before) VALUES ($1, $2, $3, false, $4, $5, now() + interval '24 hours')",
+        [
+          subject.userId,
+          opener.id,
+          Buffer.from(opener.token),
+          authorizer.id,
+          Buffer.from(authorizer.token),
+        ],
+      ),
+    ).toBe("23514");
+    const request = await openRecovery(owner(), subject.userId, opener, authorizer);
+    const flagged = await one(
+      "SELECT emergency, emergency_authorized_by FROM recovery_requests WHERE id = $1",
+      [request],
+    );
+    expect(flagged.emergency).toBe(true);
+    expect(Number(flagged.emergency_authorized_by)).toBe(authorizer.id);
+    const a = await makeUser();
+    const b = await makeUser();
+    await approveRecovery(owner(), request, a.userId, opener); // even the opener, only here
+    await approveRecovery(owner(), request, b.userId, opener);
+    // The 24-hour delay and two distinct approver users still apply.
+    await expect(completeRecovery(owner(), request, "operator")).rejects.toThrow();
+    await age(request);
+    await expect(completeRecovery(owner(), request, "operator")).resolves.toBeDefined();
+    const events = await rows(
+      owner(),
+      "SELECT detail FROM auth_events WHERE kind = 'recovery_opened' AND user_id = $1",
+      [subject.userId],
+    );
+    expect(events[0]!.detail.emergency).toBe(true);
+  });
+
+  it("the database refuses the subject, an inactive user, a closed request and a duplicate, even from the owner", async (context) => {
+    if (!enabled) return context.skip();
+    const s = await scenario();
+    expect(await rawApprove(s.request, s.subject.userId, s.v1.id, s.v1.token)).toBe("23514");
+    const invited = await makeUser("invited");
+    expect(await rawApprove(s.request, invited.userId, s.v1.id, s.v1.token)).toBe("23514");
+    expect(await rawApprove(s.request, s.a.userId, s.v1.id, s.v1.token)).toBeNull();
+    expect(await rawApprove(s.request, s.a.userId, s.v2.id, s.v2.token)).toBe("23505");
+    await cancelRecovery(owner(), s.request, "test");
+    expect(await rawApprove(s.request, s.b.userId, s.v2.id, s.v2.token)).toBe("23514");
+  });
+
+  it("the 24-hour window is fixed in PostgreSQL: it cannot be backdated at creation nor edited afterwards, not even by the owner", async (context) => {
+    if (!enabled) return context.skip();
+    const s = await scenario();
+    for (const sql of [
+      "UPDATE recovery_requests SET opened_at = now() - interval '3 days' WHERE id = $1",
+      "UPDATE recovery_requests SET not_before = now() WHERE id = $1",
+      "UPDATE recovery_requests SET not_before = not_before + interval '1 day' WHERE id = $1",
+      "UPDATE recovery_requests SET opened_at = now() - interval '3 days', not_before = now() - interval '2 days' WHERE id = $1",
+      "UPDATE recovery_requests SET subject_user_id = " + s.a.userId + " WHERE id = $1",
+      "UPDATE recovery_requests SET opened_by = " + s.v1.id + " WHERE id = $1",
+      "UPDATE recovery_requests SET emergency = true WHERE id = $1",
+    ]) {
+      expect(await code(owner(), sql, [s.request]), sql).toBe("23514");
+    }
+    const backdated = await code(
+      owner(),
+      "INSERT INTO recovery_requests (subject_user_id, opened_by, opener_proof, opened_at, not_before) VALUES ($1, $2, $3, now() - interval '3 days', now() - interval '2 days')",
+      [s.a.userId, s.opener.id, Buffer.from(s.opener.token)],
+    );
+    expect(backdated).toBe("23514");
+    expect(
+      await code(
+        owner(),
+        "INSERT INTO recovery_requests (subject_user_id, opened_by, opener_proof, not_before) VALUES ($1, $2, $3, now() + interval '1 hour')",
+        [s.a.userId, s.opener.id, Buffer.from(s.opener.token)],
+      ),
+    ).toBe("23514");
+    const row = await one("SELECT opened_at, not_before FROM recovery_requests WHERE id = $1", [
+      s.request,
+    ]);
+    expect(
+      new Date(row.not_before).getTime() - new Date(row.opened_at).getTime(),
+    ).toBeGreaterThanOrEqual(24 * 3600 * 1000);
+    // Before the delay, completion is refused even with two valid, independent approvals.
+    await approveRecovery(owner(), s.request, s.a.userId, s.v1);
+    await approveRecovery(owner(), s.request, s.b.userId, s.v2);
+    expect(
+      await code(owner(), "UPDATE recovery_requests SET completed_at = now() WHERE id = $1", [
+        s.request,
+      ]),
+    ).toBe("23514");
+    await expect(completeRecovery(owner(), s.request, "operator")).rejects.toThrow();
+    expect(await validate(s.subjectSession.token)).toHaveLength(1);
+  });
+
+  it("a legitimate recovery keeps every guarantee: independent validators, delay, total revocation, one-use enrollment, audit trail", async (context) => {
+    if (!enabled) return context.skip();
+    const s = await scenario();
+    await approveRecovery(owner(), s.request, s.a.userId, s.v1);
+    await approveRecovery(owner(), s.request, s.b.userId, s.v2);
+    await age(s.request);
     const { invitationToken } = await completeRecovery(owner(), s.request, "operator");
     expect(await validate(s.subjectSession.token)).toHaveLength(0);
     expect((await one("SELECT state FROM users WHERE id = $1", [s.subject.userId])).state).toBe(
@@ -1449,24 +1603,26 @@ describe("administrator recovery is operator-only: nothing but the owner can app
         table,
       ).toBe(0);
     }
-    // The approvers are untouched, and the audit trail shows the completion and the mass revocation.
     expect(await validate(s.sessionA.token)).toHaveLength(1);
     const kinds = (
       await rows(owner(), "SELECT kind FROM auth_events WHERE user_id = $1", [s.subject.userId])
     ).map((r) => r.kind);
-    expect(kinds).toContain("recovery_completed");
-    expect(kinds).toContain("sessions_revoked_all");
-    expect(
-      JSON.stringify(
-        await rows(owner(), "SELECT detail FROM auth_events WHERE user_id = $1", [
-          s.subject.userId,
-        ]),
-      ),
-    ).not.toContain(invitationToken);
-    // Completed once; a second completion and a late cancellation are refused.
+    expect(kinds).toEqual(
+      expect.arrayContaining(["recovery_opened", "recovery_completed", "sessions_revoked_all"]),
+    );
+    const approvals = await rows(
+      owner(),
+      "SELECT detail FROM auth_events WHERE kind = 'recovery_approved' AND detail->>'request' = $1::text",
+      [s.request],
+    );
+    expect(approvals.map((r) => Number(r.detail.validated_by)).sort()).toEqual(
+      [s.v1.id, s.v2.id].sort(),
+    );
+    expect(JSON.stringify(await rows(owner(), "SELECT detail FROM auth_events"))).not.toContain(
+      invitationToken,
+    );
     await expect(completeRecovery(owner(), s.request, "operator")).rejects.toThrow();
     await expect(cancelRecovery(owner(), s.request, "late")).rejects.toThrow();
-    // The invitation works once and gives only a limited (level-1) session.
     const limited = generateToken();
     expect(
       (
@@ -1490,12 +1646,12 @@ describe("administrator recovery is operator-only: nothing but the owner can app
     );
   });
 
-  it("a cancelled recovery cannot be completed, and a completed one cannot be edited", async (context) => {
+  it("a cancelled recovery cannot be completed, a completed one cannot be edited, and operator identities can only be revoked", async (context) => {
     if (!enabled) return context.skip();
     const s = await scenario();
-    await approveRecovery(owner(), s.request, s.a.userId, "operator");
-    await approveRecovery(owner(), s.request, s.b.userId, "operator");
-    await s.elapse();
+    await approveRecovery(owner(), s.request, s.a.userId, s.v1);
+    await approveRecovery(owner(), s.request, s.b.userId, s.v2);
+    await age(s.request);
     await cancelRecovery(owner(), s.request, "mistake");
     await expect(completeRecovery(owner(), s.request, "operator")).rejects.toThrow();
     expect(
@@ -1506,9 +1662,9 @@ describe("administrator recovery is operator-only: nothing but the owner can app
       ),
     ).toBe("23514");
     const other = await scenario();
-    await approveRecovery(owner(), other.request, other.a.userId, "operator");
-    await approveRecovery(owner(), other.request, other.b.userId, "operator");
-    await other.elapse();
+    await approveRecovery(owner(), other.request, other.a.userId, other.v1);
+    await approveRecovery(owner(), other.request, other.b.userId, other.v2);
+    await age(other.request);
     await completeRecovery(owner(), other.request, "operator");
     expect(
       await code(
@@ -1517,19 +1673,172 @@ describe("administrator recovery is operator-only: nothing but the owner can app
         [other.request],
       ),
     ).toBe("23514");
+    for (const sql of [
+      "UPDATE operator_identities SET label = 'renamed' WHERE id = $1",
+      "UPDATE operator_identities SET kind = 'emergency_authorizer' WHERE id = $1",
+      "UPDATE operator_identities SET proof_hash = decode(repeat('ab', 32), 'hex') WHERE id = $1",
+      "DELETE FROM operator_identities WHERE id = $1",
+    ]) {
+      expect(await code(owner(), sql, [s.v1.id]), sql).toBe("23514");
+    }
+    await revokeOperator(owner(), s.v1.id);
+    expect(
+      await code(owner(), "UPDATE operator_identities SET revoked_at = NULL WHERE id = $1", [
+        s.v1.id,
+      ]),
+    ).toBe("23514");
+    await expect(revokeOperator(owner(), s.v1.id)).rejects.toThrow();
+  });
+
+  it("the emergency procedure cannot bypass what the normal one guarantees", async (context) => {
+    if (!enabled) return context.skip();
+    const s = await scenario(true);
+    // Still needs two distinct, active approver users who are not the subject.
+    expect(await rawApprove(s.request, s.subject.userId, s.v1.id, s.v1.token)).toBe("23514");
+    const invited = await makeUser("invited");
+    expect(await rawApprove(s.request, invited.userId, s.v1.id, s.v1.token)).toBe("23514");
+    // The validators are still authenticated registered identities; the authorizer cannot validate.
+    expect(await rawApprove(s.request, s.a.userId, s.authorizer.id, s.authorizer.token)).toBe(
+      "23514",
+    );
+    expect(await rawApprove(s.request, s.a.userId, s.v1.id, "free text")).toBe("23514");
+    await approveRecovery(owner(), s.request, s.a.userId, s.v1);
+    await age(s.request);
+    // One approver is not enough, even in an emergency and after the delay.
+    expect(
+      await code(owner(), "UPDATE recovery_requests SET completed_at = now() WHERE id = $1", [
+        s.request,
+      ]),
+    ).toBe("23514");
+    await approveRecovery(owner(), s.request, s.b.userId, s.v1);
+    // A revoked validator no longer counts in an emergency either.
+    await revokeOperator(owner(), s.v1.id);
+    expect(
+      await code(owner(), "UPDATE recovery_requests SET completed_at = now() WHERE id = $1", [
+        s.request,
+      ]),
+    ).toBe("23514");
+    // The flag, window and authorizer cannot be edited to turn a normal request into an emergency one.
+    const normal = await scenario(false);
+    for (const sql of [
+      "UPDATE recovery_requests SET emergency = true, emergency_authorized_by = " +
+        s.authorizer.id +
+        " WHERE id = $1",
+      "UPDATE recovery_requests SET emergency_authorized_by = " +
+        s.authorizer.id +
+        " WHERE id = $1",
+    ]) {
+      expect(["23514"], sql).toContain(await code(owner(), sql, [normal.request]));
+    }
+    // Its delay is the same 24 hours as the normal one's.
+    const windows = await rows(
+      owner(),
+      "SELECT not_before - opened_at AS w FROM recovery_requests WHERE id = ANY($1::bigint[])",
+      [[s.request, normal.request]],
+    );
+    for (const row of windows) expect(row.w.days ?? 0).toBeGreaterThanOrEqual(1);
+    // A revoked authorizer cannot open an emergency request.
+    const authorizer = await makeOperator("emergency_authorizer");
+    await revokeOperator(owner(), authorizer.id);
+    await expect(openRecovery(owner(), s.a.userId, s.opener, authorizer)).rejects.toThrow();
+  });
+
+  it("proof tokens never appear in error messages, the audit trail, any table or the operator process output", async (context) => {
+    if (!enabled) return context.skip();
+    const s = await scenario(true);
+    const tokens = [s.opener.token, s.v1.token, s.v2.token, s.authorizer.token];
+    const messages: string[] = [];
+    const attempt = async (run: () => Promise<unknown>) => {
+      try {
+        await run();
+      } catch (error) {
+        messages.push(String((error as Error).message), JSON.stringify(error));
+      }
+    };
+    await attempt(() =>
+      approveRecovery(owner(), s.request, s.a.userId, { id: s.v2.id, token: s.v1.token }),
+    );
+    await attempt(() => approveRecovery(owner(), s.request, s.subject.userId, s.v1));
+    await attempt(() => openRecovery(owner(), s.a.userId, { id: s.opener.id, token: s.v1.token }));
+    await attempt(() =>
+      openRecovery(owner(), s.a.userId, s.opener, { id: s.authorizer.id, token: s.v2.token }),
+    );
+    await attempt(() => completeRecovery(owner(), s.request, "operator"));
+    await approveRecovery(owner(), s.request, s.a.userId, s.v1);
+    for (const token of tokens)
+      for (const message of messages) expect(message).not.toContain(token);
+    const tables = [
+      "operator_identities",
+      "recovery_requests",
+      "recovery_approvals",
+      "auth_events",
+      "users",
+      "sessions",
+    ];
+    for (const table of tables) {
+      const dump = (
+        await one(`SELECT coalesce(string_agg(t::text, ' '), '') AS text FROM ${table} t`)
+      ).text as string;
+      for (const token of tokens) {
+        expect(dump, table).not.toContain(token);
+        expect(dump, table).not.toContain(Buffer.from(token).toString("hex"));
+      }
+    }
+    // Neither the failing attempts nor the stored rows kept any proof column value.
+    expect(
+      Number(
+        (
+          await one(
+            "SELECT count(*) AS n FROM recovery_requests WHERE opener_proof IS NOT NULL OR authorizer_proof IS NOT NULL",
+          )
+        ).n,
+      ),
+    ).toBe(0);
+    expect(
+      Number(
+        (
+          await one(
+            "SELECT count(*) AS n FROM recovery_approvals WHERE validator_proof IS NOT NULL",
+          )
+        ).n,
+      ),
+    ).toBe(0);
+  });
+
+  it("session_replication_role exists only in the guarded test fixture and in tests that prove its refusal", () => {
+    const root = process.cwd();
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) walk(path);
+        else if (
+          /\.(ts|tsx|mjs|js|sql)$/.test(entry.name) &&
+          readFileSync(path, "utf8").includes("session_replication_role")
+        ) {
+          offenders.push(path.slice(root.length + 1).replaceAll("\\", "/"));
+        }
+      }
+    };
+    for (const dir of ["src", "scripts", "drizzle"]) walk(join(root, dir));
+    expect(offenders).toEqual([]);
   });
 
   it("the operator and the verifier keep separate credentials: no table or function gives one the other's power", async (context) => {
     if (!enabled) return context.skip();
-    // The verifier has no privilege on any table, so it cannot act as the operator; and the operator
-    // process refuses to start holding any of the verifier's secrets.
     expect(await code(verifierLogin.pool, "SELECT * FROM users")).toBe("42501");
     expect(() => assertOperatorEnvironment({ DATABASE_URL_AUTH_VERIFIER: "postgres://x" })).toThrow(
       /verifier/,
     );
     expect(() => assertOperatorEnvironment({ AUTH_TOTP_KEY: "00" })).toThrow(/verifier/);
     expect(() => assertOperatorEnvironment({ AUTH_CHANNEL_SECRET: "00" })).toThrow(/verifier/);
-    expect(() => assertOperatorEnvironment({ DATABASE_URL: "postgres://owner" })).not.toThrow();
+    expect(() =>
+      assertOperatorEnvironment({
+        DATABASE_URL: "postgres://owner",
+        AUTH_OPERATOR_TOKEN: "t",
+        AUTH_EMERGENCY_TOKEN: "t",
+      }),
+    ).not.toThrow();
   });
 });
 
