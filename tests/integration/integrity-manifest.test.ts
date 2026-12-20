@@ -61,7 +61,7 @@ describe("schema manifest", () => {
         ).toBe(true);
         // Closed by default; the only EXECUTE grants are the web application's two session functions and
         // the verifier's own functions. Moderation entry points and internal helpers have none.
-        const expected = /^auth_(validate_session|revoke_session)\(/.test(name)
+        const expected = /^auth_(validate_session|revoke_session|check_permission)\(/.test(name)
           ? ["megagrupos_app_admin:EXECUTE"]
           : name.startsWith("auth_verifier_")
             ? ["megagrupos_auth_verifier:EXECUTE"]

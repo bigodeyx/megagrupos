@@ -1,6 +1,13 @@
 import { loadLocalEnv, getDatabaseUrl } from "../src/db/config.ts";
 import { createPool } from "../src/db/client.ts";
 import {
+  cancelRoleGrant,
+  completeRoleGrant,
+  openRoleGrant,
+  revokeRoleAssignment,
+  validateRoleGrant,
+} from "../src/auth/role-operator.ts";
+import {
   approveRecovery,
   assertOperatorEnvironment,
   cancelRecovery,
@@ -23,6 +30,12 @@ import {
 //   auth:operator operator-revoke <operatorId>
 //   auth:operator recovery-open <userId> <operatorId> [--emergency <authorizerId>]
 //   auth:operator recovery-approve <requestId> <approverUserId> <validatorOperatorId>
+//   auth:operator role-open <userId> <role> <scope> <openerOperatorId> [days<=180]
+//   auth:operator role-validate <requestId> <validatorOperatorId>     (risky roles: two other people)
+//   auth:operator role-complete <requestId> <openerOperatorId>
+//   auth:operator role-revoke <assignmentId> <operatorId> <reason>
+//   auth:operator role-cancel <requestId>
+//   (Roles are granted and revoked ONLY here in S3; the same proof-token rules apply.)
 //   Proof tokens are read from the environment, never from arguments: AUTH_OPERATOR_TOKEN (opener or
 //   validator) and AUTH_EMERGENCY_TOKEN (emergency authorizer). Each responsible person runs their own
 //   invocation with their own token; one person cannot validate both approvers (except in the emergency
@@ -94,6 +107,40 @@ try {
       "recovery completed; every credential of the user was revoked. Enrollment token (shown once):",
     );
     console.log(result.invitationToken);
+  } else if (command === "role-open" && args[0] && args[1] && args[2] && args[3]) {
+    const token = process.env.AUTH_OPERATOR_TOKEN;
+    if (!token) throw new Error("AUTH_OPERATOR_TOKEN is not set");
+    const id = await openRoleGrant(
+      pool,
+      {
+        userId: Number(args[0]),
+        role: args[1],
+        scope: args[2],
+        days: args[4] ? Number(args[4]) : undefined,
+      },
+      { id: Number(args[3]), token },
+    );
+    console.log(`role grant request ${id} opened; it grants nothing until completed`);
+  } else if (command === "role-validate" && args[0] && args[1]) {
+    const token = process.env.AUTH_OPERATOR_TOKEN;
+    if (!token) throw new Error("AUTH_OPERATOR_TOKEN is not set");
+    await validateRoleGrant(pool, Number(args[0]), { id: Number(args[1]), token });
+    console.log("validation recorded");
+  } else if (command === "role-complete" && args[0] && args[1]) {
+    const token = process.env.AUTH_OPERATOR_TOKEN;
+    if (!token) throw new Error("AUTH_OPERATOR_TOKEN is not set");
+    const id = await completeRoleGrant(pool, Number(args[0]), { id: Number(args[1]), token });
+    console.log(
+      `role assignment ${id} created (permissions stay reserved until a later stage enables them)`,
+    );
+  } else if (command === "role-revoke" && args[0] && args[1] && args[2]) {
+    const token = process.env.AUTH_OPERATOR_TOKEN;
+    if (!token) throw new Error("AUTH_OPERATOR_TOKEN is not set");
+    await revokeRoleAssignment(pool, Number(args[0]), { id: Number(args[1]), token }, args[2]);
+    console.log("role assignment revoked");
+  } else if (command === "role-cancel" && args[0]) {
+    await cancelRoleGrant(pool, Number(args[0]));
+    console.log("role grant request cancelled");
   } else if (command === "disable" && args[0] && args[1]) {
     await disableUser(pool, Number(args[0]), args[1]);
     console.log("user disabled and every session, credential and factor revoked");

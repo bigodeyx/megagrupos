@@ -224,6 +224,13 @@ const AUTH_TABLES = [
   "recovery_requests",
   "recovery_approvals",
   "auth_events",
+  // Stage S3
+  "rbac_roles",
+  "rbac_permissions",
+  "rbac_role_permissions",
+  "rbac_role_scopes",
+  "role_grant_requests",
+  "role_grant_approvals",
 ];
 
 describe("setup", () => {
@@ -280,7 +287,9 @@ describe("who can do what (privilege matrix, real logins)", () => {
     expect(functions.length).toBeGreaterThan(20);
     const allowed = (login: LoginRole, name: string) => {
       if (login === adminLogin)
-        return ["auth_validate_session", "auth_revoke_session"].includes(name);
+        return ["auth_validate_session", "auth_revoke_session", "auth_check_permission"].includes(
+          name,
+        );
       if (login === verifierLogin) return name.startsWith("auth_verifier_");
       return false;
     };
