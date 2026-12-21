@@ -218,8 +218,13 @@ Cada fase só começa quando **todos** os critérios da anterior estão cumprido
 ## 12. Divisão em PRs da etapa de segurança (cada um com revisão independente)
 1. **S1: privilégios do banco (P3).** Papéis `app_public`, `app_admin`, `definer`; concessões; visões públicas; funções do definidor para as escritas; `db:verify-integrity` e manifesto; testes com papéis reais. *Migration aditiva; sem autenticação ainda; sem rotas.*
 2. **S2: usuários e sessões.** Tabelas `users`, `role_assignments`, `sessions`, `auth_events`; mecanismo escolhido (decisão D1); MFA; limites; testes de sessão e de CSRF. *Possivelmente nova dependência (aprovação).*
+<<<<<<< HEAD
 3. **S3: RBAC e ator tipado (P2). Implementada em PR de revisão (migration 0008, permissões todas reservadas).** `authorize`, tipo `Actor` opaco, lista de permissões de entrada, novo teste de arquitetura, serviços passam a exigir ator, testes de negação. *Sem interface pública.*
 4. **S4: autoria e cadeia de hash.** *(Proposta técnica em `docs/STAGE-5-S4-PROPOSAL.md`, em revisão; nada implementado.)* funções de moderação que validam token de sessão, usuário, papel, escopo e reautenticação dentro do banco (seção 7.2), ator derivado e nunca informado, `actor_kind`, segunda aprovação, cadeia de hash, verificação e os testes de falsificação; `legal_hold` automático (6.2.1) entra em S1.
+=======
+3. **S3: RBAC e ator tipado (P2). Concluída e integrada (PR #19, merge b2f7399; migration 0008, permissões todas reservadas).** `authorize`, tipo `Actor` opaco, lista de permissões de entrada, novo teste de arquitetura, serviços passam a exigir ator, testes de negação. *Sem interface pública.*
+4. **S4: autoria e cadeia de hash.** funções de moderação que validam token de sessão, usuário, papel, escopo e reautenticação dentro do banco (seção 7.2), ator derivado e nunca informado, `actor_kind`, segunda aprovação, cadeia de hash, verificação e os testes de falsificação; `legal_hold` automático (6.2.1) entra em S1.
+>>>>>>> origin/main
 5. **S5: área restrita mínima.** Interface administrativa mínima atrás de autenticação, somente em staging, com dados sintéticos; sem moderação pública.
 6. **S6: antiabuso e limites** para as submissões públicas.
 7. **S7: procedimentos** (restauração com `txid`, incidentes, retenção) e checklist de liberação por fase.
