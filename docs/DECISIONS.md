@@ -230,3 +230,10 @@ Decisões técnicas tomadas na implementação:
 - Migration `0008` e código na branch `feat/rbac-roles-permissions`, **em revisão** (sem merge). Implementa D5 a D9 conforme a proposta aprovada (PR #18).
 - **D10 (premissa registrada):** não houve resposta explícita; adotada a opção recomendada, serviços mantêm `Actor | null`. A S4 torna o ator obrigatório nas decisões humanas.
 - Todas as permissões nascem `reserved`: nenhum `Actor` pode ser emitido em produção ao fim da S3. Sem rota, interface, dado real, deploy ou migration persistente; Adultos (+18) continua desativado.
+
+## S3 integrada
+
+- PR #19 integrado por merge commit `b2f7399` (head verificado `9769e39`); CI da `main` verde. A migration `0008` **não foi aplicada a nenhum banco persistente**.
+- Estado ao fim da S3: catálogo de papéis e permissões imutável; nenhuma permissão habilitada (todas `reserved`); nenhum usuário, operador ou atribuição de papel real; concessão e revogação exclusivamente pelo operador; sem rotas administrativas, interface ou deploy; Adultos (+18) desativado, sem qualquer autorização adulta possível.
+- Condições antes de qualquer ativação real (somam-se às da S2): custódia dos tokens de prova dos operadores e pessoas responsáveis definidas; `db:verify-integrity` rodado após cada migration e restauração; uma permissão só é habilitada por migration revisada, junto com a operação correspondente da S4.
+- Próxima etapa: proposta técnica da S4 (autoria confiável, moderação protegida no banco e cadeia de auditoria), apenas documental, para revisão. Nada da S4 ou S5 foi iniciado.
