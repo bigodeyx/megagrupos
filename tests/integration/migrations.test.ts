@@ -96,6 +96,8 @@ describe("migrations on a disposable database", () => {
       "community_change_pending",
       "invitations",
       "login_verifications",
+      "moderation_authorizations",
+      "moderation_chain_head",
       "moderation_events",
       "operator_identities",
       "rbac_permissions",

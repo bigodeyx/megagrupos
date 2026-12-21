@@ -605,11 +605,12 @@ describe("auth_check_permission fails closed", () => {
     } finally {
       client.release(true);
     }
-    // The function source takes the window from the catalog and never from the argument.
+    // The function source takes the window from the catalog and never from the argument. Since S4
+    // (0009) the decision lives in auth_authorize_detail; auth_authorize is a thin wrapper of it.
     const source = (
       await rows(
         owner(w),
-        "SELECT prosrc FROM pg_proc WHERE oid = 'auth_authorize(bytea, text, text, integer)'::regprocedure",
+        "SELECT prosrc FROM pg_proc WHERE oid = 'auth_authorize_detail(bytea, text, text, integer)'::regprocedure",
       )
     )[0]!.prosrc as string;
     expect(source).toContain("perm.reauth_seconds");
@@ -996,7 +997,9 @@ describe("role grants: operator-only, independent, bounded, never adult", () => 
     ]) {
       expect(["23514", "23503"], sql).toContain(await code(o, sql, [assignment]));
     }
-    expect(await code(o, "TRUNCATE role_assignments")).toBe("23514");
+    // 0A000: since S4 (0009) moderation_authorizations references role_assignments, and PostgreSQL
+    // refuses TRUNCATE of a referenced table before any trigger runs; 23514 is the trigger.
+    expect(["23514", "0A000"]).toContain(await code(o, "TRUNCATE role_assignments"));
     const op = await makeOperator(w);
     await expect(
       revokeRoleAssignment(o, assignment, { id: op.id, token: "no" }, "x"),

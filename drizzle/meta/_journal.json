@@ -64,6 +64,13 @@
       "when": 1797787389713,
       "tag": "0008_rbac_roles_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797863547297,
+      "tag": "0009_s4_authorship_chain",
+      "breakpoints": true
     }
   ]
 }

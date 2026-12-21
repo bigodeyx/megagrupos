@@ -63,6 +63,7 @@ export const MANAGED_ROLES = [
   "megagrupos_app_public",
   "megagrupos_app_admin",
   "megagrupos_auth_verifier",
+  "megagrupos_chain_exporter",
 ] as const;
 
 const GRANTEE = `CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END`;
@@ -287,12 +288,14 @@ export async function checkRules(pool: Queryable): Promise<string[]> {
         "megagrupos_app_admin",
         "megagrupos_definer",
         "megagrupos_auth_verifier",
+        "megagrupos_chain_exporter",
         "megagrupos_app",
       ],
       [
         "megagrupos_app_public",
         "megagrupos_app_admin",
         "megagrupos_auth_verifier",
+        "megagrupos_chain_exporter",
         "megagrupos_app",
       ],
     ],
@@ -313,6 +316,7 @@ export async function checkRules(pool: Queryable): Promise<string[]> {
         "megagrupos_app_admin",
         "megagrupos_definer",
         "megagrupos_auth_verifier",
+        "megagrupos_chain_exporter",
         "megagrupos_app",
       ],
     ],

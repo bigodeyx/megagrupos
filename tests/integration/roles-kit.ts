@@ -11,7 +11,10 @@ import { baseDatabaseUrl } from "./helpers.ts";
  * superuser). Locally, without that right, the privilege tests are skipped; CI refuses to skip.
  */
 export type TestRoleName =
-  "megagrupos_app_public" | "megagrupos_app_admin" | "megagrupos_auth_verifier";
+  | "megagrupos_app_public"
+  | "megagrupos_app_admin"
+  | "megagrupos_auth_verifier"
+  | "megagrupos_chain_exporter";
 
 export async function canCreateRoles(admin: Pool): Promise<boolean> {
   const result = await admin.query<{ ok: boolean }>(

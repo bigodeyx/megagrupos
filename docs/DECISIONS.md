@@ -237,3 +237,8 @@ Decisões técnicas tomadas na implementação:
 - Estado ao fim da S3: catálogo de papéis e permissões imutável; nenhuma permissão habilitada (todas `reserved`); nenhum usuário, operador ou atribuição de papel real; concessão e revogação exclusivamente pelo operador; sem rotas administrativas, interface ou deploy; Adultos (+18) desativado, sem qualquer autorização adulta possível.
 - Condições antes de qualquer ativação real (somam-se às da S2): custódia dos tokens de prova dos operadores e pessoas responsáveis definidas; `db:verify-integrity` rodado após cada migration e restauração; uma permissão só é habilitada por migration revisada, junto com a operação correspondente da S4.
 - Próxima etapa: proposta técnica da S4 (autoria confiável, moderação protegida no banco e cadeia de auditoria), apenas documental, para revisão. Nada da S4 ou S5 foi iniciado.
+
+## S4 fase 0009 implementada (autoria e cadeia, só estrutura)
+
+- Migration `0009` e código na branch `feat/s4-0009-authorship-chain`, **em revisão** (sem merge). Implementa D11 (fase 0009 sem habilitar permissões), D12 (cadeia global com linha de cabeça) e D13 (âncoras externas assinadas, verificadas separadamente). D14 (segunda aprovação) fica para a 0012; D15 (autoria preservada) está coberta pelas FKs e pela preservação dos campos de autor.
+- Todas as permissões continuam `reserved`; nenhuma função de moderação, usuário, operador ou credencial real; nenhuma migration aplicada a banco persistente; Adultos continua desativado.
