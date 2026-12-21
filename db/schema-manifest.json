@@ -193,6 +193,42 @@
         "megagrupos_app_public:SELECT"
       ]
     },
+    "rbac_permissions": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_definer:SELECT"
+      ]
+    },
+    "rbac_role_permissions": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_definer:SELECT"
+      ]
+    },
+    "rbac_role_scopes": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_definer:SELECT"
+      ]
+    },
+    "rbac_roles": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_definer:SELECT"
+      ]
+    },
     "recovery_approvals": {
       "kind": "table",
       "owner": "OWNER",
@@ -253,9 +289,33 @@
       "owner": "OWNER",
       "options": [],
       "rowSecurity": false,
-      "acl": []
+      "acl": [
+        "megagrupos_definer:SELECT",
+        "megagrupos_definer:UPDATE(revoked_at)"
+      ]
     },
     "role_assignments_id_seq": {
+      "kind": "sequence",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
+    "role_grant_approvals": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
+    "role_grant_requests": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
+    "role_grant_requests_id_seq": {
       "kind": "sequence",
       "owner": "OWNER",
       "options": [],
@@ -430,6 +490,26 @@
       ],
       "bodyHash": "12f7547ebbcf17d671e997eaaff19e75",
       "acl": []
+    },
+    "auth_authorize(p_token_hash bytea, p_permission text, p_scope text, p_recent_seconds integer, OUT out_user_id bigint, OUT out_role text, OUT out_scope text, OUT out_permission text)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "7f763a8ab27c92442e8252f1dfb862cb",
+      "acl": []
+    },
+    "auth_check_permission(p_token_hash bytea, p_permission text, p_scope text, p_recent_seconds integer, OUT out_user_id bigint, OUT out_role text, OUT out_scope text, OUT out_permission text)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "907a27397863b8e5c308fbb217943e3d",
+      "acl": [
+        "megagrupos_app_admin:EXECUTE"
+      ]
     },
     "auth_is_locked(p_user bigint)": {
       "owner": "megagrupos_definer",
@@ -703,6 +783,24 @@
       "bodyHash": "0797d3add6704201396e4e1c37360d0c",
       "acl": []
     },
+    "check_rbac_permission_change()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "c6acc2e275c5c39031463cd6dbb09fac",
+      "acl": []
+    },
+    "check_rbac_role_permission()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "319efdab0469b8ed7f69422fe44354d9",
+      "acl": []
+    },
     "check_recovery_approver()": {
       "owner": "OWNER",
       "securityDefiner": false,
@@ -728,6 +826,33 @@
         "search_path=pg_catalog, public, pg_temp"
       ],
       "bodyHash": "d6f58b8d78ef404562065417e26b393f",
+      "acl": []
+    },
+    "check_role_assignment()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "d17c461901d7ced2e421bf415b863085",
+      "acl": []
+    },
+    "check_role_grant_approval()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "ebe8c068a8c646a8be254fff44543ffa",
+      "acl": []
+    },
+    "check_role_grant_request()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "b9c5fa7e78ad5fc43baa959860c56241",
       "acl": []
     },
     "check_session_matches_verification()": {
@@ -847,6 +972,24 @@
         "search_path=pg_catalog, public"
       ],
       "bodyHash": "2ae46af0bce00192b458f1a3ec26fb91",
+      "acl": []
+    },
+    "forbid_rbac_catalog_change()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "c5e18a97e7f57a673f5c74a9883042af",
+      "acl": []
+    },
+    "forbid_role_grant_approval_change()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "06081cc631a4fe007f9c3b5f5f7350db",
       "acl": []
     },
     "moderation_action_for_change(change_kind text, from_value text, to_value text)": {
@@ -1066,6 +1209,16 @@
     "moderation_events.moderation_events_consume_change | O | CREATE TRIGGER moderation_events_consume_change BEFORE INSERT ON public.moderation_events FOR EACH ROW WHEN (((new.community_id IS NOT NULL) AND (new.action = ANY (ARRAY['approve'::text, 'reject'::text, 'suspend'::text, 'restore'::text, 'archive'::text, 'reclassify_age'::text])))) EXECUTE FUNCTION moderation_events_consume_change()",
     "moderation_events.moderation_events_no_truncate | O | CREATE TRIGGER moderation_events_no_truncate BEFORE TRUNCATE ON public.moderation_events FOR EACH STATEMENT EXECUTE FUNCTION forbid_modification()",
     "operator_identities.operator_identities_guarded | O | CREATE TRIGGER operator_identities_guarded BEFORE DELETE OR UPDATE ON public.operator_identities FOR EACH ROW EXECUTE FUNCTION check_operator_identity_change()",
+    "rbac_permissions.rbac_permissions_checked | O | CREATE TRIGGER rbac_permissions_checked BEFORE INSERT OR UPDATE ON public.rbac_permissions FOR EACH ROW EXECUTE FUNCTION check_rbac_permission_change()",
+    "rbac_permissions.rbac_permissions_no_delete | O | CREATE TRIGGER rbac_permissions_no_delete BEFORE DELETE ON public.rbac_permissions FOR EACH ROW EXECUTE FUNCTION forbid_rbac_catalog_change()",
+    "rbac_permissions.rbac_permissions_no_truncate | O | CREATE TRIGGER rbac_permissions_no_truncate BEFORE TRUNCATE ON public.rbac_permissions FOR EACH STATEMENT EXECUTE FUNCTION forbid_rbac_catalog_change()",
+    "rbac_role_permissions.rbac_role_permissions_checked | O | CREATE TRIGGER rbac_role_permissions_checked BEFORE INSERT ON public.rbac_role_permissions FOR EACH ROW EXECUTE FUNCTION check_rbac_role_permission()",
+    "rbac_role_permissions.rbac_role_permissions_immutable | O | CREATE TRIGGER rbac_role_permissions_immutable BEFORE DELETE OR UPDATE ON public.rbac_role_permissions FOR EACH ROW EXECUTE FUNCTION forbid_rbac_catalog_change()",
+    "rbac_role_permissions.rbac_role_permissions_no_truncate | O | CREATE TRIGGER rbac_role_permissions_no_truncate BEFORE TRUNCATE ON public.rbac_role_permissions FOR EACH STATEMENT EXECUTE FUNCTION forbid_rbac_catalog_change()",
+    "rbac_role_scopes.rbac_role_scopes_immutable | O | CREATE TRIGGER rbac_role_scopes_immutable BEFORE DELETE OR UPDATE ON public.rbac_role_scopes FOR EACH ROW EXECUTE FUNCTION forbid_rbac_catalog_change()",
+    "rbac_role_scopes.rbac_role_scopes_no_truncate | O | CREATE TRIGGER rbac_role_scopes_no_truncate BEFORE TRUNCATE ON public.rbac_role_scopes FOR EACH STATEMENT EXECUTE FUNCTION forbid_rbac_catalog_change()",
+    "rbac_roles.rbac_roles_immutable | O | CREATE TRIGGER rbac_roles_immutable BEFORE DELETE OR UPDATE ON public.rbac_roles FOR EACH ROW EXECUTE FUNCTION forbid_rbac_catalog_change()",
+    "rbac_roles.rbac_roles_no_truncate | O | CREATE TRIGGER rbac_roles_no_truncate BEFORE TRUNCATE ON public.rbac_roles FOR EACH STATEMENT EXECUTE FUNCTION forbid_rbac_catalog_change()",
     "recovery_approvals.recovery_approvals_checked | O | CREATE TRIGGER recovery_approvals_checked BEFORE INSERT ON public.recovery_approvals FOR EACH ROW EXECUTE FUNCTION check_recovery_approver()",
     "recovery_requests.recovery_requests_checked | O | CREATE TRIGGER recovery_requests_checked BEFORE UPDATE ON public.recovery_requests FOR EACH ROW EXECUTE FUNCTION check_recovery_completion()",
     "recovery_requests.recovery_requests_open | O | CREATE TRIGGER recovery_requests_open BEFORE INSERT ON public.recovery_requests FOR EACH ROW EXECUTE FUNCTION check_recovery_open()",
@@ -1073,6 +1226,12 @@
     "reports.reports_born_open | O | CREATE TRIGGER reports_born_open BEFORE INSERT ON public.reports FOR EACH ROW EXECUTE FUNCTION reports_born_open()",
     "reports.reports_guard_update | O | CREATE TRIGGER reports_guard_update BEFORE UPDATE ON public.reports FOR EACH ROW EXECUTE FUNCTION reports_guard_update()",
     "reports.reports_set_updated_at | O | CREATE TRIGGER reports_set_updated_at BEFORE UPDATE ON public.reports FOR EACH ROW EXECUTE FUNCTION set_updated_at()",
+    "role_assignments.role_assignments_checked | O | CREATE TRIGGER role_assignments_checked BEFORE INSERT OR DELETE OR UPDATE ON public.role_assignments FOR EACH ROW EXECUTE FUNCTION check_role_assignment()",
+    "role_assignments.role_assignments_no_truncate | O | CREATE TRIGGER role_assignments_no_truncate BEFORE TRUNCATE ON public.role_assignments FOR EACH STATEMENT EXECUTE FUNCTION forbid_rbac_catalog_change()",
+    "role_grant_approvals.role_grant_approvals_append_only | O | CREATE TRIGGER role_grant_approvals_append_only BEFORE DELETE OR UPDATE ON public.role_grant_approvals FOR EACH ROW EXECUTE FUNCTION forbid_role_grant_approval_change()",
+    "role_grant_approvals.role_grant_approvals_checked | O | CREATE TRIGGER role_grant_approvals_checked BEFORE INSERT ON public.role_grant_approvals FOR EACH ROW EXECUTE FUNCTION check_role_grant_approval()",
+    "role_grant_approvals.role_grant_approvals_no_truncate | O | CREATE TRIGGER role_grant_approvals_no_truncate BEFORE TRUNCATE ON public.role_grant_approvals FOR EACH STATEMENT EXECUTE FUNCTION forbid_role_grant_approval_change()",
+    "role_grant_requests.role_grant_requests_checked | O | CREATE TRIGGER role_grant_requests_checked BEFORE INSERT OR UPDATE ON public.role_grant_requests FOR EACH ROW EXECUTE FUNCTION check_role_grant_request()",
     "sessions.sessions_match_verification | O | CREATE TRIGGER sessions_match_verification BEFORE INSERT ON public.sessions FOR EACH ROW EXECUTE FUNCTION check_session_matches_verification()",
     "slug_redirects.slug_redirects_append_only | O | CREATE TRIGGER slug_redirects_append_only BEFORE DELETE OR UPDATE ON public.slug_redirects FOR EACH ROW EXECUTE FUNCTION forbid_modification()",
     "slug_redirects.slug_redirects_guard | O | CREATE TRIGGER slug_redirects_guard BEFORE INSERT ON public.slug_redirects FOR EACH ROW EXECUTE FUNCTION slug_redirects_guard()",
@@ -1168,6 +1327,20 @@
     "operator_identities.operator_identities_pkey | PRIMARY KEY (id)",
     "operator_identities.operator_identities_proof_key | UNIQUE (proof_hash)",
     "operator_identities.operator_identities_proof_length | CHECK ((length(proof_hash) = 32))",
+    "rbac_permissions.rbac_permissions_global_not_moderation | CHECK ((NOT (global_ok AND moderation)))",
+    "rbac_permissions.rbac_permissions_length | CHECK (((length(permission) >= 1) AND (length(permission) <= 60)))",
+    "rbac_permissions.rbac_permissions_pkey | PRIMARY KEY (permission)",
+    "rbac_permissions.rbac_permissions_reauth_policy | CHECK ((((reauth_seconds >= 0) AND (reauth_seconds <= 600)) AND (sensitive = (reauth_seconds > 0))))",
+    "rbac_permissions.rbac_permissions_status_valid | CHECK ((status = ANY (ARRAY['reserved'::text, 'enabled'::text])))",
+    "rbac_role_permissions.rbac_role_permissions_permission_fkey | FOREIGN KEY (permission) REFERENCES rbac_permissions(permission) ON DELETE RESTRICT",
+    "rbac_role_permissions.rbac_role_permissions_pkey | PRIMARY KEY (role, permission)",
+    "rbac_role_permissions.rbac_role_permissions_role_fkey | FOREIGN KEY (role) REFERENCES rbac_roles(role) ON DELETE RESTRICT",
+    "rbac_role_scopes.rbac_role_scopes_no_adult | CHECK ((scope <> 'adult'::text))",
+    "rbac_role_scopes.rbac_role_scopes_pkey | PRIMARY KEY (role, scope)",
+    "rbac_role_scopes.rbac_role_scopes_role_fkey | FOREIGN KEY (role) REFERENCES rbac_roles(role) ON DELETE RESTRICT",
+    "rbac_role_scopes.rbac_role_scopes_scope_valid | CHECK ((scope = ANY (ARRAY['general'::text, 'adult'::text, 'global'::text])))",
+    "rbac_roles.rbac_roles_pkey | PRIMARY KEY (role)",
+    "rbac_roles.rbac_roles_role_length | CHECK (((length(role) >= 1) AND (length(role) <= 50)))",
     "recovery_approvals.recovery_approvals_approver_user_id_fkey | FOREIGN KEY (approver_user_id) REFERENCES users(id) ON DELETE RESTRICT",
     "recovery_approvals.recovery_approvals_pkey | PRIMARY KEY (request_id, approver_user_id)",
     "recovery_approvals.recovery_approvals_proof_not_stored | CHECK ((validator_proof IS NULL))",
@@ -1196,11 +1369,31 @@
     "reports.reports_resolution_note_length | CHECK (((resolution_note IS NULL) OR (char_length(resolution_note) <= 500)))",
     "reports.reports_resolved_at_matches_status | CHECK (((status = ANY (ARRAY['actioned'::text, 'dismissed'::text])) = (resolved_at IS NOT NULL)))",
     "reports.reports_status_valid | CHECK ((status = ANY (ARRAY['open'::text, 'reviewing'::text, 'actioned'::text, 'dismissed'::text])))",
+    "role_assignments.role_assignments_grant_request_id_fkey | FOREIGN KEY (grant_request_id) REFERENCES role_grant_requests(id) ON DELETE RESTRICT",
     "role_assignments.role_assignments_granted_by_fkey | FOREIGN KEY (granted_by) REFERENCES users(id) ON DELETE RESTRICT",
+    "role_assignments.role_assignments_granted_by_operator_fkey | FOREIGN KEY (granted_by_operator) REFERENCES operator_identities(id) ON DELETE RESTRICT",
     "role_assignments.role_assignments_pkey | PRIMARY KEY (id)",
+    "role_assignments.role_assignments_proofs_not_stored | CHECK (((grant_proof IS NULL) AND (revoke_proof IS NULL)))",
+    "role_assignments.role_assignments_revocation_complete | CHECK (((revoked_at IS NULL) = (revoked_by_operator IS NULL)))",
+    "role_assignments.role_assignments_revoked_by_operator_fkey | FOREIGN KEY (revoked_by_operator) REFERENCES operator_identities(id) ON DELETE RESTRICT",
+    "role_assignments.role_assignments_revoked_reason_length | CHECK (((revoked_reason IS NULL) OR ((length(revoked_reason) >= 1) AND (length(revoked_reason) <= 200))))",
     "role_assignments.role_assignments_role_length | CHECK (((length(role) >= 1) AND (length(role) <= 50)))",
+    "role_assignments.role_assignments_role_scope_fk | FOREIGN KEY (role, scope) REFERENCES rbac_role_scopes(role, scope) ON DELETE RESTRICT",
     "role_assignments.role_assignments_scope_length | CHECK (((length(scope) >= 1) AND (length(scope) <= 50)))",
+    "role_assignments.role_assignments_scope_not_adult | CHECK ((scope = ANY (ARRAY['general'::text, 'global'::text])))",
     "role_assignments.role_assignments_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT",
+    "role_assignments.role_assignments_validity | CHECK (((expires_at > granted_at) AND (expires_at <= (granted_at + '180 days'::interval))))",
+    "role_assignments.role_assignments_via_operator | CHECK (((granted_via = 'operator'::text) AND (granted_by IS NULL)))",
+    "role_grant_approvals.role_grant_approvals_pkey | PRIMARY KEY (request_id, validated_by)",
+    "role_grant_approvals.role_grant_approvals_proof_not_stored | CHECK ((validator_proof IS NULL))",
+    "role_grant_approvals.role_grant_approvals_request_id_fkey | FOREIGN KEY (request_id) REFERENCES role_grant_requests(id) ON DELETE RESTRICT",
+    "role_grant_approvals.role_grant_approvals_validated_by_fkey | FOREIGN KEY (validated_by) REFERENCES operator_identities(id) ON DELETE RESTRICT",
+    "role_grant_requests.role_grant_requests_opened_by_fkey | FOREIGN KEY (opened_by) REFERENCES operator_identities(id) ON DELETE RESTRICT",
+    "role_grant_requests.role_grant_requests_pkey | PRIMARY KEY (id)",
+    "role_grant_requests.role_grant_requests_proof_not_stored | CHECK ((opener_proof IS NULL))",
+    "role_grant_requests.role_grant_requests_role_scope_fk | FOREIGN KEY (role, scope) REFERENCES rbac_role_scopes(role, scope) ON DELETE RESTRICT",
+    "role_grant_requests.role_grant_requests_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT",
+    "role_grant_requests.role_grant_requests_validity | CHECK (((expires_at > opened_at) AND (expires_at <= (opened_at + '180 days'::interval))))",
     "sessions.sessions_aal_valid | CHECK ((aal = ANY (ARRAY[1, 2])))",
     "sessions.sessions_absolute_lifetime | CHECK ((((aal = 2) AND (expires_at <= (created_at + '08:00:00'::interval))) OR ((aal = 1) AND (expires_at <= (created_at + '00:15:00'::interval)))))",
     "sessions.sessions_login_verification_fk | FOREIGN KEY (login_verification_id) REFERENCES login_verifications(id) ON DELETE RESTRICT",
@@ -1312,5 +1505,20 @@
   ],
   "databasePublicPrivileges": [
     "CONNECT"
+  ],
+  "permissions": [
+    "age.confirm | reserved | sensitive=true two=true global=false moderation=true read_only=false assignable=true reauth=600",
+    "age.reclassify | reserved | sensitive=true two=true global=false moderation=true read_only=false assignable=true reauth=600",
+    "audit.read | reserved | sensitive=false two=false global=true moderation=false read_only=true assignable=true reauth=0",
+    "community.archive | reserved | sensitive=false two=false global=false moderation=true read_only=false assignable=true reauth=0",
+    "community.restore | reserved | sensitive=true two=false global=false moderation=true read_only=false assignable=true reauth=600",
+    "community.suspend | reserved | sensitive=false two=false global=false moderation=true read_only=false assignable=true reauth=0",
+    "legal_hold.release | reserved | sensitive=true two=true global=false moderation=true read_only=false assignable=true reauth=600",
+    "recovery.approve | reserved | sensitive=true two=true global=false moderation=false read_only=false assignable=false reauth=600",
+    "report.resolve | reserved | sensitive=false two=false global=false moderation=true read_only=false assignable=true reauth=0",
+    "report.resolve.grave | reserved | sensitive=true two=false global=false moderation=true read_only=false assignable=true reauth=600",
+    "submission.approve | reserved | sensitive=false two=false global=false moderation=true read_only=false assignable=true reauth=0",
+    "submission.review | reserved | sensitive=false two=false global=false moderation=true read_only=false assignable=true reauth=0",
+    "verification.record | reserved | sensitive=false two=false global=false moderation=true read_only=false assignable=true reauth=0"
   ]
 }

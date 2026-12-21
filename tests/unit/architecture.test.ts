@@ -15,7 +15,9 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 /** Internal code that no route, server action, middleware or instrumentation may reach (item P2). */
 function isInternal(root: string) {
-  const folders = ["src/domain", "src/services", "src/db"].map((folder) => join(root, folder));
+  const folders = ["src/domain", "src/services", "src/db", "src/auth", "src/auth-verifier"].map(
+    (folder) => join(root, folder),
+  );
   return (file: string) => folders.some((folder) => isInside(file, folder));
 }
 
@@ -311,7 +313,8 @@ describe("architecture: the services layer stays internal and bounded", () => {
   });
 
   it("imports only its own modules, the pure domain, shared constants and pg types", () => {
-    const allowed = new Set(["../db/schema/catalog-values.ts", "pg"]);
+    // ../auth/actor-type.ts is TYPE-ONLY (no value export): it cannot create an Actor.
+    const allowed = new Set(["../db/schema/catalog-values.ts", "pg", "../auth/actor-type.ts"]);
     for (const file of services) {
       for (const specifier of extractSpecifiers(readFileSync(file, "utf8"))) {
         const ok =
@@ -338,6 +341,89 @@ describe("architecture: the services layer stays internal and bounded", () => {
       for (const specifier of extractSpecifiers(readFileSync(file, "utf8"))) {
         expect(specifier, basename(file)).not.toMatch(/services/);
       }
+    }
+  });
+});
+
+// Stage S3: the authorization primitive and the opaque Actor. The list of entry modules that may
+// import the code that CREATES an Actor is EXPLICIT and EMPTY in S3 (there is no route, server action
+// or authenticated entry module); it only grows by a reviewed change of this test.
+describe("architecture (S3): who may reach authorization and the Actor", () => {
+  const AUTHORIZE_IMPORTERS_ALLOWED: string[] = [];
+  const rel = (file: string) => relative(ROOT, file).replaceAll("\\", "/");
+  const sources = () => listSourceFiles(ROOT).filter((file) => !rel(file).startsWith("tests/"));
+
+  it("only the allowed entry modules import src/auth/authorize.ts (none in S3)", () => {
+    const importers = sources()
+      .filter((file) => rel(file) !== "src/auth/authorize.ts")
+      .filter((file) =>
+        extractSpecifiers(readFileSync(file, "utf8")).some((spec) =>
+          /(^|\/)authorize(\.ts)?$/.test(spec),
+        ),
+      )
+      .map(rel)
+      .sort();
+    expect(importers).toEqual(AUTHORIZE_IMPORTERS_ALLOWED);
+  });
+
+  it("the Actor type module exports no value, and authorize.ts exports a fixed set (no constructor)", () => {
+    const type = readFileSync(join(ROOT, "src/auth/actor-type.ts"), "utf8");
+    const exported = [
+      ...type.matchAll(
+        /^export\s+(declare\s+const|interface|type|class|function|const|let|var)\s+(\w+)/gm,
+      ),
+    ].map((m) => `${m[1]} ${m[2]}`);
+    expect(exported).toEqual(["declare const actorBrand", "interface Actor"]);
+    const authorize = readFileSync(join(ROOT, "src/auth/authorize.ts"), "utf8");
+    const names = [
+      ...authorize.matchAll(
+        /^export\s+(?:async\s+)?(?:function|const|class|type|interface)\s+(\w+)/gm,
+      ),
+    ]
+      .map((m) => m[1])
+      .sort();
+    expect(names).toEqual([
+      "AuthorizationResult",
+      "actorSessionHash",
+      "authorize",
+      "authorizeSession",
+      "isActor",
+    ]);
+    expect(authorize).not.toMatch(/^export\s+(default|\{)/m);
+    expect(authorize).not.toMatch(/export\s+class\s+IssuedActor/);
+  });
+
+  it("nothing outside src/auth, src/auth-verifier and src/services imports src/auth (routes, lib, domain, db stay free of authentication)", () => {
+    const offenders = sources()
+      .filter(
+        (file) =>
+          !/^src\/(auth|auth-verifier|services)\//.test(rel(file)) && rel(file).startsWith("src/"),
+      )
+      .filter((file) =>
+        extractSpecifiers(readFileSync(file, "utf8")).some(
+          (spec) => /(^|\/)auth(-verifier)?(\/|$)/.test(spec) || /(^|\/)auth\//.test(spec),
+        ),
+      )
+      .map(rel);
+    expect(offenders).toEqual([]);
+  });
+
+  it("services may only import the Actor TYPE module from src/auth", () => {
+    const offenders: string[] = [];
+    for (const file of sources().filter((f) => rel(f).startsWith("src/services/"))) {
+      for (const spec of extractSpecifiers(readFileSync(file, "utf8"))) {
+        if (/(^|\/)auth(\/|$)/.test(spec) && !/actor-type(\.ts)?$/.test(spec))
+          offenders.push(`${rel(file)} -> ${spec}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it("services keep accepting the structural null actor (D10) and no service calls authorize yet", () => {
+    for (const file of sources().filter((f) => rel(f).startsWith("src/services/"))) {
+      expect(readFileSync(file, "utf8"), rel(file)).not.toMatch(
+        /authorizeSession|from "[^"]*authorize/,
+      );
     }
   });
 });

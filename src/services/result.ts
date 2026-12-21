@@ -2,6 +2,7 @@
  * Typed outcomes of the internal services. Expected business outcomes are returned as values
  * (`{ ok: false, error }`); unexpected infrastructure failures are thrown unchanged.
  */
+import type { Actor as AuthorizedActor } from "../auth/actor-type.ts";
 
 export type ServiceErrorCode =
   // input
@@ -56,7 +57,10 @@ export function failure<T = never>(
 }
 
 /**
- * Who performs an action. Always `null` until authentication, RBAC and a trustworthy identity
- * exist (pending item P2): no real moderation decision can be attributed to anyone yet.
+ * Who performs an action: an opaque, authorized Actor (only `src/auth/authorize.ts` can create one,
+ * after the database says yes) or `null`, the explicit STRUCTURAL actor of tests and synthetic data.
+ * In S3 no permission is enabled, so no real Actor exists and no decision is attributed to anyone;
+ * S4 makes the database refuse human decisions without a validated actor, and `null` stops compiling
+ * for them (decision D10).
  */
-export type Actor = null;
+export type Actor = AuthorizedActor | null;

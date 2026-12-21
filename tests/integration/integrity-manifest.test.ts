@@ -61,7 +61,7 @@ describe("schema manifest", () => {
         ).toBe(true);
         // Closed by default; the only EXECUTE grants are the web application's two session functions and
         // the verifier's own functions. Moderation entry points and internal helpers have none.
-        const expected = /^auth_(validate_session|revoke_session)\(/.test(name)
+        const expected = /^auth_(validate_session|revoke_session|check_permission)\(/.test(name)
           ? ["megagrupos_app_admin:EXECUTE"]
           : name.startsWith("auth_verifier_")
             ? ["megagrupos_auth_verifier:EXECUTE"]
@@ -131,5 +131,54 @@ describe("schema manifest", () => {
       "ALTER TABLE community_change_pending ENABLE TRIGGER community_change_pending_guard",
     );
     expect(run().status).toBe(0);
+  });
+
+  it("db:verify-integrity flags a single permission enabled outside a reviewed migration (disposable database, superuser)", async (context) => {
+    const probe = await disposable.pool.query<{ rolsuper: boolean }>(
+      "SELECT rolsuper FROM pg_roles WHERE rolname = current_user",
+    );
+    if (!probe.rows[0]?.rolsuper) return context.skip();
+    const other = await createDisposableDatabase();
+    try {
+      await runMigrations(other.db);
+      const run = () =>
+        spawnSync(
+          process.execPath,
+          ["--no-warnings", "--experimental-strip-types", "scripts/db-verify-integrity.ts"],
+          {
+            encoding: "utf8",
+            env: {
+              ...process.env,
+              DATABASE_URL: withDatabaseName(baseDatabaseUrl(), other.name).href,
+            },
+          },
+        );
+      // Shipped state: every permission reserved, and the check passes.
+      const before = await other.pool.query(
+        "SELECT count(*)::int AS n FROM rbac_permissions WHERE status <> 'reserved'",
+      );
+      expect(before.rows[0]!.n).toBe(0);
+      expect(run().status).toBe(0);
+      // One permission enabled on its own (what a bad restore or a manual change would do).
+      await other.pool.query(
+        "UPDATE rbac_permissions SET status = 'enabled' WHERE permission = 'audit.read'",
+      );
+      const bad = run();
+      expect(bad.status).toBe(1);
+      expect(bad.stderr).toContain("audit.read | enabled");
+      expect(bad.stderr).toContain("audit.read | reserved");
+      expect(bad.stderr).not.toMatch(/postgres:\/\//);
+      // The catalog is also compared in memory against the manifest.
+      const manifest = JSON.parse(readFileSync(MANIFEST, "utf8")) as SchemaSnapshot;
+      expect(manifest.permissions.every((line) => line.includes(" | reserved | "))).toBe(true);
+      expect(diffSnapshots(manifest, await collectSnapshot(other.pool)).join("\n")).toContain(
+        "audit.read | enabled",
+      );
+      // A manifest without the permission list can never excuse an enabled permission either.
+      const stripped = { ...manifest, permissions: [] } as SchemaSnapshot;
+      expect(diffSnapshots(stripped, await collectSnapshot(other.pool)).length).toBeGreaterThan(0);
+    } finally {
+      await other.drop();
+    }
   });
 });
