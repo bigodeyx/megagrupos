@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describeDatabase, getDatabaseUrl, loadLocalEnv } from "../src/db/config.ts";
+import { parseVerifyAnchorsArgs } from "../src/db/anchors-cli.ts";
 import { createPool } from "../src/db/client.ts";
 import {
   DirectorySink,
@@ -16,43 +17,36 @@ import {
 //
 //   DATABASE_URL_ANCHOR       connection of megagrupos_chain_exporter (read-only functions only)
 //   ANCHOR_SINK_DIR           primary store (a directory, local and synthetic only for now)
-//   ANCHOR_WITNESS_DIR        second, independent store (required unless --allow-single-store)
+//   ANCHOR_WITNESS_DIR        second, independent store (always required, except in synthetic test mode)
 //   ANCHOR_PUBLIC_KEYS_FILE   JSON { "<key id>": "<PEM public key>" } from a source other than the stores
-//   --expected-anchor-no N --expected-anchor-hash H   the last record the owner knows out of band
+//   --expected-anchor-no N --expected-anchor-hash H   REQUIRED: the last record the owner knows out of band
+//   --synthetic-test-mode [--allow-single-store]      ONLY for disposable test databases (megagrupos_test_<16 hex>);
+//                                                     never accepted against any other database
 //
 // Exit code 0 = ok; otherwise the smallest failure kind found: 2 anchors' own signature/continuity,
 // 3 an expected anchor is missing or stale, 4 history lost/reverted/rewritten, 5 stores disagree or
 // hold less than expected. 1 = configuration or connection error.
 loadLocalEnv();
 
-function option(name: string): string | undefined {
-  const index = process.argv.indexOf(name);
-  return index >= 0 ? process.argv[index + 1] : undefined;
-}
-
 try {
   const url = getDatabaseUrl({ ...process.env, DATABASE_URL: process.env.DATABASE_URL_ANCHOR });
-  const sinkDir = process.env.ANCHOR_SINK_DIR?.trim();
-  const keysFile = process.env.ANCHOR_PUBLIC_KEYS_FILE?.trim();
-  if (!sinkDir || !keysFile)
-    throw new Error("ANCHOR_SINK_DIR and ANCHOR_PUBLIC_KEYS_FILE are required");
-  const witnessDir = process.env.ANCHOR_WITNESS_DIR?.trim();
-  const witnesses: AnchorSink[] = witnessDir ? [new DirectorySink(witnessDir)] : [];
-  const expectedNo = option("--expected-anchor-no");
-  const expectedHash = option("--expected-anchor-hash");
+  const config = parseVerifyAnchorsArgs(
+    process.argv.slice(2),
+    process.env,
+    decodeURIComponent(url.pathname.replace(/^\//, "")),
+  );
+  const witnesses: AnchorSink[] = config.witnessDir ? [new DirectorySink(config.witnessDir)] : [];
+  const keysFile = config.keysFile;
   const pool = createPool(url);
   try {
     const problems = await verifyAnchors({
       source: postgresChainSource(pool),
-      primary: new DirectorySink(sinkDir),
+      primary: new DirectorySink(config.sinkDir),
       witnesses,
       publicKeys: loadPublicKeys(readFileSync(keysFile, "utf8")),
       now: new Date(),
-      expected:
-        expectedNo && expectedHash
-          ? { anchorNo: Number(expectedNo), anchorHash: expectedHash }
-          : undefined,
-      allowSingleStore: process.argv.includes("--allow-single-store"),
+      expected: config.expected,
+      allowSingleStore: config.allowSingleStore,
     });
     if (problems.length > 0) {
       console.error(`Anchor check FAILED for ${describeDatabase(url)}:`);

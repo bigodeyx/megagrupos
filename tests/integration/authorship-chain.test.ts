@@ -1,4 +1,5 @@
 import { generateKeyPairSync, randomBytes } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,6 +15,8 @@ import {
 import { generateToken, hashToken } from "../../src/auth/tokens.ts";
 import {
   CHAIN_VERSION,
+  DEFERRED_AUTHORIZATION_TARGETS,
+  SUPPORTED_AUTHORIZATION_TARGETS,
   GENESIS_HASH,
   canonicalEvent,
   computeRowHash,
@@ -399,6 +402,50 @@ describe("migration 0009: structure only, nothing enabled, nothing callable", ()
         await code(login.pool, "SELECT * FROM moderation_chain_proof(1)"),
       );
     }
+  });
+
+  it("only communities are supported: the CHECK, the function and the constant agree, and other targets are refused", async (context) => {
+    if (!enabled || !superuser) return context.skip();
+    const o = owner(fresh);
+    expect([...SUPPORTED_AUTHORIZATION_TARGETS]).toEqual(["community"]);
+    const check = (
+      await rows(
+        o,
+        "SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'moderation_authorizations_target'",
+      )
+    )[0]!.def as string;
+    for (const kind of SUPPORTED_AUTHORIZATION_TARGETS) expect(check).toContain(`'${kind}'`);
+    for (const kind of DEFERRED_AUTHORIZATION_TARGETS) expect(check).not.toContain(kind);
+    const body = (
+      await rows(
+        o,
+        "SELECT prosrc FROM pg_proc WHERE oid = 'moderation_open_authorization(bytea, text, text, bigint, text, bytea)'::regprocedure",
+      )
+    )[0]!.prosrc as string;
+    expect(body).toMatch(/p_target_kind IS DISTINCT FROM 'community'/);
+    expect(body).not.toMatch(/\b(submissions|reports)\b/);
+    // the superuser owner can call it: a submission/report target is refused before anything is read
+    for (const kind of [...DEFERRED_AUTHORIZATION_TARGETS, "unknown"]) {
+      expect(
+        await code(
+          o,
+          "SELECT moderation_open_authorization($1, 'submission.approve', $2, 1, 'approve', $3)",
+          [randomBytes(32), kind, randomBytes(32)],
+        ),
+        kind,
+      ).toBe("42501");
+      expect(
+        await code(
+          o,
+          "INSERT INTO moderation_authorizations (txid, user_id, role, permission, scope, session_id, role_assignment_id, event_table, target_kind, target_id, action, payload_hash, valid_until) VALUES (1, 1, 'r', 'p', 'general', 1, 1, 'moderation_events', $1, 1, 'approve', $2, now())",
+          [kind, randomBytes(32)],
+        ),
+        kind,
+      ).not.toBeNull();
+    }
+    // the documented contract exists
+    const doc = await readFile(join(process.cwd(), "docs", "DATABASE.md"), "utf8");
+    expect(doc).toContain("Contrato de extensão 0010/0011");
   });
 
   it("static checks of the call graph: who cites the authorization table, who opens an authorization", async (context) => {
@@ -1458,6 +1505,91 @@ describe("external anchors: signed, independent, and the only defence against a 
       client.release();
     }
     expect(await verify(hours(25.4))).toEqual([]);
+  });
+
+  describe("db:verify-anchors as a command (fail-closed)", () => {
+    const run = (args: string[], overrides: Record<string, string> = {}) => {
+      const environment: Record<string, string> = {
+        PATH: process.env.PATH ?? "",
+        SystemRoot: process.env.SystemRoot ?? "",
+        DATABASE_URL_ANCHOR: live.exporter.url,
+        ANCHOR_SINK_DIR: join(dir, "primary"),
+        ANCHOR_WITNESS_DIR: join(dir, "witness"),
+        ANCHOR_PUBLIC_KEYS_FILE: join(dir, "keys.json"),
+        ...overrides,
+      };
+      const result = spawnSync(
+        process.execPath,
+        [
+          "--no-warnings",
+          "--experimental-strip-types",
+          join(process.cwd(), "scripts", "db-verify-anchors.ts"),
+          ...args,
+        ],
+        { cwd: dir, env: environment as NodeJS.ProcessEnv, encoding: "utf8" as const },
+      );
+      return { status: result.status, output: `${result.stdout}${result.stderr}` };
+    };
+    let reference: string[];
+
+    beforeAll(async () => {
+      const pem = keys.publicKey.export({ type: "spki", format: "pem" }).toString();
+      await writeFile(join(dir, "keys.json"), JSON.stringify({ k1: pem }));
+      const stored = (await sinks().primary.list()).anchors;
+      reference = [
+        "--expected-anchor-no",
+        String(stored.length),
+        "--expected-anchor-hash",
+        anchorHash(stored.at(-1)!),
+      ];
+    });
+
+    it("refuses without the reference, with only one value, and with invalid values", async (context) => {
+      if (!enabled || !superuser) return context.skip();
+      expect(run([]).status).toBe(1);
+      expect(run([]).output).toContain("--expected-anchor-no");
+      expect(run(reference.slice(0, 2)).status).toBe(1);
+      expect(run(reference.slice(2)).status).toBe(1);
+      expect(
+        run(["--expected-anchor-no", "x", "--expected-anchor-hash", reference[3]!]).status,
+      ).toBe(1);
+      expect(run([reference[0]!, reference[1]!, "--expected-anchor-hash", "zz"]).status).toBe(1);
+    });
+
+    it("cannot waive the witness or single-store check outside the test mode", async (context) => {
+      if (!enabled || !superuser) return context.skip();
+      expect(run(reference, { ANCHOR_WITNESS_DIR: "" }).status).toBe(1);
+      const waived = run([...reference, "--allow-single-store"], { ANCHOR_WITNESS_DIR: "" });
+      expect(waived.status).toBe(1);
+      expect(waived.output).toContain("--synthetic-test-mode");
+      // the test mode is refused for a database that is not a disposable test database
+      const wrongDatabase = run([...reference, "--synthetic-test-mode"], {
+        DATABASE_URL_ANCHOR: live.exporter.url.replace(
+          /\/megagrupos_test_[a-f0-9]{16}/,
+          "/megagrupos_dev",
+        ),
+      });
+      expect(wrongDatabase.status).toBe(1);
+      expect(wrongDatabase.output).toContain("disposable test databases");
+    });
+
+    it("passes with every requirement, and a wrong reference fails with a non-zero code", async (context) => {
+      if (!enabled || !superuser) return context.skip();
+      const ok = run(reference);
+      expect(ok.output).toContain("Anchor check passed");
+      expect(ok.status).toBe(0);
+      const wrong = run([
+        "--expected-anchor-no",
+        reference[1]!,
+        "--expected-anchor-hash",
+        "c".repeat(64),
+      ]);
+      expect(wrong.status).toBe(5);
+      // the limited synthetic mode still works on a disposable database
+      expect(
+        run(["--synthetic-test-mode", "--allow-single-store"], { ANCHOR_WITNESS_DIR: "" }).status,
+      ).toBe(0);
+    });
   });
 
   it("the anchor files never overwrite and the version constant is the one the SQL writes", async (context) => {

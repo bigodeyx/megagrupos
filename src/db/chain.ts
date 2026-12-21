@@ -15,6 +15,15 @@ import type { Pool, PoolClient } from "pg";
  */
 type Queryable = Pool | PoolClient;
 
+/**
+ * Resource kinds that moderation_open_authorization supports TODAY (migration 0009). Submissions and
+ * reports are NOT supported: they arrive with 0010/0011 under the contract in docs/DATABASE.md
+ * ("Contrato de extensao 0010/0011"). Tests fail if this list, the SQL CHECK or the function body
+ * drift apart, so no code can treat another resource as supported by accident.
+ */
+export const SUPPORTED_AUTHORIZATION_TARGETS = ["community"] as const;
+export const DEFERRED_AUTHORIZATION_TARGETS = ["submission", "report"] as const;
+
 export const CHAIN_VERSION = 1;
 export const GENESIS_HASH = createHash("sha256")
   .update(Buffer.from("megagrupos.moderation-chain.v1", "utf8"))
