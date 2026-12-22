@@ -84,11 +84,6 @@ beforeAll(async () => {
   const second = await migratedDatabase();
   reserved = await withLogins(first);
   live = await withLogins(second);
-  if (superuser) {
-    await live.disposable.pool.query(
-      "UPDATE rbac_permissions SET status = 'enabled' WHERE permission = 'community.restore'",
-    );
-  }
 });
 afterAll(async () => {
   await dropWorld(reserved);
@@ -183,7 +178,7 @@ describe("migration 0008: the catalog and what it does not do", () => {
     expect(
       await rows(
         owner(w),
-        "SELECT permission FROM rbac_permissions WHERE status <> 'reserved' AND permission NOT IN ('audit.read', 'submission.review', 'submission.approve')",
+        "SELECT permission FROM rbac_permissions WHERE status <> 'reserved' AND permission NOT IN ('audit.read', 'submission.review', 'submission.approve', 'community.publish', 'community.suspend', 'community.restore', 'community.archive', 'report.resolve', 'verification.record')",
       ),
     ).toHaveLength(0);
     for (const table of [
@@ -631,7 +626,17 @@ describe("auth_check_permission fails closed", () => {
     const auditor = await makeUser(w);
     const auditorToken = await makeSession(w, auditor, 0);
     await grant(w, auditor, "auditor", "global");
-    const enabledIn0010 = new Set(["audit.read", "submission.review", "submission.approve"]);
+    const enabledIn0010 = new Set([
+      "audit.read",
+      "submission.review",
+      "submission.approve",
+      "community.publish",
+      "community.suspend",
+      "community.restore",
+      "community.archive",
+      "report.resolve",
+      "verification.record",
+    ]);
     for (const permission of [...PERMISSIONS, "recovery.approve", "nope", ""]) {
       if (enabledIn0010.has(permission)) continue;
       for (const scope of ["general", "global", "adult", "x", ""]) {

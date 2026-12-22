@@ -225,16 +225,23 @@ const events = (id: number) =>
   rows(owner(), "SELECT * FROM moderation_events WHERE submission_id = $1 ORDER BY id", [id]);
 
 describe("migration 0010: what ships", () => {
-  it("enables exactly the three permissions and nothing else is callable by the public login", async (context) => {
+  it("enables the three permissions of 0010 (0011 enables six more) and nothing is callable by the public login", async (context) => {
     if (!enabled) return context.skip();
     const enabledPermissions = await rows(
       owner(),
       "SELECT permission, reauth_seconds FROM rbac_permissions WHERE status = 'enabled' ORDER BY 1",
     );
+    // the other six are enabled by 0011 (tests/integration/catalog-decisions.test.ts)
     expect(enabledPermissions.map((r) => r.permission)).toEqual([
       "audit.read",
+      "community.archive",
+      "community.publish",
+      "community.restore",
+      "community.suspend",
+      "report.resolve",
       "submission.approve",
       "submission.review",
+      "verification.record",
     ]);
     expect(Number(enabledPermissions[0]!.reauth_seconds)).toBe(0);
     const grants = await rows(
@@ -455,7 +462,7 @@ describe("approving", () => {
     expect(ev[0]!.actor_kind).toBe("human");
     expect(Number(ev[0]!.actor_id)).toBe(m.userId);
     expect(ev[0]!.permission).toBe("submission.approve");
-    expect(Number(ev[0]!.chain_version)).toBe(2);
+    expect(Number(ev[0]!.chain_version)).toBe(3);
     expect(ev[0]!.authorization_id).not.toBeNull();
     expect(await verifyChain(owner())).toEqual([]);
   });
@@ -746,13 +753,17 @@ describe("falsification: no way to decide without the functions", () => {
   it("community approve/reject keep no human path, and community changes stay under their own events", async (context) => {
     if (!enabled) return context.skip();
     const c = await kit.community();
-    for (const action of ["approve", "reject"]) {
-      expect(
-        await rows(owner(), "SELECT moderation_action_permission($1) AS p", [action]).then(
-          (r) => r[0]!.p,
-        ),
-      ).toBeNull();
-    }
+    // community reject has no human path (D22); approve belongs to community.publish since 0011
+    expect(
+      await rows(owner(), "SELECT moderation_action_permission('reject') AS p").then(
+        (r) => r[0]!.p,
+      ),
+    ).toBeNull();
+    expect(
+      await rows(owner(), "SELECT moderation_action_permission('approve') AS p").then(
+        (r) => r[0]!.p,
+      ),
+    ).toBe("community.publish");
     const perm = await rows(
       owner(),
       "SELECT moderation_action_permission('submission_approve') AS a, moderation_action_permission('submission_reject') AS b",
@@ -819,7 +830,7 @@ describe("audit read", () => {
 });
 
 describe("chain version 2", () => {
-  it("old events stay version 1, new ones are version 2, and the TypeScript verifier agrees with SQL", async (context) => {
+  it("old events stay version 1, new ones are version 3 (0011), and the TypeScript verifier agrees with SQL", async (context) => {
     if (!enabled) return context.skip();
     const m = await moderator();
     const a = await categoryId();
@@ -834,12 +845,12 @@ describe("chain version 2", () => {
     );
     expect(submissionEvent).toBeDefined();
     const { event, prevHash, rowHash } = submissionEvent!;
-    expect(event.chainVersion).toBe(2);
+    expect(event.chainVersion).toBe(3);
     expect(computeRowHash(prevHash, event).equals(rowHash)).toBe(true);
     // the SQL canonical function and the TypeScript one are the same bytes
     const sql = await rows(
       owner(),
-      "SELECT moderation_event_canonical_v2(chain_version, chain_seq, id, community_id, category_id, action, from_value, to_value, reason_code, actor_kind, actor_id, actor_role, permission, second_actor_id, authorization_id, created_at, submission_id) AS c FROM moderation_events WHERE id = $1",
+      "SELECT moderation_event_canonical_v3(chain_version, chain_seq, id, community_id, category_id, action, from_value, to_value, reason_code, actor_kind, actor_id, actor_role, permission, second_actor_id, authorization_id, created_at, submission_id, report_id) AS c FROM moderation_events WHERE id = $1",
       [event.id],
     );
     expect(Buffer.from(sql[0]!.c).equals(canonicalEvent(event))).toBe(true);

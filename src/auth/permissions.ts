@@ -1,10 +1,11 @@
 /**
- * The permission names catalogued by migration 0008 (all 'reserved' in S3: authorized for nobody).
+ * The permission names catalogued by migrations 0008 and 0011 (community.publish is new in 0011; 'reserved' means authorized for nobody).
  * A test compares this list with the database catalog, so they cannot drift apart.
  */
 export const PERMISSIONS = [
   "submission.review",
   "submission.approve",
+  "community.publish",
   "community.suspend",
   "community.restore",
   "community.archive",

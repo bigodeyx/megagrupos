@@ -107,6 +107,7 @@ describe("migrations on a disposable database", () => {
       "recovery_approvals",
       "recovery_codes",
       "recovery_requests",
+      "report_change_pending",
       "reports",
       "role_assignments",
       "role_grant_approvals",

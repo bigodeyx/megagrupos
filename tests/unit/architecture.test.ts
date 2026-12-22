@@ -300,6 +300,7 @@ describe("architecture: the services layer stays internal and bounded", () => {
   it("has the expected modules", () => {
     expect(services.map((f) => basename(f)).sort()).toEqual(
       [
+        "catalog-moderation.ts",
         "catalog.ts",
         "index.ts",
         "moderation.ts",

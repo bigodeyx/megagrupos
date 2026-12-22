@@ -257,3 +257,9 @@ Decisões técnicas tomadas na implementação:
 - Desvios e limites listados em `docs/DATABASE.md` (seção da 0010).
 - Próximo passo: proposta técnica da 0011 (`docs/STAGE-5-S4-0011-PROPOSAL.md`, só documento, sem implementação).
 - Proposta da 0011, revisão 2 (PR #25, em auditoria): D18 a D23 ratificadas (cadeia v3 com `report_id`, `community.publish`, graves fora da 0011, `restore` só `suspended → published`, `reject` de comunidade sem caminho humano, seis permissões na mesma migration, sem ativação real). **D24 aprovada** (a 0011 não preenche `age_rating_reviewed_at`; publicação sem confirmação etária recusa `MG014` e depende da 0012; a aprovação por duas pessoas não é contornada) e **D25 aprovada** (publicar/restaurar aceitam `unknown`/`active`; `invalid` recusa `MG015`). Revisão 3 acrescenta o protocolo transacional contra a corrida entre publicação/restauração e denúncia grave (lock da FK: `FOR UPDATE` × `KEY SHARE`, `READ COMMITTED` obrigatório, trigger de defesa no `COMMIT`). Nada implementado.
+
+## S4 fase 0011 implementada (decisões de catálogo, denúncias gerais e verificações)
+
+- Implementação em PR próprio (sem merge até a auditoria). Migration `0011` (**não aplicada a nenhum banco persistente**): habilita seis permissões (D23), cria `community.publish` (D19), operações de publicar, restaurar, suspender, arquivar, verificar e resolver denúncia geral, cadeia v3 com `report_id` (D18), protocolo transacional da corrida denúncia × publicação, `report_change_pending`, privilégios mínimos por coluna do definidor.
+- D24 cumprida: nada preenche `age_rating_reviewed_at`; publicar/restaurar sem confirmação recusa `MG014`. D25 cumprida: `invalid` recusa `MG015`. D20: graves fora, suspensão preventiva intacta. D21/D22 mantidas.
+- Limites e desvios em `docs/DATABASE.md` (seção da 0011). Próximo passo: auditoria independente; 0012 (`age.confirm`, graves, `legal_hold`) só depois de aprovação.
