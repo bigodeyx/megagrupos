@@ -242,3 +242,9 @@ Decisões técnicas tomadas na implementação:
 
 - Migration `0009` e código na branch `feat/s4-0009-authorship-chain`, **em revisão** (sem merge). Implementa D11 (fase 0009 sem habilitar permissões), D12 (cadeia global com linha de cabeça) e D13 (âncoras externas assinadas, verificadas separadamente). D14 (segunda aprovação) fica para a 0012; D15 (autoria preservada) está coberta pelas FKs e pela preservação dos campos de autor.
 - Todas as permissões continuam `reserved`; nenhuma função de moderação, usuário, operador ou credencial real; nenhuma migration aplicada a banco persistente; Adultos continua desativado.
+
+## S4 fase 0009 integrada
+
+- PR #22 integrado por merge commit `27314f0` (head verificado `894b6fb`); CI da `main` verde. A migration `0009` **não foi aplicada a nenhum banco persistente**. Entregou só estrutura: autorizações de uso único, cadeia global, verificadores (`db:verify-integrity`, `db:verify-anchors` fail-closed, `db:export-anchor`), papel exportador; nenhuma permissão habilitada, nenhuma função de moderação, nenhum usuário/operador/credencial real, Adultos desativado.
+- Limites herdados: a verificação de categoria primária (S1) roda como o login que comita (corrigida pela 0010, ver `docs/STAGE-5-S4-0010-PROPOSAL.md`); a 0009 só suporta `target_kind = 'community'`; âncoras só em diretório local nesta fase.
+- Próximo passo: proposta técnica da 0010 (`docs/STAGE-5-S4-0010-PROPOSAL.md`, PR documental, em auditoria). Nada da 0010 foi implementado.
