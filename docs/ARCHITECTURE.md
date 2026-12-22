@@ -7,9 +7,10 @@ Segurança: autenticação admin, autorização server-side, rate limits, CSRF c
 Metas a medir: CWV p75 LCP <=2,5s, INP <=200ms, CLS <=0,1; busca p95 <=200ms sob carga definida; validar cenários 10k/100k/1M registros sintéticos. Não são resultados comprovados. Monitorar erros, latência, custos e disponibilidade.
 
 ## Estrutura de código (bootstrap e evolução planejada)
-Implementado no bootstrap: `src/app` (layout, home, `robots.ts`, `sitemap.ts`), `src/lib/site.ts` (URL do site e controle de indexação), `tests/unit`, `tests/e2e`, `scripts/e2e-server.mjs`.
+Implementado no bootstrap (e, depois, `admin/` na S5.0): `src/app` (layout, home, `robots.ts`, `sitemap.ts`), `src/lib/site.ts` (URL do site e controle de indexação), `tests/unit`, `tests/e2e`, `scripts/e2e-server.mjs`.
 
 Planejado, criado somente quando a etapa correspondente começar (não antecipar):
 - `src/modules/<dominio>/` (catalog, taxonomy, search, submissions, moderation, verification, admin), cada módulo separando UI, serviços, acesso a dados e regras de negócio.
 - `src/db/` com schema Drizzle, migrations versionadas e seeds sintéticos (etapa 2).
+- `admin/` (**S5.0, criado**): segundo app Next.js isolado da área administrativa (ver `docs/STAGE-5-S5-PROPOSAL.md`): `admin/app` (rotas), `admin/lib` (configuração, cabeçalhos, guarda de requisição, camada de acesso a dados), `admin/proxy.ts`, `admin/instrumentation.ts`. Build, processo, host e credenciais próprios; nada de `src/` é importado em S5.0.
 - Helpers de SEO adicionais (JSON-LD, regras de indexação de filtros e buscas, `revalidateTag`) junto com as primeiras páginas que os usarem.

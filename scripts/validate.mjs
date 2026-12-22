@@ -9,7 +9,7 @@ try {
   if (error.code !== "ENOENT") throw error;
 }
 
-const steps = ["lint", "typecheck", "format:check", "test", "build", "test:e2e"];
+const steps = ["lint", "typecheck", "format:check", "test", "build", "admin:build", "test:e2e"];
 if (process.env.DATABASE_URL) {
   steps.push("test:integration");
 } else {
