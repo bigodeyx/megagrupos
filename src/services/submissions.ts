@@ -19,6 +19,18 @@ import {
 } from "./validation.ts";
 
 const MAX_CATEGORIES = 3;
+
+/**
+ * The functions of this module that decide a submission write the tables directly and produce
+ * STRUCTURAL events: they exist for tests and synthetic data. A human decision goes through
+ * moderation.ts (database functions). A human actor is refused here, never silently accepted.
+ */
+function humanActorNotAllowed(): ServiceResult<never> {
+  return failure(
+    "human_actor_not_allowed",
+    "human decisions use the moderation functions of the database",
+  );
+}
 const SLUG_ATTEMPTS = 50;
 
 export interface CreateSubmissionInput {
@@ -172,8 +184,9 @@ type InsertProblem = "listed" | "taken" | "adult";
 export async function approveSubmission(
   pool: Pool,
   input: ApproveSubmissionInput,
-  _actor: Actor = null,
+  actor: Actor = null,
 ): Promise<ServiceResult<ApprovedSubmission>> {
+  if (actor !== null) return humanActorNotAllowed();
   const id = positiveId("submissionId", input.submissionId);
   if (!id.ok) return id;
   const rating = oneOf("ageRating", input.ageRating, AGE_RATINGS);
@@ -336,8 +349,9 @@ async function decide(
 export async function rejectSubmission(
   pool: Pool,
   input: { submissionId: number; reason?: string | null },
-  _actor: Actor = null,
+  actor: Actor = null,
 ): Promise<ServiceResult<{ id: number }>> {
+  if (actor !== null) return humanActorNotAllowed();
   let reason: string | null = null;
   if (input.reason !== undefined && input.reason !== null) {
     const checked = oneOf("reason", input.reason, SUBMISSION_REJECTION_REASONS);
@@ -350,15 +364,17 @@ export async function rejectSubmission(
 export function markDuplicate(
   pool: Pool,
   input: { submissionId: number },
-  _actor: Actor = null,
+  actor: Actor = null,
 ): Promise<ServiceResult<{ id: number }>> {
+  if (actor !== null) return Promise.resolve(humanActorNotAllowed());
   return decide(pool, input.submissionId, "duplicate", null);
 }
 
 export function markSpam(
   pool: Pool,
   input: { submissionId: number },
-  _actor: Actor = null,
+  actor: Actor = null,
 ): Promise<ServiceResult<{ id: number }>> {
+  if (actor !== null) return Promise.resolve(humanActorNotAllowed());
   return decide(pool, input.submissionId, "spam", null);
 }

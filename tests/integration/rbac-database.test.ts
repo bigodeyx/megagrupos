@@ -86,7 +86,7 @@ beforeAll(async () => {
   live = await withLogins(second);
   if (superuser) {
     await live.disposable.pool.query(
-      "UPDATE rbac_permissions SET status = 'enabled' WHERE permission IN ('audit.read', 'community.restore')",
+      "UPDATE rbac_permissions SET status = 'enabled' WHERE permission = 'community.restore'",
     );
   }
 });
@@ -181,7 +181,10 @@ describe("migration 0008: the catalog and what it does not do", () => {
     if (!enabled) return context.skip();
     const w = reserved;
     expect(
-      await rows(owner(w), "SELECT permission FROM rbac_permissions WHERE status <> 'reserved'"),
+      await rows(
+        owner(w),
+        "SELECT permission FROM rbac_permissions WHERE status <> 'reserved' AND permission NOT IN ('audit.read', 'submission.review', 'submission.approve')",
+      ),
     ).toHaveLength(0);
     for (const table of [
       "role_assignments",
@@ -628,7 +631,9 @@ describe("auth_check_permission fails closed", () => {
     const auditor = await makeUser(w);
     const auditorToken = await makeSession(w, auditor, 0);
     await grant(w, auditor, "auditor", "global");
+    const enabledIn0010 = new Set(["audit.read", "submission.review", "submission.approve"]);
     for (const permission of [...PERMISSIONS, "recovery.approve", "nope", ""]) {
+      if (enabledIn0010.has(permission)) continue;
       for (const scope of ["general", "global", "adult", "x", ""]) {
         expect(await allowed(w, token, permission, scope), `${permission} ${scope}`).toBe(false);
         expect(await allowed(w, auditorToken, permission, scope), `${permission} ${scope}`).toBe(
@@ -681,7 +686,7 @@ describe("auth_check_permission fails closed", () => {
       // Wrong scope for the permission; adult always; a still-reserved permission; another user's token.
       expect(await allowed(w, token, "audit.read", "general")).toBe(false);
       expect(await allowed(w, token, "audit.read", "adult")).toBe(false);
-      expect(await allowed(w, token, "submission.approve", "general")).toBe(false);
+      expect(await allowed(w, token, "report.resolve", "general")).toBe(false);
       const other = await makeUser(w);
       expect(await allowed(w, await makeSession(w, other), "audit.read", "global")).toBe(false);
       // Revocation is immediate.

@@ -21,5 +21,19 @@ export type {
   CreateSubmissionInput,
   SubmissionCreated,
 } from "./submissions.ts";
+export {
+  approveSubmissionAs,
+  getSubmissionForReview,
+  listSubmissionsForReview,
+  readAuditEvents,
+  rejectSubmissionAs,
+} from "./moderation.ts";
+export type {
+  ApprovalOutcome,
+  AuditEvent,
+  ModerateApproveInput,
+  ModerationSession,
+  ReviewItem,
+} from "./moderation.ts";
 export { recordVerification } from "./verification.ts";
 export type { RecordVerificationInput, RecordedVerification } from "./verification.ts";

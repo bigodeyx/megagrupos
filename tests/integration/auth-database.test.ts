@@ -453,7 +453,7 @@ describe("the verifier role itself is limited", () => {
       "SELECT auth_revoke_user_everything(1, 'x')",
       "SELECT * FROM auth_validate_session(decode(repeat('ab', 32), 'hex'))",
       "SELECT auth_revoke_session(decode(repeat('ab', 32), 'hex'))",
-      "SELECT moderation_decide_submission('t', 1, 'approve', 'r')",
+      "SELECT moderation_resolve_report('t', 1, 'dismissed', 'n', false)",
       "SELECT * FROM communities LIMIT 1",
       "SET ROLE megagrupos_definer",
       "SET ROLE megagrupos_app_admin",
