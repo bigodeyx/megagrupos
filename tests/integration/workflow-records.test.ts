@@ -440,7 +440,7 @@ describe("reports", () => {
           () => null,
           (error: { constraint?: string }) => error.constraint,
         );
-      expect(result).toBe("reports_grave_reason_has_legal_hold");
+      expect(result).toBe("reports_grave_reason_has_hold_or_release");
     } finally {
       await client.query("ROLLBACK").catch(() => undefined);
       client.release();

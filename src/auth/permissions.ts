@@ -1,5 +1,5 @@
 /**
- * The permission names catalogued by migrations 0008 and 0011 (community.publish is new in 0011; 'reserved' means authorized for nobody).
+ * The permission names catalogued by migrations 0008, 0011 and 0012 (community.publish is new in 0011, report.dismiss.grave in 0012; 'reserved' means authorized for nobody).
  * A test compares this list with the database catalog, so they cannot drift apart.
  */
 export const PERMISSIONS = [
@@ -11,6 +11,7 @@ export const PERMISSIONS = [
   "community.archive",
   "report.resolve",
   "report.resolve.grave",
+  "report.dismiss.grave",
   "age.confirm",
   "age.reclassify",
   "legal_hold.release",

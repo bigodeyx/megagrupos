@@ -1,6 +1,26 @@
 {
   "formatVersion": 1,
   "relations": {
+    "age_confirmation_pending": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_definer:INSERT(community_id)",
+        "megagrupos_definer:SELECT",
+        "megagrupos_definer:UPDATE(matched)"
+      ]
+    },
+    "age_confirmation_pending_id_seq": {
+      "kind": "sequence",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_definer:USAGE"
+      ]
+    },
     "auth_config": {
       "kind": "table",
       "owner": "OWNER",
@@ -74,6 +94,7 @@
         "megagrupos_definer:SELECT(status)",
         "megagrupos_definer:SELECT(title)",
         "megagrupos_definer:SELECT(verification_status)",
+        "megagrupos_definer:UPDATE(age_rating_reviewed_at)",
         "megagrupos_definer:UPDATE(last_verified_at)",
         "megagrupos_definer:UPDATE(published_at)",
         "megagrupos_definer:UPDATE(status)",
@@ -150,6 +171,52 @@
         "megagrupos_definer:USAGE"
       ]
     },
+    "legal_preservation_orders": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_definer:SELECT(id)",
+        "megagrupos_definer:SELECT(lifted_at)",
+        "megagrupos_definer:SELECT(registered_at)",
+        "megagrupos_definer:SELECT(scope)",
+        "megagrupos_definer:SELECT(target_id)"
+      ]
+    },
+    "legal_preservation_orders_id_seq": {
+      "kind": "sequence",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
+    "legal_review_records": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_definer:SELECT(bound_request_id)",
+        "megagrupos_definer:SELECT(countersigned_by_operator)",
+        "megagrupos_definer:SELECT(id)",
+        "megagrupos_definer:SELECT(outcome)",
+        "megagrupos_definer:SELECT(ref)",
+        "megagrupos_definer:SELECT(registered_at)",
+        "megagrupos_definer:SELECT(report_id)",
+        "megagrupos_definer:SELECT(used_authorization_id)",
+        "megagrupos_definer:SELECT(valid_until)",
+        "megagrupos_definer:UPDATE(bound_request_id)",
+        "megagrupos_definer:UPDATE(used_authorization_id)"
+      ]
+    },
+    "legal_review_records_id_seq": {
+      "kind": "sequence",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
     "login_verifications": {
       "kind": "table",
       "owner": "OWNER",
@@ -161,6 +228,43 @@
       ]
     },
     "login_verifications_id_seq": {
+      "kind": "sequence",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_definer:USAGE"
+      ]
+    },
+    "moderation_approval_requests": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_definer:INSERT(action)",
+        "megagrupos_definer:INSERT(binding_hash)",
+        "megagrupos_definer:INSERT(expires_at)",
+        "megagrupos_definer:INSERT(from_value)",
+        "megagrupos_definer:INSERT(legal_review_id)",
+        "megagrupos_definer:INSERT(opened_by)",
+        "megagrupos_definer:INSERT(opened_reauth_at)",
+        "megagrupos_definer:INSERT(opened_role_assignment_id)",
+        "megagrupos_definer:INSERT(opened_session_id)",
+        "megagrupos_definer:INSERT(payload_hash)",
+        "megagrupos_definer:INSERT(permission)",
+        "megagrupos_definer:INSERT(reason_code)",
+        "megagrupos_definer:INSERT(target_id)",
+        "megagrupos_definer:INSERT(target_kind)",
+        "megagrupos_definer:INSERT(to_value)",
+        "megagrupos_definer:SELECT",
+        "megagrupos_definer:UPDATE(cancelled_at)",
+        "megagrupos_definer:UPDATE(completed_at)",
+        "megagrupos_definer:UPDATE(completed_authorization_id)",
+        "megagrupos_definer:UPDATE(status)"
+      ]
+    },
+    "moderation_approval_requests_id_seq": {
       "kind": "sequence",
       "owner": "OWNER",
       "options": [],
@@ -231,6 +335,7 @@
         "megagrupos_definer:SELECT(reason_code)",
         "megagrupos_definer:SELECT(report_id)",
         "megagrupos_definer:SELECT(row_hash)",
+        "megagrupos_definer:SELECT(second_actor_id)",
         "megagrupos_definer:SELECT(submission_id)",
         "megagrupos_definer:SELECT(to_value)"
       ]
@@ -388,9 +493,13 @@
       "rowSecurity": false,
       "acl": [
         "megagrupos_definer:INSERT(from_value)",
+        "megagrupos_definer:INSERT(kind)",
         "megagrupos_definer:INSERT(report_id)",
+        "megagrupos_definer:INSERT(requires_second_approval)",
         "megagrupos_definer:INSERT(to_value)",
         "megagrupos_definer:SELECT",
+        "megagrupos_definer:SELECT(kind)",
+        "megagrupos_definer:SELECT(requires_second_approval)",
         "megagrupos_definer:UPDATE(matched)"
       ]
     },
@@ -412,8 +521,11 @@
         "megagrupos_definer:SELECT(details)",
         "megagrupos_definer:SELECT(id)",
         "megagrupos_definer:SELECT(legal_hold)",
+        "megagrupos_definer:SELECT(legal_hold_released_at)",
         "megagrupos_definer:SELECT(reason)",
         "megagrupos_definer:SELECT(status)",
+        "megagrupos_definer:UPDATE(legal_hold)",
+        "megagrupos_definer:UPDATE(legal_hold_released_at)",
         "megagrupos_definer:UPDATE(resolution_note)",
         "megagrupos_definer:UPDATE(resolved_at)",
         "megagrupos_definer:UPDATE(reviewed_by)",
@@ -590,6 +702,8 @@
       "acl": [
         "megagrupos_definer:INSERT",
         "megagrupos_definer:SELECT",
+        "megagrupos_definer:SELECT(id)",
+        "megagrupos_definer:SELECT(state)",
         "megagrupos_definer:UPDATE"
       ]
     },
@@ -666,6 +780,24 @@
     }
   },
   "functions": {
+    "age_confirmation_pending_guard()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "fc52c59dbb476d82f3f7bc75b6ec589a",
+      "acl": []
+    },
+    "age_confirmation_pending_settle()": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "ccc8f1e334f45b1aa5625b4b6307398a",
+      "acl": []
+    },
     "assert_human_actor_authenticated()": {
       "owner": "megagrupos_definer",
       "securityDefiner": true,
@@ -1075,6 +1207,15 @@
       "bodyHash": "3c08716f4b5d66cf5a84436482b34011",
       "acl": []
     },
+    "communities_age_review_guard()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "4aeed49f595c69848ee6e3ab6d7e27af",
+      "acl": []
+    },
     "communities_check_primary()": {
       "owner": "megagrupos_definer",
       "securityDefiner": true,
@@ -1212,6 +1353,60 @@
       "bodyHash": "06081cc631a4fe007f9c3b5f5f7350db",
       "acl": []
     },
+    "legal_lock_community_of_report(p_report bigint)": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "a8c8c414433ffa7fc6f9e3cf74026f64",
+      "acl": []
+    },
+    "legal_operators_checked(p_first bigint, p_first_proof bytea, p_second bigint, p_second_proof bytea)": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "eb3777dc7afe202936ebdc768caeba17",
+      "acl": []
+    },
+    "legal_preservation_orders_before()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "f58d7e78b684f88357e4b098d49ae988",
+      "acl": []
+    },
+    "legal_preservation_orders_no_delete()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "091c02b74e63e5437f88f6df391f1a9e",
+      "acl": []
+    },
+    "legal_review_records_before_insert()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "c1c50d11125dec19b607560e650818db",
+      "acl": []
+    },
+    "legal_review_records_guard()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "2720a40337df237cb8599e6737e49c00",
+      "acl": []
+    },
     "moderation_action_for_change(change_kind text, from_value text, to_value text)": {
       "owner": "OWNER",
       "securityDefiner": false,
@@ -1229,7 +1424,7 @@
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
-      "bodyHash": "8b8c1ad86b16ed0277b5922b51420def",
+      "bodyHash": "7759a4f9315822faab5417812f5547b8",
       "acl": [
         "megagrupos_definer:EXECUTE"
       ]
@@ -1241,6 +1436,44 @@
         "search_path=pg_catalog, public, pg_temp"
       ],
       "bodyHash": "254d709f1ecc1997d711868dcab6164e",
+      "acl": []
+    },
+    "moderation_approval_binding(p_permission text, p_kind text, p_target bigint, p_action text, p_from text, p_to text, p_reason text, p_review_ref text)": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "abc01022be7361e45d23ca66208e06a5",
+      "acl": [
+        "megagrupos_definer:EXECUTE"
+      ]
+    },
+    "moderation_approval_effective_state(p_id bigint)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "404724f4cc5c80356e3a5c27344be4b4",
+      "acl": []
+    },
+    "moderation_approval_requests_guard()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "209c9b2832d7e743ba9145863537e741",
+      "acl": []
+    },
+    "moderation_approval_requests_settle()": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "890c8f64c8a81bb13dcef92afad5f664",
       "acl": []
     },
     "moderation_approve_submission(p_token_hash bytea, p_submission_id bigint, p_age_rating text, p_category_ids bigint[], p_primary_category_id bigint, p_slugs text[], OUT out_outcome text, OUT out_community_id bigint, OUT out_slug text)": {
@@ -1273,7 +1506,7 @@
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
-      "bodyHash": "ee8f5a7a31c38dac3fa84be3c171d6ec",
+      "bodyHash": "97369cd9725ab4eab4424e93bd3f035c",
       "acl": [
         "megagrupos_app_admin:EXECUTE"
       ]
@@ -1287,6 +1520,15 @@
       "bodyHash": "1e32b89db5685fb5d00620a9e08e382b",
       "acl": []
     },
+    "moderation_authorizations_request_settle()": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "07e93a1dc24c2113e22783a3e5a26d79",
+      "acl": []
+    },
     "moderation_authorizations_settle()": {
       "owner": "megagrupos_definer",
       "securityDefiner": true,
@@ -1295,6 +1537,27 @@
       ],
       "bodyHash": "a0c0fe81b8cb426cf840d64cc7b4af94",
       "acl": []
+    },
+    "moderation_authorizations_zz_two_person()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "43761c4086252bdc456fbd4bafeb55c3",
+      "acl": []
+    },
+    "moderation_cancel_approval(p_token_hash bytea, p_request_id bigint, OUT out_status text)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "10f7cb3a668bebf21adaf9188ee7793b",
+      "acl": [
+        "megagrupos_app_admin:EXECUTE"
+      ]
     },
     "moderation_chain_field(p_type smallint, p_value text)": {
       "owner": "OWNER",
@@ -1358,6 +1621,40 @@
         "megagrupos_chain_exporter:EXECUTE"
       ]
     },
+    "moderation_complete_approval(p_token_hash bytea, p_request_id bigint, p_permission text)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "95823a720d43961beb5663abae6c7c15",
+      "acl": []
+    },
+    "moderation_confirm_age_rating(p_token_hash bytea, p_request_id bigint, OUT out_status text)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "8bb09b0491b4d6f58db8d5eba71fc8c5",
+      "acl": [
+        "megagrupos_app_admin:EXECUTE"
+      ]
+    },
+    "moderation_dismiss_grave_report(p_token_hash bytea, p_request_id bigint, OUT out_status text)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "55a7c4927be1b29b80578b40cc2a558e",
+      "acl": [
+        "megagrupos_app_admin:EXECUTE"
+      ]
+    },
     "moderation_event_canonical(p_version smallint, p_seq bigint, p_id bigint, p_community_id bigint, p_category_id bigint, p_action text, p_from text, p_to text, p_reason text, p_kind text, p_actor bigint, p_role text, p_permission text, p_second bigint, p_authorization bigint, p_created timestamp with time zone)": {
       "owner": "OWNER",
       "securityDefiner": false,
@@ -1418,7 +1715,7 @@
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
-      "bodyHash": "19ddef5eb376370b2b474e329f57e39e",
+      "bodyHash": "3267b76c1b1bb6e4a492983089931056",
       "acl": []
     },
     "moderation_events_consume_change()": {
@@ -1429,6 +1726,28 @@
       ],
       "bodyHash": "a0d629f65f170031819ecab80a55bbbd",
       "acl": []
+    },
+    "moderation_get_approval(p_token_hash bytea, p_request_id bigint)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "a08697fe03078eb03849c0926d1db993",
+      "acl": [
+        "megagrupos_app_admin:EXECUTE"
+      ]
+    },
+    "moderation_get_grave_report(p_token_hash bytea, p_id bigint)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "caf7e915b89e0dfcbb27c3d2a208d98c",
+      "acl": [
+        "megagrupos_app_admin:EXECUTE"
+      ]
     },
     "moderation_get_report(p_token_hash bytea, p_id bigint)": {
       "owner": "megagrupos_definer",
@@ -1448,6 +1767,28 @@
         "search_path=pg_catalog, public, pg_temp"
       ],
       "bodyHash": "0a10227d271559aa735c952b1a594ed8",
+      "acl": [
+        "megagrupos_app_admin:EXECUTE"
+      ]
+    },
+    "moderation_list_approvals(p_token_hash bytea, p_after bigint, p_limit integer)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "d3d01dda8bb1db05b68a058f4803838f",
+      "acl": [
+        "megagrupos_app_admin:EXECUTE"
+      ]
+    },
+    "moderation_list_grave_reports(p_token_hash bytea, p_after bigint, p_limit integer)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "bd3943a19bbc35a82758d2fa54dab9fc",
       "acl": [
         "megagrupos_app_admin:EXECUTE"
       ]
@@ -1474,13 +1815,43 @@
         "megagrupos_app_admin:EXECUTE"
       ]
     },
+    "moderation_open_approval(p_token_hash bytea, p_permission text, p_target_id bigint, p_reason_code text, p_legal_review_ref text, OUT out_request_id bigint, OUT out_expires_at timestamp with time zone)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "4033a4bb4745eccd5dc1c013124f71dc",
+      "acl": [
+        "megagrupos_app_admin:EXECUTE"
+      ]
+    },
     "moderation_open_authorization(p_token_hash bytea, p_permission text, p_target_kind text, p_target_id bigint, p_action text, p_payload_hash bytea)": {
       "owner": "megagrupos_definer",
       "securityDefiner": false,
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
-      "bodyHash": "dc915e37d99abb6d3c71e13ff84e8a10",
+      "bodyHash": "ff4af747b69adfa903f0f5aa0a32ca00",
+      "acl": []
+    },
+    "moderation_open_decision_authorization(p_token_hash bytea, p_permission text, p_target_kind text, p_target_id bigint, p_action text, p_payload_hash bytea, p_request_id bigint)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "91e88b74b1eff5b5338c07b72095a546",
+      "acl": []
+    },
+    "moderation_opener_enabled(p_user bigint, p_assignment bigint, p_permission text)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "ef532a36dbba3053b3f310351c179fb9",
       "acl": []
     },
     "moderation_payload_hash(VARIADIC p_values text[])": {
@@ -1525,6 +1896,15 @@
       "bodyHash": "429258244f54dd3a79c8758850d6c9d4",
       "acl": []
     },
+    "moderation_raise_approval_error(p_code text)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "f5f9220838b0b2f968083bf3fb259188",
+      "acl": []
+    },
     "moderation_raise_publish_error(p_code text)": {
       "owner": "megagrupos_definer",
       "securityDefiner": true,
@@ -1558,6 +1938,30 @@
         "megagrupos_app_admin:EXECUTE"
       ]
     },
+    "moderation_release_legal_hold(p_token_hash bytea, p_request_id bigint, OUT out_status text)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "b7a7961d33e3f956c1d0fbc3ae622deb",
+      "acl": [
+        "megagrupos_app_admin:EXECUTE"
+      ]
+    },
+    "moderation_resolve_grave_report(p_token_hash bytea, p_report_id bigint, p_outcome text, p_reason_code text, p_note text, OUT out_status text)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "lock_timeout=5s",
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "ffc3f6c1063a79d185b38de9044b56dc",
+      "acl": [
+        "megagrupos_app_admin:EXECUTE"
+      ]
+    },
     "moderation_resolve_report(p_token_hash bytea, p_report_id bigint, p_outcome text, p_note text, OUT out_status text)": {
       "owner": "megagrupos_definer",
       "securityDefiner": true,
@@ -1582,6 +1986,15 @@
         "megagrupos_app_admin:EXECUTE"
       ]
     },
+    "moderation_review_problem(p_record bigint, p_request bigint, p_report bigint, p_community bigint)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "0ae492f70cb51a3fe730e24011e80060",
+      "acl": []
+    },
     "moderation_suspend_community(p_token_hash bytea, p_community_id bigint, p_reason text, OUT out_status text)": {
       "owner": "megagrupos_definer",
       "securityDefiner": true,
@@ -1600,7 +2013,7 @@
       "config": [
         "search_path=pg_catalog, public"
       ],
-      "bodyHash": "935e662450e1d73e8a21722db0cd1e4f",
+      "bodyHash": "474e8540b7809c7ef0f2e07ac6e488b3",
       "acl": []
     },
     "purge_submission_contacts(older_than interval)": {
@@ -1618,7 +2031,7 @@
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
-      "bodyHash": "6445c64fdfbbb75f7733a9469e6c5ab8",
+      "bodyHash": "47fa2f2a6d7886bef38af4d122df7d5e",
       "acl": []
     },
     "report_change_pending_guard()": {
@@ -1683,9 +2096,18 @@
       "owner": "OWNER",
       "securityDefiner": false,
       "config": [
-        "search_path=pg_catalog, public"
+        "search_path=pg_catalog, public, pg_temp"
       ],
-      "bodyHash": "a9a677794bf8223983f5fc38e916c3bc",
+      "bodyHash": "382391e0fa67cad58c590194aaf28bd1",
+      "acl": []
+    },
+    "reports_legal_hold_release_final()": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "585d5befb2298169660e04ff9905b3c1",
       "acl": []
     },
     "reports_track_decision()": {
@@ -1694,7 +2116,16 @@
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
-      "bodyHash": "e2f93db475bc7a15b36908d84316f44e",
+      "bodyHash": "592e7054e4ae6a4070c1b85c11b613a0",
+      "acl": []
+    },
+    "reports_track_legal_hold()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "e69ad86fd9d1d18332177634441cf6e0",
       "acl": []
     },
     "set_updated_at()": {
@@ -1831,6 +2262,9 @@
     }
   },
   "triggers": [
+    "age_confirmation_pending.age_confirmation_pending_guard | O | CREATE TRIGGER age_confirmation_pending_guard BEFORE INSERT OR DELETE OR UPDATE ON public.age_confirmation_pending FOR EACH ROW EXECUTE FUNCTION age_confirmation_pending_guard()",
+    "age_confirmation_pending.age_confirmation_pending_no_truncate | O | CREATE TRIGGER age_confirmation_pending_no_truncate BEFORE TRUNCATE ON public.age_confirmation_pending FOR EACH STATEMENT EXECUTE FUNCTION forbid_modification()",
+    "age_confirmation_pending.age_confirmation_pending_settle | O | CREATE CONSTRAINT TRIGGER age_confirmation_pending_settle AFTER INSERT ON public.age_confirmation_pending DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION age_confirmation_pending_settle()",
     "auth_events.auth_events_append_only | O | CREATE TRIGGER auth_events_append_only BEFORE DELETE OR UPDATE ON public.auth_events FOR EACH ROW EXECUTE FUNCTION forbid_auth_events_change()",
     "auth_events.auth_events_no_truncate | O | CREATE TRIGGER auth_events_no_truncate BEFORE TRUNCATE ON public.auth_events FOR EACH STATEMENT EXECUTE FUNCTION forbid_auth_events_change()",
     "categories.categories_enforce_depth | O | CREATE TRIGGER categories_enforce_depth BEFORE INSERT OR UPDATE OF parent_id ON public.categories FOR EACH ROW EXECUTE FUNCTION enforce_category_depth()",
@@ -1838,6 +2272,7 @@
     "categories.categories_record_old_slug | O | CREATE TRIGGER categories_record_old_slug AFTER UPDATE OF slug ON public.categories FOR EACH ROW WHEN ((old.slug IS DISTINCT FROM new.slug)) EXECUTE FUNCTION categories_record_old_slug()",
     "categories.categories_set_updated_at | O | CREATE TRIGGER categories_set_updated_at BEFORE UPDATE ON public.categories FOR EACH ROW EXECUTE FUNCTION set_updated_at()",
     "communities.communities_adult_guard | O | CREATE TRIGGER communities_adult_guard BEFORE INSERT OR UPDATE OF age_rating ON public.communities FOR EACH ROW EXECUTE FUNCTION communities_adult_guard()",
+    "communities.communities_age_review_guard | O | CREATE TRIGGER communities_age_review_guard BEFORE UPDATE OF age_rating_reviewed_at ON public.communities FOR EACH ROW WHEN ((old.age_rating_reviewed_at IS DISTINCT FROM new.age_rating_reviewed_at)) EXECUTE FUNCTION communities_age_review_guard()",
     "communities.communities_guard_slug | O | CREATE TRIGGER communities_guard_slug BEFORE INSERT OR UPDATE OF slug ON public.communities FOR EACH ROW EXECUTE FUNCTION communities_guard_slug()",
     "communities.communities_publish_prerequisites | O | CREATE CONSTRAINT TRIGGER communities_publish_prerequisites AFTER UPDATE OF status ON public.communities DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((new.status = 'published'::text) AND (old.status IS DISTINCT FROM 'published'::text))) EXECUTE FUNCTION communities_publish_prerequisites()",
     "communities.communities_published_one_primary | O | CREATE CONSTRAINT TRIGGER communities_published_one_primary AFTER INSERT OR UPDATE OF status ON public.communities DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION communities_check_primary()",
@@ -1847,11 +2282,22 @@
     "community_categories.community_categories_published_one_primary | O | CREATE CONSTRAINT TRIGGER community_categories_published_one_primary AFTER INSERT OR DELETE OR UPDATE ON public.community_categories DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION community_categories_check_primary()",
     "community_change_pending.community_change_pending_guard | O | CREATE TRIGGER community_change_pending_guard BEFORE INSERT OR DELETE OR UPDATE ON public.community_change_pending FOR EACH ROW EXECUTE FUNCTION community_change_pending_guard()",
     "community_change_pending.community_change_pending_settle | O | CREATE CONSTRAINT TRIGGER community_change_pending_settle AFTER INSERT ON public.community_change_pending DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION community_change_pending_settle()",
+    "legal_preservation_orders.legal_preservation_orders_before | O | CREATE TRIGGER legal_preservation_orders_before BEFORE INSERT OR UPDATE ON public.legal_preservation_orders FOR EACH ROW EXECUTE FUNCTION legal_preservation_orders_before()",
+    "legal_preservation_orders.legal_preservation_orders_no_delete | O | CREATE TRIGGER legal_preservation_orders_no_delete BEFORE DELETE ON public.legal_preservation_orders FOR EACH ROW EXECUTE FUNCTION legal_preservation_orders_no_delete()",
+    "legal_preservation_orders.legal_preservation_orders_no_truncate | O | CREATE TRIGGER legal_preservation_orders_no_truncate BEFORE TRUNCATE ON public.legal_preservation_orders FOR EACH STATEMENT EXECUTE FUNCTION legal_preservation_orders_no_delete()",
+    "legal_review_records.legal_review_records_before_insert | O | CREATE TRIGGER legal_review_records_before_insert BEFORE INSERT ON public.legal_review_records FOR EACH ROW EXECUTE FUNCTION legal_review_records_before_insert()",
+    "legal_review_records.legal_review_records_guard | O | CREATE TRIGGER legal_review_records_guard BEFORE DELETE OR UPDATE ON public.legal_review_records FOR EACH ROW EXECUTE FUNCTION legal_review_records_guard()",
+    "legal_review_records.legal_review_records_no_truncate | O | CREATE TRIGGER legal_review_records_no_truncate BEFORE TRUNCATE ON public.legal_review_records FOR EACH STATEMENT EXECUTE FUNCTION legal_review_records_guard()",
     "login_verifications.login_verifications_append_only | O | CREATE TRIGGER login_verifications_append_only BEFORE DELETE OR UPDATE ON public.login_verifications FOR EACH ROW EXECUTE FUNCTION forbid_login_verifications_change()",
     "login_verifications.login_verifications_no_truncate | O | CREATE TRIGGER login_verifications_no_truncate BEFORE TRUNCATE ON public.login_verifications FOR EACH STATEMENT EXECUTE FUNCTION forbid_login_verifications_change()",
+    "moderation_approval_requests.moderation_approval_requests_guard | O | CREATE TRIGGER moderation_approval_requests_guard BEFORE INSERT OR DELETE OR UPDATE ON public.moderation_approval_requests FOR EACH ROW EXECUTE FUNCTION moderation_approval_requests_guard()",
+    "moderation_approval_requests.moderation_approval_requests_no_truncate | O | CREATE TRIGGER moderation_approval_requests_no_truncate BEFORE TRUNCATE ON public.moderation_approval_requests FOR EACH STATEMENT EXECUTE FUNCTION moderation_approval_requests_guard()",
+    "moderation_approval_requests.moderation_approval_requests_settle | O | CREATE CONSTRAINT TRIGGER moderation_approval_requests_settle AFTER UPDATE OF status ON public.moderation_approval_requests DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((new.status = 'completed'::text) AND (old.status = 'open'::text))) EXECUTE FUNCTION moderation_approval_requests_settle()",
     "moderation_authorizations.moderation_authorizations_guard | O | CREATE TRIGGER moderation_authorizations_guard BEFORE INSERT OR DELETE OR UPDATE ON public.moderation_authorizations FOR EACH ROW EXECUTE FUNCTION moderation_authorizations_guard()",
     "moderation_authorizations.moderation_authorizations_no_truncate | O | CREATE TRIGGER moderation_authorizations_no_truncate BEFORE TRUNCATE ON public.moderation_authorizations FOR EACH STATEMENT EXECUTE FUNCTION moderation_authorizations_guard()",
+    "moderation_authorizations.moderation_authorizations_request_settle | O | CREATE CONSTRAINT TRIGGER moderation_authorizations_request_settle AFTER INSERT ON public.moderation_authorizations DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.approval_request_id IS NOT NULL)) EXECUTE FUNCTION moderation_authorizations_request_settle()",
     "moderation_authorizations.moderation_authorizations_settle | O | CREATE CONSTRAINT TRIGGER moderation_authorizations_settle AFTER INSERT ON public.moderation_authorizations DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION moderation_authorizations_settle()",
+    "moderation_authorizations.moderation_authorizations_zz_two_person | O | CREATE TRIGGER moderation_authorizations_zz_two_person BEFORE INSERT ON public.moderation_authorizations FOR EACH ROW EXECUTE FUNCTION moderation_authorizations_zz_two_person()",
     "moderation_chain_head.moderation_chain_head_guard | O | CREATE TRIGGER moderation_chain_head_guard BEFORE INSERT OR DELETE OR UPDATE ON public.moderation_chain_head FOR EACH ROW EXECUTE FUNCTION moderation_chain_head_guard()",
     "moderation_chain_head.moderation_chain_head_no_truncate | O | CREATE TRIGGER moderation_chain_head_no_truncate BEFORE TRUNCATE ON public.moderation_chain_head FOR EACH STATEMENT EXECUTE FUNCTION moderation_chain_head_guard()",
     "moderation_chain_head.moderation_chain_head_settle | O | CREATE CONSTRAINT TRIGGER moderation_chain_head_settle AFTER UPDATE ON public.moderation_chain_head DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION moderation_chain_head_settle()",
@@ -1880,9 +2326,11 @@
     "reports.reports_assign_legal_hold | O | CREATE TRIGGER reports_assign_legal_hold BEFORE INSERT ON public.reports FOR EACH ROW EXECUTE FUNCTION reports_assign_legal_hold()",
     "reports.reports_born_open | O | CREATE TRIGGER reports_born_open BEFORE INSERT ON public.reports FOR EACH ROW EXECUTE FUNCTION reports_born_open()",
     "reports.reports_guard_update | O | CREATE TRIGGER reports_guard_update BEFORE UPDATE ON public.reports FOR EACH ROW EXECUTE FUNCTION reports_guard_update()",
+    "reports.reports_legal_hold_release_final | O | CREATE CONSTRAINT TRIGGER reports_legal_hold_release_final AFTER UPDATE OF legal_hold ON public.reports DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((old.legal_hold AND (NOT new.legal_hold))) EXECUTE FUNCTION reports_legal_hold_release_final()",
     "reports.reports_reviewed_by_guard | O | CREATE TRIGGER reports_reviewed_by_guard BEFORE INSERT OR UPDATE OF reviewed_by ON public.reports FOR EACH ROW EXECUTE FUNCTION record_reviewer_guard()",
     "reports.reports_set_updated_at | O | CREATE TRIGGER reports_set_updated_at BEFORE UPDATE ON public.reports FOR EACH ROW EXECUTE FUNCTION set_updated_at()",
     "reports.reports_zz_track_decision | O | CREATE TRIGGER reports_zz_track_decision BEFORE UPDATE OF status ON public.reports FOR EACH ROW WHEN ((old.status IS DISTINCT FROM new.status)) EXECUTE FUNCTION reports_track_decision()",
+    "reports.reports_zz_track_legal_hold | O | CREATE TRIGGER reports_zz_track_legal_hold BEFORE UPDATE OF legal_hold ON public.reports FOR EACH ROW WHEN ((old.legal_hold IS DISTINCT FROM new.legal_hold)) EXECUTE FUNCTION reports_track_legal_hold()",
     "role_assignments.role_assignments_checked | O | CREATE TRIGGER role_assignments_checked BEFORE INSERT OR DELETE OR UPDATE ON public.role_assignments FOR EACH ROW EXECUTE FUNCTION check_role_assignment()",
     "role_assignments.role_assignments_no_truncate | O | CREATE TRIGGER role_assignments_no_truncate BEFORE TRUNCATE ON public.role_assignments FOR EACH STATEMENT EXECUTE FUNCTION forbid_rbac_catalog_change()",
     "role_grant_approvals.role_grant_approvals_append_only | O | CREATE TRIGGER role_grant_approvals_append_only BEFORE DELETE OR UPDATE ON public.role_grant_approvals FOR EACH ROW EXECUTE FUNCTION forbid_role_grant_approval_change()",
@@ -1909,6 +2357,10 @@
     "verification_logs.verification_logs_z1_authorization | O | CREATE TRIGGER verification_logs_z1_authorization BEFORE INSERT ON public.verification_logs FOR EACH ROW EXECUTE FUNCTION verification_logs_consume_authorization()"
   ],
   "constraints": [
+    "age_confirmation_pending.age_confirmation_pending_community_id_fkey | FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE RESTRICT",
+    "age_confirmation_pending.age_confirmation_pending_one_per_community | UNIQUE (community_id)",
+    "age_confirmation_pending.age_confirmation_pending_pkey | PRIMARY KEY (id)",
+    "age_confirmation_pending.age_confirmation_pending_settle | TRIGGER DEFERRABLE INITIALLY DEFERRED",
     "auth_config.auth_config_origins_count | CHECK (((cardinality(origins) >= 1) AND (cardinality(origins) <= 10)))",
     "auth_config.auth_config_pkey | PRIMARY KEY (id)",
     "auth_config.auth_config_rp_id_length | CHECK (((length(rp_id) >= 1) AND (length(rp_id) <= 253)))",
@@ -1971,6 +2423,34 @@
     "invitations.invitations_token_hash_key | UNIQUE (token_hash)",
     "invitations.invitations_token_hash_length | CHECK ((length(token_hash) = 32))",
     "invitations.invitations_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT",
+    "legal_preservation_orders.legal_preservation_orders_countersigned_by_operator_fkey | FOREIGN KEY (countersigned_by_operator) REFERENCES operator_identities(id) ON DELETE RESTRICT",
+    "legal_preservation_orders.legal_preservation_orders_custody_valid | CHECK ((custody_slot = ANY (ARRAY['counsel_vault'::text, 'owner_vault'::text, 'external_escrow'::text])))",
+    "legal_preservation_orders.legal_preservation_orders_digest_length | CHECK ((octet_length(document_digest) = 32))",
+    "legal_preservation_orders.legal_preservation_orders_lift_complete | CHECK (((lifted_at IS NULL) = (lifted_review_id IS NULL)))",
+    "legal_preservation_orders.legal_preservation_orders_lifted_review_id_fkey | FOREIGN KEY (lifted_review_id) REFERENCES legal_review_records(id) ON DELETE RESTRICT",
+    "legal_preservation_orders.legal_preservation_orders_pkey | PRIMARY KEY (id)",
+    "legal_preservation_orders.legal_preservation_orders_proofs_not_stored | CHECK (((registrar_proof IS NULL) AND (countersigner_proof IS NULL)))",
+    "legal_preservation_orders.legal_preservation_orders_ref_format | CHECK ((ref ~ '^LP-[0-9A-F]{20}$'::text))",
+    "legal_preservation_orders.legal_preservation_orders_ref_key | UNIQUE (ref)",
+    "legal_preservation_orders.legal_preservation_orders_registered_by_operator_fkey | FOREIGN KEY (registered_by_operator) REFERENCES operator_identities(id) ON DELETE RESTRICT",
+    "legal_preservation_orders.legal_preservation_orders_scope_valid | CHECK ((scope = ANY (ARRAY['report'::text, 'community'::text])))",
+    "legal_preservation_orders.legal_preservation_orders_two_operators | CHECK ((registered_by_operator <> countersigned_by_operator))",
+    "legal_review_records.legal_review_records_bound_key | UNIQUE (bound_request_id)",
+    "legal_review_records.legal_review_records_bound_request_fk | FOREIGN KEY (bound_request_id) REFERENCES moderation_approval_requests(id) ON DELETE RESTRICT",
+    "legal_review_records.legal_review_records_countersigned_by_operator_fkey | FOREIGN KEY (countersigned_by_operator) REFERENCES operator_identities(id) ON DELETE RESTRICT",
+    "legal_review_records.legal_review_records_custody_valid | CHECK ((custody_slot = ANY (ARRAY['counsel_vault'::text, 'owner_vault'::text, 'external_escrow'::text])))",
+    "legal_review_records.legal_review_records_digest_length | CHECK ((octet_length(document_digest) = 32))",
+    "legal_review_records.legal_review_records_outcome_valid | CHECK ((outcome = ANY (ARRAY['release_approved'::text, 'preserve_required'::text])))",
+    "legal_review_records.legal_review_records_pkey | PRIMARY KEY (id)",
+    "legal_review_records.legal_review_records_proofs_not_stored | CHECK (((registrar_proof IS NULL) AND (countersigner_proof IS NULL)))",
+    "legal_review_records.legal_review_records_ref_format | CHECK ((ref ~ '^LR-[0-9A-F]{20}$'::text))",
+    "legal_review_records.legal_review_records_ref_key | UNIQUE (ref)",
+    "legal_review_records.legal_review_records_registered_by_operator_fkey | FOREIGN KEY (registered_by_operator) REFERENCES operator_identities(id) ON DELETE RESTRICT",
+    "legal_review_records.legal_review_records_report_id_fkey | FOREIGN KEY (report_id) REFERENCES reports(id) ON DELETE RESTRICT",
+    "legal_review_records.legal_review_records_two_operators | CHECK ((registered_by_operator <> countersigned_by_operator))",
+    "legal_review_records.legal_review_records_used_authorization_fk | FOREIGN KEY (used_authorization_id) REFERENCES moderation_authorizations(id) ON DELETE RESTRICT",
+    "legal_review_records.legal_review_records_used_key | UNIQUE (used_authorization_id)",
+    "legal_review_records.legal_review_records_validity | CHECK (((valid_until > registered_at) AND (valid_until <= (registered_at + '30 days'::interval))))",
     "login_verifications.login_verifications_challenge_id_fkey | FOREIGN KEY (challenge_id) REFERENCES webauthn_challenges(id) ON DELETE RESTRICT",
     "login_verifications.login_verifications_challenge_key | UNIQUE (challenge_id)",
     "login_verifications.login_verifications_credential_id_fkey | FOREIGN KEY (credential_id) REFERENCES webauthn_credentials(id) ON DELETE RESTRICT",
@@ -1978,16 +2458,35 @@
     "login_verifications.login_verifications_pkey | PRIMARY KEY (id)",
     "login_verifications.login_verifications_shape | CHECK ((((kind = ANY (ARRAY['login'::text, 'reauth'::text])) AND (aal = 2) AND (credential_id IS NOT NULL) AND (challenge_id IS NOT NULL) AND user_verified AND (origin IS NOT NULL)) OR ((kind = ANY (ARRAY['invitation'::text, 'totp'::text, 'recovery_code'::text])) AND (aal = 1) AND (credential_id IS NULL) AND (challenge_id IS NULL) AND (NOT user_verified))))",
     "login_verifications.login_verifications_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT",
+    "moderation_approval_requests.moderation_approval_requests_cancelled | CHECK (((status = 'cancelled'::text) = (cancelled_at IS NOT NULL)))",
+    "moderation_approval_requests.moderation_approval_requests_completed | CHECK (((status = 'completed'::text) = ((completed_authorization_id IS NOT NULL) AND (completed_at IS NOT NULL))))",
+    "moderation_approval_requests.moderation_approval_requests_completed_authorization_fk | FOREIGN KEY (completed_authorization_id) REFERENCES moderation_authorizations(id) ON DELETE RESTRICT",
+    "moderation_approval_requests.moderation_approval_requests_completed_key | UNIQUE (completed_authorization_id)",
+    "moderation_approval_requests.moderation_approval_requests_kind_action | CHECK ((((permission = 'age.confirm'::text) AND (target_kind = 'community'::text) AND (action = 'confirm_age_rating'::text) AND (legal_review_id IS NULL)) OR ((permission = 'legal_hold.release'::text) AND (target_kind = 'report'::text) AND (action = 'legal_hold_release'::text) AND (legal_review_id IS NOT NULL)) OR ((permission = 'report.dismiss.grave'::text) AND (target_kind = 'report'::text) AND (action = 'report_grave_dismiss_2p'::text) AND (legal_review_id IS NULL))))",
+    "moderation_approval_requests.moderation_approval_requests_legal_review_id_fkey | FOREIGN KEY (legal_review_id) REFERENCES legal_review_records(id) ON DELETE RESTRICT",
+    "moderation_approval_requests.moderation_approval_requests_opened_by_fkey | FOREIGN KEY (opened_by) REFERENCES users(id) ON DELETE RESTRICT",
+    "moderation_approval_requests.moderation_approval_requests_opened_role_assignment_id_fkey | FOREIGN KEY (opened_role_assignment_id) REFERENCES role_assignments(id) ON DELETE RESTRICT",
+    "moderation_approval_requests.moderation_approval_requests_opened_session_id_fkey | FOREIGN KEY (opened_session_id) REFERENCES sessions(id) ON DELETE RESTRICT",
+    "moderation_approval_requests.moderation_approval_requests_payload_length | CHECK (((octet_length(payload_hash) = 32) AND (octet_length(binding_hash) = 32)))",
+    "moderation_approval_requests.moderation_approval_requests_permission_fkey | FOREIGN KEY (permission) REFERENCES rbac_permissions(permission) ON DELETE RESTRICT",
+    "moderation_approval_requests.moderation_approval_requests_pkey | PRIMARY KEY (id)",
+    "moderation_approval_requests.moderation_approval_requests_settle | TRIGGER DEFERRABLE INITIALLY DEFERRED",
+    "moderation_approval_requests.moderation_approval_requests_status_valid | CHECK ((status = ANY (ARRAY['open'::text, 'completed'::text, 'cancelled'::text, 'expired'::text, 'invalidated'::text])))",
+    "moderation_approval_requests.moderation_approval_requests_validity | CHECK (((expires_at > opened_at) AND (expires_at <= (opened_at + '24:00:00'::interval))))",
+    "moderation_authorizations.moderation_authorizations_approval_request_id_fkey | FOREIGN KEY (approval_request_id) REFERENCES moderation_approval_requests(id) ON DELETE RESTRICT",
+    "moderation_authorizations.moderation_authorizations_approval_request_key | UNIQUE (approval_request_id)",
     "moderation_authorizations.moderation_authorizations_event_table | CHECK ((event_table = ANY (ARRAY['moderation_events'::text, 'verification_logs'::text])))",
     "moderation_authorizations.moderation_authorizations_payload_length | CHECK ((octet_length(payload_hash) = 32))",
     "moderation_authorizations.moderation_authorizations_permission_fkey | FOREIGN KEY (permission) REFERENCES rbac_permissions(permission) ON DELETE RESTRICT",
     "moderation_authorizations.moderation_authorizations_pkey | PRIMARY KEY (id)",
+    "moderation_authorizations.moderation_authorizations_request_has_second | CHECK (((approval_request_id IS NULL) OR (second_actor_id IS NOT NULL)))",
+    "moderation_authorizations.moderation_authorizations_request_settle | TRIGGER DEFERRABLE INITIALLY DEFERRED",
     "moderation_authorizations.moderation_authorizations_role_assignment_id_fkey | FOREIGN KEY (role_assignment_id) REFERENCES role_assignments(id) ON DELETE RESTRICT",
     "moderation_authorizations.moderation_authorizations_scope | CHECK ((scope = 'general'::text))",
     "moderation_authorizations.moderation_authorizations_second_actor_id_fkey | FOREIGN KEY (second_actor_id) REFERENCES users(id) ON DELETE RESTRICT",
     "moderation_authorizations.moderation_authorizations_session_id_fkey | FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE RESTRICT",
     "moderation_authorizations.moderation_authorizations_settle | TRIGGER DEFERRABLE INITIALLY DEFERRED",
-    "moderation_authorizations.moderation_authorizations_target | CHECK ((((target_kind = 'community'::text) AND (action <> ALL (ARRAY['submission_approve'::text, 'submission_reject'::text, 'report_action'::text, 'report_dismiss'::text]))) OR ((target_kind = 'submission'::text) AND (action = ANY (ARRAY['submission_approve'::text, 'submission_reject'::text]))) OR ((target_kind = 'report'::text) AND (action = ANY (ARRAY['report_action'::text, 'report_dismiss'::text])))))",
+    "moderation_authorizations.moderation_authorizations_target | CHECK ((((target_kind = 'community'::text) AND (action <> ALL (ARRAY['submission_approve'::text, 'submission_reject'::text, 'report_action'::text, 'report_dismiss'::text, 'legal_hold_release'::text, 'report_grave_action'::text, 'report_grave_dismiss'::text, 'report_grave_dismiss_2p'::text]))) OR ((target_kind = 'submission'::text) AND (action = ANY (ARRAY['submission_approve'::text, 'submission_reject'::text]))) OR ((target_kind = 'report'::text) AND (action = ANY (ARRAY['report_action'::text, 'report_dismiss'::text, 'legal_hold_release'::text, 'report_grave_action'::text, 'report_grave_dismiss'::text, 'report_grave_dismiss_2p'::text])))))",
     "moderation_authorizations.moderation_authorizations_two_people | CHECK (((second_actor_id IS NULL) OR (second_actor_id <> user_id)))",
     "moderation_authorizations.moderation_authorizations_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT",
     "moderation_authorizations.moderation_authorizations_validity | CHECK (((valid_until > opened_at) AND (valid_until <= (opened_at + '01:00:00'::interval))))",
@@ -1999,7 +2498,7 @@
     "moderation_chain_head.moderation_chain_head_single_row | CHECK ((id = 1))",
     "moderation_chain_head.moderation_chain_head_v2_from_valid | CHECK ((v2_from >= 1))",
     "moderation_chain_head.moderation_chain_head_v3_from_valid | CHECK ((v3_from >= v2_from))",
-    "moderation_events.moderation_events_action_valid | CHECK ((action = ANY (ARRAY['approve'::text, 'reject'::text, 'suspend'::text, 'restore'::text, 'archive'::text, 'confirm_age_rating'::text, 'reclassify_age'::text, 'move_category'::text, 'change_slug'::text, 'submission_approve'::text, 'submission_reject'::text, 'report_action'::text, 'report_dismiss'::text])))",
+    "moderation_events.moderation_events_action_valid | CHECK ((action = ANY (ARRAY['approve'::text, 'reject'::text, 'suspend'::text, 'restore'::text, 'archive'::text, 'confirm_age_rating'::text, 'reclassify_age'::text, 'move_category'::text, 'change_slug'::text, 'submission_approve'::text, 'submission_reject'::text, 'report_action'::text, 'report_dismiss'::text, 'legal_hold_release'::text, 'report_grave_action'::text, 'report_grave_dismiss'::text, 'report_grave_dismiss_2p'::text])))",
     "moderation_events.moderation_events_actor_fk | FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE RESTRICT",
     "moderation_events.moderation_events_actor_kind_valid | CHECK ((actor_kind = ANY (ARRAY['human'::text, 'structural'::text])))",
     "moderation_events.moderation_events_authorization_fk | FOREIGN KEY (authorization_id) REFERENCES moderation_authorizations(id) ON DELETE RESTRICT",
@@ -2009,15 +2508,17 @@
     "moderation_events.moderation_events_chain_columns | CHECK (((num_nonnulls(chain_seq, chain_version, prev_hash, row_hash) = ANY (ARRAY[0, 4])) AND ((chain_seq IS NULL) OR (chain_seq >= 1)) AND ((prev_hash IS NULL) OR (octet_length(prev_hash) = 32)) AND ((row_hash IS NULL) OR (octet_length(row_hash) = 32))))",
     "moderation_events.moderation_events_chain_seq_key | UNIQUE (chain_seq)",
     "moderation_events.moderation_events_community_id_communities_id_fk | FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE RESTRICT",
+    "moderation_events.moderation_events_grave_values | CHECK (((actor_kind <> 'human'::text) OR (((action <> 'legal_hold_release'::text) OR ((from_value = 'held'::text) AND (to_value = 'released'::text))) AND ((action <> ALL (ARRAY['report_grave_dismiss'::text, 'report_grave_dismiss_2p'::text])) OR (to_value = 'dismissed'::text)) AND ((action <> 'report_grave_action'::text) OR (to_value = 'actioned'::text)) AND ((action <> 'confirm_age_rating'::text) OR ((from_value = 'general'::text) AND (to_value = 'general'::text) AND (reason_code IS NULL))))))",
     "moderation_events.moderation_events_human_not_adult | CHECK (((actor_kind <> 'human'::text) OR ((action <> 'reclassify_age'::text) AND (from_value IS DISTINCT FROM 'adult'::text) AND (to_value IS DISTINCT FROM 'adult'::text))))",
     "moderation_events.moderation_events_pkey | PRIMARY KEY (id)",
-    "moderation_events.moderation_events_reason_valid | CHECK (((reason_code IS NULL) OR (reason_code = ANY (ARRAY['policy_violation'::text, 'adult_content'::text, 'illegal_content'::text, 'spam'::text, 'duplicate'::text, 'invalid_link'::text, 'inactive'::text, 'owner_request'::text, 'other'::text]))))",
+    "moderation_events.moderation_events_reason_valid | CHECK (((reason_code IS NULL) OR (reason_code = ANY (ARRAY['policy_violation'::text, 'adult_content'::text, 'illegal_content'::text, 'spam'::text, 'duplicate'::text, 'invalid_link'::text, 'inactive'::text, 'owner_request'::text, 'other'::text, 'confirmed'::text, 'referred'::text, 'removed'::text, 'no_violation'::text, 'unverifiable'::text, 'already_resolved'::text, 'legal_review_completed'::text, 'order_expired'::text, 'misclassified'::text, 'retention_period_ended'::text]))))",
     "moderation_events.moderation_events_report_fk | FOREIGN KEY (report_id) REFERENCES reports(id) ON DELETE RESTRICT",
     "moderation_events.moderation_events_report_v3 | CHECK (((report_id IS NULL) OR (chain_version IS NULL) OR (chain_version = 3)))",
     "moderation_events.moderation_events_second_actor_fk | FOREIGN KEY (second_actor_id) REFERENCES users(id) ON DELETE RESTRICT",
     "moderation_events.moderation_events_submission_fk | FOREIGN KEY (submission_id) REFERENCES submissions(id) ON DELETE RESTRICT",
     "moderation_events.moderation_events_submission_v2 | CHECK (((submission_id IS NULL) OR (chain_version IS NULL) OR (chain_version >= 2)))",
-    "moderation_events.moderation_events_targets | CHECK (\nCASE\n    WHEN (action = ANY (ARRAY['submission_approve'::text, 'submission_reject'::text])) THEN ((submission_id IS NOT NULL) AND (report_id IS NULL) AND (category_id IS NULL) AND (actor_kind = 'human'::text) AND\n    CASE action\n        WHEN 'submission_approve'::text THEN (community_id IS NOT NULL)\n        ELSE (community_id IS NULL)\n    END)\n    WHEN (action = ANY (ARRAY['report_action'::text, 'report_dismiss'::text])) THEN ((report_id IS NOT NULL) AND (community_id IS NOT NULL) AND (submission_id IS NULL) AND (category_id IS NULL) AND (actor_kind = 'human'::text))\n    ELSE ((submission_id IS NULL) AND (report_id IS NULL) AND (num_nonnulls(community_id, category_id) = 1))\nEND)",
+    "moderation_events.moderation_events_targets | CHECK (\nCASE\n    WHEN (action = ANY (ARRAY['submission_approve'::text, 'submission_reject'::text])) THEN ((submission_id IS NOT NULL) AND (report_id IS NULL) AND (category_id IS NULL) AND (actor_kind = 'human'::text) AND\n    CASE action\n        WHEN 'submission_approve'::text THEN (community_id IS NOT NULL)\n        ELSE (community_id IS NULL)\n    END)\n    WHEN (action = ANY (ARRAY['report_action'::text, 'report_dismiss'::text, 'legal_hold_release'::text, 'report_grave_action'::text, 'report_grave_dismiss'::text, 'report_grave_dismiss_2p'::text])) THEN ((report_id IS NOT NULL) AND (community_id IS NOT NULL) AND (submission_id IS NULL) AND (category_id IS NULL) AND (actor_kind = 'human'::text))\n    ELSE ((submission_id IS NULL) AND (report_id IS NULL) AND (num_nonnulls(community_id, category_id) = 1))\nEND)",
+    "moderation_events.moderation_events_two_people | CHECK (((action <> ALL (ARRAY['confirm_age_rating'::text, 'legal_hold_release'::text, 'report_grave_dismiss_2p'::text])) OR (actor_kind <> 'human'::text) OR (second_actor_id IS NOT NULL)))",
     "moderation_events.moderation_events_values_length | CHECK ((((from_value IS NULL) OR (char_length(from_value) <= 120)) AND ((to_value IS NULL) OR (char_length(to_value) <= 120))))",
     "operator_identities.operator_identities_kind_valid | CHECK ((kind = ANY (ARRAY['responsible'::text, 'emergency_authorizer'::text])))",
     "operator_identities.operator_identities_label_key | UNIQUE (label)",
@@ -2057,17 +2558,21 @@
     "recovery_requests.recovery_requests_proofs_not_stored | CHECK (((opener_proof IS NULL) AND (authorizer_proof IS NULL)))",
     "recovery_requests.recovery_requests_security_delay | CHECK ((not_before >= (opened_at + '24:00:00'::interval)))",
     "recovery_requests.recovery_requests_subject_user_id_fkey | FOREIGN KEY (subject_user_id) REFERENCES users(id) ON DELETE RESTRICT",
-    "report_change_pending.report_change_pending_one_per_report | UNIQUE (report_id)",
+    "report_change_pending.report_change_pending_kind_valid | CHECK ((kind = ANY (ARRAY['status'::text, 'legal_hold'::text])))",
+    "report_change_pending.report_change_pending_one_per_report_kind | UNIQUE (report_id, kind)",
     "report_change_pending.report_change_pending_pkey | PRIMARY KEY (id)",
     "report_change_pending.report_change_pending_report_id_fkey | FOREIGN KEY (report_id) REFERENCES reports(id) ON DELETE RESTRICT",
     "report_change_pending.report_change_pending_settle | TRIGGER DEFERRABLE INITIALLY DEFERRED",
     "reports.reports_community_id_communities_id_fk | FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE RESTRICT",
     "reports.reports_contact_format | CHECK (((reporter_contact IS NULL) OR (((char_length(reporter_contact) >= 3) AND (char_length(reporter_contact) <= 254)) AND (reporter_contact ~ '^[^@[:space:]]+@[^@[:space:]]+$'::text))))",
     "reports.reports_details_length | CHECK (((details IS NULL) OR (char_length(details) <= 1000)))",
-    "reports.reports_grave_reason_has_legal_hold | CHECK (((reason <> ALL (ARRAY['illegal'::text, 'minors'::text, 'non_consensual_intimate'::text])) OR legal_hold))",
+    "reports.reports_grave_reason_has_hold_or_release | CHECK (((reason <> ALL (ARRAY['illegal'::text, 'minors'::text, 'non_consensual_intimate'::text])) OR legal_hold OR (legal_hold_released_at IS NOT NULL)))",
+    "reports.reports_legal_hold_release_consistent | CHECK (((legal_hold_released_at IS NULL) OR (NOT legal_hold)))",
+    "reports.reports_legal_hold_release_final | TRIGGER DEFERRABLE INITIALLY DEFERRED",
     "reports.reports_pkey | PRIMARY KEY (id)",
     "reports.reports_purged_contact_is_null | CHECK (((reporter_contact_purged_at IS NULL) OR (reporter_contact IS NULL)))",
     "reports.reports_reason_valid | CHECK ((reason = ANY (ARRAY['dead_link'::text, 'illegal'::text, 'minors'::text, 'non_consensual_intimate'::text, 'wrong_age_rating'::text, 'fraud'::text, 'spam'::text, 'copyright'::text, 'other'::text])))",
+    "reports.reports_release_only_terminal | CHECK (((legal_hold_released_at IS NULL) OR (status = ANY (ARRAY['actioned'::text, 'dismissed'::text]))))",
     "reports.reports_resolution_note_length | CHECK (((resolution_note IS NULL) OR (char_length(resolution_note) <= 500)))",
     "reports.reports_resolved_at_matches_status | CHECK (((status = ANY (ARRAY['actioned'::text, 'dismissed'::text])) = (resolved_at IS NOT NULL)))",
     "reports.reports_reviewed_by_fk | FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE RESTRICT",
@@ -2230,17 +2735,18 @@
     "CONNECT"
   ],
   "permissions": [
-    "age.confirm | reserved | sensitive=true two=true global=false moderation=true read_only=false assignable=true reauth=600",
+    "age.confirm | enabled | sensitive=true two=true global=false moderation=true read_only=false assignable=true reauth=600",
     "age.reclassify | reserved | sensitive=true two=true global=false moderation=true read_only=false assignable=true reauth=600",
     "audit.read | enabled | sensitive=false two=false global=true moderation=false read_only=true assignable=true reauth=0",
     "community.archive | enabled | sensitive=false two=false global=false moderation=true read_only=false assignable=true reauth=0",
     "community.publish | enabled | sensitive=true two=false global=false moderation=true read_only=false assignable=true reauth=600",
     "community.restore | enabled | sensitive=true two=false global=false moderation=true read_only=false assignable=true reauth=600",
     "community.suspend | enabled | sensitive=false two=false global=false moderation=true read_only=false assignable=true reauth=0",
-    "legal_hold.release | reserved | sensitive=true two=true global=false moderation=true read_only=false assignable=true reauth=600",
+    "legal_hold.release | enabled | sensitive=true two=true global=false moderation=true read_only=false assignable=true reauth=600",
     "recovery.approve | reserved | sensitive=true two=true global=false moderation=false read_only=false assignable=false reauth=600",
+    "report.dismiss.grave | enabled | sensitive=true two=true global=false moderation=true read_only=false assignable=true reauth=600",
     "report.resolve | enabled | sensitive=false two=false global=false moderation=true read_only=false assignable=true reauth=0",
-    "report.resolve.grave | reserved | sensitive=true two=false global=false moderation=true read_only=false assignable=true reauth=600",
+    "report.resolve.grave | enabled | sensitive=true two=false global=false moderation=true read_only=false assignable=true reauth=600",
     "submission.approve | enabled | sensitive=false two=false global=false moderation=true read_only=false assignable=true reauth=0",
     "submission.review | enabled | sensitive=false two=false global=false moderation=true read_only=false assignable=true reauth=0",
     "verification.record | enabled | sensitive=false two=false global=false moderation=true read_only=false assignable=true reauth=0"

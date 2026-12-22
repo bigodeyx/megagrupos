@@ -88,6 +88,7 @@ describe("migrations on a disposable database", () => {
       "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name",
     );
     expect(result.rows.map((row) => row.table_name)).toEqual([
+      "age_confirmation_pending",
       "auth_config",
       "auth_events",
       "categories",
@@ -95,7 +96,10 @@ describe("migrations on a disposable database", () => {
       "community_categories",
       "community_change_pending",
       "invitations",
+      "legal_preservation_orders",
+      "legal_review_records",
       "login_verifications",
+      "moderation_approval_requests",
       "moderation_authorizations",
       "moderation_chain_head",
       "moderation_events",

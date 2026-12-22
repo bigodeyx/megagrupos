@@ -282,12 +282,16 @@ describe("migration 0011: what ships", () => {
       "SELECT permission, sensitive, reauth_seconds, moderation, global_ok FROM rbac_permissions WHERE status = 'enabled' ORDER BY 1",
     );
     expect(enabledNow.map((r) => r.permission)).toEqual([
+      "age.confirm",
       "audit.read",
       "community.archive",
       "community.publish",
       "community.restore",
       "community.suspend",
+      "legal_hold.release",
+      "report.dismiss.grave",
       "report.resolve",
+      "report.resolve.grave",
       "submission.approve",
       "submission.review",
       "verification.record",
@@ -310,13 +314,8 @@ describe("migration 0011: what ships", () => {
       owner(),
       "SELECT permission FROM rbac_permissions WHERE status = 'reserved' ORDER BY 1",
     );
-    expect(reserved.map((r) => r.permission)).toEqual([
-      "age.confirm",
-      "age.reclassify",
-      "legal_hold.release",
-      "recovery.approve",
-      "report.resolve.grave",
-    ]);
+    // 0012 enables age.confirm, legal_hold.release and report.resolve.grave
+    expect(reserved.map((r) => r.permission)).toEqual(["age.reclassify", "recovery.approve"]);
   });
 
   it("the thirteen operations are callable only by the admin login; the helpers by nobody; the skeletons are gone", async (context) => {
@@ -402,16 +401,12 @@ describe("migration 0011: what ships", () => {
     }
     expect(await priv("reports", "reporter_contact", "UPDATE")).toBe(false);
     expect(await priv("reports", "details", "UPDATE")).toBe(false);
-    expect(await priv("reports", "legal_hold", "UPDATE")).toBe(false);
+    // 0012 (D28): the definer writes the hold, only through the guarded release
+    expect(await priv("reports", "legal_hold", "UPDATE")).toBe(true);
     expect(await priv("reports", "reason", "UPDATE")).toBe(false);
-    // D24: nothing can confirm an age rating, create a community as published or change its slug
-    for (const column of [
-      "age_rating_reviewed_at",
-      "age_rating",
-      "slug",
-      "index_policy",
-      "is_synthetic",
-    ]) {
+    // D24 (0011) and 0012: only the guarded two-person confirmation writes age_rating_reviewed_at
+    expect(await priv("communities", "age_rating_reviewed_at", "UPDATE")).toBe(true);
+    for (const column of ["age_rating", "slug", "index_policy", "is_synthetic"]) {
       expect(await priv("communities", column, "UPDATE"), column).toBe(false);
     }
     for (const column of ["status", "published_at", "verification_status", "last_verified_at"]) {
@@ -727,7 +722,8 @@ describe("publishing (community.publish) and restoring (community.restore)", () 
       `SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace
          AND prosrc ~* 'age_rating_reviewed_at\\s*=' AND proname LIKE 'moderation\\_%'`,
     );
-    expect(writers).toEqual([]);
+    // since 0012 exactly one function writes it: the completion of a two-person approval (age.confirm)
+    expect(writers).toEqual([{ proname: "moderation_complete_approval" }]);
     // suspended communities without it cannot come back either
     const s = await community({ status: "suspended", reviewed: false });
     expect(await call(restoreSql, m.hash, s)).toBe("MG014");
@@ -1428,7 +1424,7 @@ describe("general reports (report.resolve): privacy, resolution and the binding 
           "SELECT status FROM rbac_permissions WHERE permission = 'report.resolve.grave'",
         )
       )[0]!.status,
-    ).toBe("reserved");
+    ).toBe("enabled"); // 0012: its own function (moderation_resolve_grave_report)
   });
 
   it("D20: a preventive suspension changes nothing about the serious reports of that community", async (context) => {

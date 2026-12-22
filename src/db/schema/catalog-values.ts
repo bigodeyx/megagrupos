@@ -36,6 +36,11 @@ export const MODERATION_ACTIONS = [
   // Decisions about a report (S4, 0011). Never a community transition.
   "report_action",
   "report_dismiss",
+  // Two-person and serious-report decisions (S4, 0012).
+  "legal_hold_release",
+  "report_grave_action",
+  "report_grave_dismiss",
+  "report_grave_dismiss_2p",
 ] as const;
 
 export const MODERATION_REASON_CODES = [
@@ -48,6 +53,17 @@ export const MODERATION_REASON_CODES = [
   "inactive",
   "owner_request",
   "other",
+  // Serious report resolutions and legal hold releases (S4, 0012).
+  "confirmed",
+  "referred",
+  "removed",
+  "no_violation",
+  "unverifiable",
+  "already_resolved",
+  "legal_review_completed",
+  "order_expired",
+  "misclassified",
+  "retention_period_ended",
 ] as const;
 
 export const SLUG_ENTITY_TYPES = ["community", "category"] as const;

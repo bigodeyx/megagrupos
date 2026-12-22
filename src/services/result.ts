@@ -32,6 +32,18 @@ export type ServiceErrorCode =
   | "categories_changed"
   | "isolation_required"
   | "busy"
+  // two-person decisions and serious reports (S4, 0012): decided by the database
+  | "approval_not_found"
+  | "approval_not_open"
+  | "same_person"
+  | "first_approver_not_enabled"
+  | "state_changed"
+  | "already_confirmed"
+  | "report_not_eligible"
+  | "approval_already_open"
+  | "second_approval_required"
+  | "legal_review_insufficient"
+  | "preservation_in_force"
   // reports
   | "community_not_found"
   | "report_not_found"
