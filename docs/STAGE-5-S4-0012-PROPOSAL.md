@@ -1,8 +1,8 @@
-# S4, migration 0012: proposta técnica (revisão 2)
+# S4, migration 0012: proposta técnica (revisão 3)
 
 Status: **proposta documental, nada implementado.** Base: `main` em `25ad560` (0011 integrada pelo PR #26). Fontes: `docs/STAGE-5-S4-PROPOSAL.md` (revisão 4, seções 3.1, 3.2, 3.6, 3.7, 3.8, 3.9 e 4), `docs/STAGE-5-S4-0011-PROPOSAL.md`, `docs/DATABASE.md` (seções 0009, 0010 e 0011) e as lições das auditorias dos PRs #24 a #26 (bloqueios explícitos em vez de confiar em chave estrangeira, decisão presa à transição real, privilégios por coluna sem fixture, concorrência testada nos dois sentidos).
 
-**Revisão 2** incorpora as decisões do proprietário sobre a revisão 1 (seção 2: D26 a D32 decididas) e as seis correções da auditoria do PR #27: (1) vínculo obrigatório entre pedido, autorização, recurso, decisão real e evento, com rollback, savepoints, replay e falsificação (seção 5); (2) comprovação da revisão jurídica externa e da ausência de obrigação de preservação vigente para `legal_hold.release` (seção 6); (3) ajuste estrito de `reports_guard_update` e das constraints de `legal_hold` (seção 7); (4) invalidação e concorrência entre conclusão, revogação e desativação de A (seção 8); (5) testes, matriz de privilégios, contrato de eventos, catálogo de permissões e sequência de locks atualizados (seções 4, 9, 10 e 11); (6) este documento é a única alteração do PR #27.
+**Revisão 3** incorpora a auditoria do PR #27 sobre a revisão 2: D33 e D34 **aprovadas** (seção 2) e cinco correções obrigatórias: (1) protocolo transacional que fecha a corrida entre `legal_hold.release` e a criação de ordens de preservação, inclusive sobre a comunidade, **sem depender só de `SELECT … FOR SHARE` sobre linhas existentes** (seção 6.3); (2) cancelamento por A × conclusão por B, com ordem de locks, resultados permitidos e testes nos dois sentidos (seção 8.2); (3) uso único, imutabilidade e invalidação dos registros de revisão jurídica (seção 6.2 e 8.3); (4) a D33 não pode ser contornada nem por função futura que use `report.resolve.grave` (seção 5.4); (5) D26 a D34, os vínculos pedido/autorização/transição/evento e a cadeia v3 permanecem (seção 13). A revisão 2 (D26 a D32 decididas; vínculos, revisão jurídica, guard de `reports`, concorrência) continua válida onde esta revisão não a altera.
 
 Esta proposta **não autoriza** implementação, merge, deploy, aplicação em banco persistente, criação de operadores ou credenciais reais, S5 ou Adultos (+18). A implementação só começa depois da aprovação do proprietário e da auditoria independente desta revisão.
 
@@ -34,10 +34,10 @@ Ratificadas antes: D14 (segunda aprovação válida por até 24 h; `age.reclassi
 - **D31 — aprovada.** Permissões da 0012 habilitadas na migration, **sem operadores ou ativação real**.
 - **D32 — aprovada.** Publicação ponta a ponta depois de `age.confirm`, **sem modificar as funções da 0011**.
 
-**Propostas nesta revisão (decorrem das decisões acima; precisam de aprovação):**
+**Decididas pelo proprietário na auditoria do PR #27 sobre a revisão 2:**
 
-- **D33 — permissão `report.dismiss.grave`.** Mecanismo de D29: permissão nova (nasce `reserved` e é habilitada na mesma migration, como `community.publish` na 0011), sensível, `needs_two_people`, 600 s, só `trust_safety`; alterar `report.resolve.grave` para duas pessoas afetaria todas as decisões, o que a D29 proíbe.
-- **D34 — evidência de revisão jurídica.** Tabelas `legal_review_records` e `legal_preservation_orders`, escritas só pelo operador (seção 6); o aplicativo guarda apenas referência opaca, resumo criptográfico e datas.
+- **D33 — aprovada.** `report.dismiss.grave`: sensível, `needs_two_people`, reautenticação de 600 s, exclusiva de `trust_safety`; é o **único** caminho humano para `dismissed` de `minors` e `non_consensual_intimate`.
+- **D34 — aprovada.** Tabelas `legal_review_records` e `legal_preservation_orders`: registro exclusivo do operador, documentos externos, referências opacas, resumo criptográfico e contraassinatura.
 
 ## 3. O que já existe (0004 a 0011) e o que a 0012 muda
 
@@ -88,14 +88,16 @@ Colunas: `id`, `permission`, `target_kind` (`community`/`report`), `target_id`, 
 
 CHECK novo em `moderation_events`: ação em (`confirm_age_rating`, `legal_hold_release`, `report_grave_dismiss_2p`) ⇒ `actor_kind <> 'human' OR second_actor_id IS NOT NULL`.
 
-### 5.4 Segunda aprovação de `dismissed` grave sensível (D29, D33) — não contornável
+### 5.4 Segunda aprovação de `dismissed` grave sensível (D29, D33) — não contornável, nem por função futura
 
-Camadas independentes, cada uma suficiente para barrar o caminho de uma pessoa:
-1. **Catálogo:** `report.dismiss.grave` é a única permissão mapeada à ação `report_grave_dismiss_2p`; ela tem `needs_two_people`.
-2. **Autorização:** `moderation_open_authorization` **recusa** (`42501`) qualquer permissão com `needs_two_people` sem `approval_request_id` válido; a regra vive na função de autorização, não nas funções de operação.
-3. **Função de uma pessoa:** `moderation_resolve_grave_report` recusa `MG027` quando o resultado é `dismissed` e o motivo é `minors` ou `non_consensual_intimate` (o motivo é lido da denúncia sob bloqueio; o definidor não tem `UPDATE` em `reason`).
-4. **Gatilho de consumo (defesa em profundidade para funções futuras):** ao consumir autorização de evento `report_grave_dismiss` ou `report_dismiss`, re-deriva da denúncia real: motivo `minors`/`non_consensual_intimate` com `to_value = 'dismissed'` só passa se a ação for `report_grave_dismiss_2p`, a permissão `report.dismiss.grave` e `second_actor_id` não nulo; senão `23514` (`reports_grave_dismiss_needs_second_approval`).
-5. **`legal_hold` intacto:** o rastreador e o guard da denúncia recusam qualquer mudança de `legal_hold` ou `legal_hold_released_at` fora da liberação (seção 7).
+O requisito é imposto em cinco camadas independentes e, **o essencial**, **a partir da transição real da denúncia, não do nome da função, da ação ou da permissão que o chamador escolher**:
+1. **Catálogo:** `report.dismiss.grave` é a única permissão mapeada à ação `report_grave_dismiss_2p` (`moderation_action_permission`); ela tem `needs_two_people`.
+2. **Autorização:** `moderation_open_authorization` **recusa** (`42501`) qualquer permissão com `needs_two_people` sem `approval_request_id` válido; a regra vive na função de autorização, não nas funções de operação. Além disso recusa a combinação (denúncia-alvo com motivo `minors`/`non_consensual_intimate`, ação que leve a `dismissed`) quando a permissão pedida não é `report.dismiss.grave`: uma função futura que abra autorização com `report.resolve.grave` e qualquer ação de arquivamento é recusada **antes** de gravar.
+3. **Função de uma pessoa:** `moderation_resolve_grave_report` recusa `MG027` quando o resultado é `dismissed` e o motivo é `minors` ou `non_consensual_intimate` (motivo lido sob bloqueio; o definidor não tem `UPDATE` em `reason`).
+4. **Rastreador (decisivo contra função futura):** o trigger `reports_zz_track_decision` (executado pelo próprio `UPDATE` de `status` feito pelo definidor, portanto inevitável) grava na linha do rastreador, **derivado do registro real**, o indicador `requires_second_approval` (verdadeiro se `NEW.status = 'dismissed'` e `reason IN ('minors','non_consensual_intimate')`). Ao consumir autorização, `moderation_events_consume_authorization` aplica a regra a **todo evento humano de denúncia** cuja linha do rastreador tenha o indicador, **independentemente da ação, da permissão e da função de origem**: exige ação `report_grave_dismiss_2p`, permissão `report.dismiss.grave`, `second_actor_id` não nulo, `approval_request_id` de pedido `completed` **na mesma transação** e `to_value = 'dismissed'`; senão `23514` (`reports_grave_dismiss_needs_second_approval`). Como o evento precisa bater com a transição do rastreador (`from`/`to`), uma função futura não escapa rotulando o evento como `actioned` ou usando `report_action`/`report_dismiss`/`report_grave_dismiss`: a transição real continua sendo `dismissed` e o evento não casa. `UPDATE` de `status` pelo definidor sem evento falha no COMMIT (`reports_change_has_event`).
+5. **Constraints e guard:** CHECK em `moderation_events` (`report_grave_dismiss_2p` ⇒ `second_actor_id` não nulo em evento humano; `report_grave_dismiss` e `report_grave_action` ⇒ `to_value` coerente) e o guard de `legal_hold` (seção 7), que recusa qualquer mudança de `legal_hold`/`legal_hold_released_at` fora da liberação.
+
+**Testes obrigatórios de contorno (funções de teste do dono, `SECURITY DEFINER`, sem concessão que mascare falha):** (a) abrir autorização `report.resolve.grave` + ação `report_grave_dismiss` sobre denúncia `minors`; (b) o mesmo com ação `report_dismiss` e com `report_action`; (c) ação `report_grave_dismiss_2p` com permissão `report.resolve.grave`; (d) ação e permissão corretas **sem** pedido (`approval_request_id` nulo) e com pedido de **outro** alvo, **outra** permissão ou já concluído; (e) `UPDATE` de `status` sem evento e evento de `actioned` com transição para `dismissed`; (f) `INSERT` forjado em `moderation_approval_requests`/`moderation_authorizations` com `completed`; (g) o caminho permitido de uma pessoa continua valendo para `illegal` (`report_grave_dismiss`) e para `actioned` de qualquer motivo grave. Todos falham no banco, com `verifyChain` limpo e nenhuma linha residual.
 
 Motivos de lista fechada: `actioned` (`confirmed`, `referred`, `removed`); `dismissed` (`no_violation`, `duplicate`, `unverifiable`, `already_resolved`); nota opcional de até 500 caracteres só na resolução de uma pessoa (a conclusão de duas pessoas usa só `reason_code`).
 
@@ -111,14 +113,34 @@ Motivos de lista fechada: `actioned` (`confirmed`, `referred`, `removed`); `dism
 
 **Princípio:** a revisão jurídica acontece **fora** do aplicativo; o banco guarda só prova mínima, não sensível, de que ela existe, é suficiente e está vigente. Nenhum nome, número de processo, conteúdo, e-mail ou texto livre entra em tabela ou evento.
 
-**`legal_review_records`** (escrita só por operador; sem privilégio algum para aplicação ou definidor além de `SELECT` de colunas mínimas):
-`id`, `ref` (identificador opaco gerado, `LR-` + 20 caracteres de alfabeto fixo, sem significado), `report_id` (FK `RESTRICT`), `outcome` (`release_approved` | `preserve_required`), `document_digest` (sha-256 do documento externo, 32 bytes), `custody_slot` (código de lista fechada do local de custódia, por exemplo `counsel_file`, `operator_vault`), `registered_at`, `valid_until` (`<= registered_at + 30 dias`), `registered_by_operator`, `countersigned_by_operator` (**outro** operador `responsible`, como nas concessões de papel de risco), `used_by_request_id` (nulo até o uso; `UNIQUE`). Imutável, salvo `used_by_request_id`. O documento **nunca** entra no banco, no repositório nem em log.
+### 6.1 Tabelas (escritas só por operador: login `migrator` com prova de operador, como nas concessões de papel de risco)
 
-**`legal_preservation_orders`** (escrita só por operador): `id`, `ref` opaca, `scope` (`report` | `community`), `target_id`, `document_digest`, `custody_slot`, `registered_at`, `lifted_at` (nulo enquanto vigente), `lifted_review_id` (FK; só se levanta com registro `release_approved`), contraassinatura obrigatória no registro e no levantamento.
+**`legal_review_records`**: `id`, `ref` (opaca, `LR-` + 20 caracteres de alfabeto fixo, sem significado), `report_id` (FK `RESTRICT`), `outcome` (`release_approved` | `preserve_required`), `document_digest` (sha-256 do documento externo, 32 bytes), `custody_slot` (código de lista fechada do local de custódia), `registered_at`, `valid_until` (CHECK `<= registered_at + 30 dias`), `registered_by_operator`, `countersigned_by_operator` (CHECK `<>`), `bound_request_id` (FK, `UNIQUE`, nulo até a abertura do pedido) e `used_authorization_id` (FK, `UNIQUE`, nulo até a conclusão).
 
-**Procedimento de custódia (condição de ativação):** o original fica sob custódia jurídica real (advogado ou cofre do operador), com acesso por duas pessoas e registro externo; o operador calcula o resumo criptográfico, registra a referência opaca e anota o local pelo código de lista fechada; a referência é a única coisa que circula entre operador, `trust_safety` e o pedido. Perda do original invalida o registro (operador marca nova revisão). Os responsáveis reais e o fluxo escrito são pré-requisito de ativação, sem os quais a função fica inerte.
+**`legal_preservation_orders`**: `id`, `ref` opaca, `scope` (`report` | `community`), `target_id`, `document_digest`, `custody_slot`, `registered_at`, `registered_by_operator`, `countersigned_by_operator`, `lifted_at` (nulo enquanto vigente), `lifted_review_id` (FK; só se levanta com registro `release_approved` e contraassinatura). **Não existe `DELETE`**; uma ordem levantada continua no histórico.
 
-**Recusa da liberação** (`moderation_open_approval` e `moderation_release_legal_hold`, os dois, sob bloqueio): `MG028` se não houver registro `release_approved` para **esta** denúncia, ou ele estiver vencido, sem contraassinatura, já usado, com `document_digest` ausente, ou se existir registro `preserve_required` **mais recente**; `MG029` se houver ordem de preservação vigente (`lifted_at IS NULL`) cobrindo a denúncia ou a comunidade dela; `MG025` se a denúncia não for terminal ou já tiver sido liberada. A conclusão **consome** o registro (`used_by_request_id`) na mesma transação; o resumo do registro entra no `payload_hash`, de modo que troca de registro entre abertura e conclusão dá `MG023`. A cadeia liga evento → autorização → pedido → registro (a prova fica nas tabelas, fora da cadeia: limite declarado na seção 12).
+O documento **nunca** entra no banco, no repositório nem em log. **Custódia (condição de ativação):** o original fica sob custódia jurídica real (advogado ou cofre do operador), acesso por duas pessoas e registro externo; o operador calcula o resumo, registra a referência opaca e o código do local; só a referência circula entre operador, `trust_safety` e o pedido. Perda do original exige nova revisão (novo registro). Os responsáveis reais e o fluxo escrito são pré-requisito de ativação, sem os quais a função fica inerte.
+
+### 6.2 Uso único, imutabilidade e invalidação dos registros de revisão (D34)
+
+- **Imutabilidade.** Trigger `legal_review_records_guard` (`BEFORE UPDATE OR DELETE`, mais `BEFORE TRUNCATE`), válido para **todos os papéis, inclusive superusuário** (limite: `session_replication_role = replica`): `DELETE` e `TRUNCATE` recusados; `UPDATE` só de `bound_request_id` (`NULL → id`, **uma vez**) e de `used_authorization_id` (`NULL → id`, **uma vez**, e só se `bound_request_id` já for o pedido dono da autorização); nenhuma outra coluna muda; nenhum valor é limpo nem trocado. As mesmas travas valem para `legal_preservation_orders` (só `lifted_at`/`lifted_review_id`, `NULL → valor`, uma vez).
+- **Ligação na abertura.** `moderation_open_approval` de `legal_hold.release` **liga** o registro ao pedido (`bound_request_id := request.id`, `UNIQUE`) sob `FOR UPDATE` do registro; o pedido guarda `legal_review_id` (imutável) e o resumo do registro entra no `payload_hash`. Um registro **não pode** ser usado por outro pedido, nem substituído no pedido depois da abertura (trocar de registro exige novo pedido e novo registro).
+- **Queima.** Pedido cancelado, vencido ou invalidado **não devolve** o registro: continua ligado e inutilizável (decisão conservadora; custo operacional: novo registro jurídico). A conclusão grava `used_authorization_id` na mesma transação da autorização, do evento e do rastreador; transação revertida desfaz tudo (inclusive a ligação feita na mesma transação).
+- **Invalidação (estado efetivo derivado, avaliado em toda tentativa de conclusão e em toda abertura posterior).** O pedido de `legal_hold.release` é **inutilizável** (`MG028`/`MG029`, sem escrita) se, no instante da conclusão e sob os bloqueios da seção 6.3: (i) o registro venceu (`valid_until <= clock_timestamp()`); (ii) existe registro `preserve_required` **posterior** (`id` maior) para a mesma denúncia; (iii) existe ordem de preservação **vigente** aplicável (denúncia ou comunidade), inclusive registrada **depois** da abertura; (iv) falta contraassinatura ou `document_digest`; (v) o registro deixou de ser o ligado ao pedido. A materialização de `invalidated` segue a regra da seção 8.4.
+
+### 6.3 Protocolo transacional: liberação × novas ordens de preservação (inclusive da comunidade)
+
+**Problema.** Ler `legal_preservation_orders` com `FOR SHARE` só trava linhas **que já existem**: uma ordem inserida depois da leitura e confirmada antes do COMMIT da liberação não seria vista nem bloquearia nada. Por isso a exclusão mútua é feita sobre um **objeto que sempre existe**: a **linha da comunidade** da denúncia (âncora de preservação).
+
+**Lado do operador (registro, levantamento e registro de `preserve_required`).** Triggers `BEFORE INSERT OR UPDATE` em `legal_preservation_orders` e `BEFORE INSERT` em `legal_review_records` (portanto valem para qualquer caminho de escrita, inclusive `INSERT` direto de superusuário, não só para o script do operador): resolvem a comunidade do alvo (`scope = community`: o próprio id; `scope = report` e registros de revisão: a comunidade da denúncia, lida sob `FOR SHARE` da denúncia) e tomam `SELECT 1 FROM communities WHERE id = … FOR UPDATE` **como comando próprio**, antes de gravar. O lock é mantido até o COMMIT da transação do operador. Ordem de locks do operador: denúncia (`FOR SHARE`, só quando o alvo é denúncia) → comunidade `FOR UPDATE` → inserção (mesma ordem global `reports → communities`).
+
+**Lado da liberação (`moderation_open_approval`, informativo; `moderation_release_legal_hold`, **autoritativo**).** Ordem: autorização de B → pedido `FOR UPDATE` → A `NOWAIT` → denúncia `FOR UPDATE` (comando próprio) → **comunidade `FOR SHARE` (comando próprio)** → **em comandos novos** (cada comando VOLÁTIL toma novo snapshot em `READ COMMITTED`): registros de revisão e ordens de preservação aplicáveis (`MG028`/`MG029`) → `UPDATE` de `reports` → autorização, evento, cabeça. `FOR SHARE` na comunidade conflita com o `FOR UPDATE` do operador e é compatível com outras liberações e com o `FOR KEY SHARE` da entrada pública de denúncias. A função exige `READ COMMITTED` (`MG018`).
+
+**Propriedade garantida.** Seja *L* o instante em que a liberação obtém o lock da comunidade. (a) Registro do operador com lock já tomado antes de *L*: a liberação **espera**; ao liberar, ou a transação do operador foi confirmada (a ordem é visível ao comando seguinte ⇒ `MG029`) ou foi desfeita (liberação prossegue). (b) Registro do operador que tenta o lock depois de *L*: **espera** até o COMMIT da liberação e é serializado depois dela (a ordem vale daí em diante; a liberação anterior não é desfeita e outras denúncias da comunidade seguem retidas). Logo, **nenhuma ordem pode ser confirmada entre a leitura e o COMMIT da liberação**: toda ordem confirmada antes do COMMIT da liberação já era visível na leitura.
+
+**Segunda linha (não substitui o protocolo).** Trigger de restrição `reports_legal_hold_release_final` (`DEFERRABLE INITIALLY DEFERRED`, `SECURITY DEFINER`, `AFTER UPDATE OF legal_hold`, `WHEN` `OLD.legal_hold AND NOT NEW.legal_hold`): no COMMIT relê, em comando novo, ordens vigentes e `preserve_required` posteriores e recusa (`23514`, `reports_release_preservation_final`). Cobre o caso de função futura que pule o protocolo, mas **não** é a garantia principal (um registro confirmado exatamente entre a releitura e o fim do COMMIT só é impedido pelos locks).
+
+**Testes (conexões reais, `waitUntilBlocked`, nos dois sentidos, commit e rollback de cada lado):** operador registra ordem de `scope = community` e de `scope = report` com a liberação em voo e vice-versa; `INSERT` direto de superusuário na tabela (o trigger toma o lock); registro de `preserve_required` em voo; liberação de **outra** denúncia da mesma comunidade em voo (liberações não se bloqueiam entre si); liberação × publicação/restauração da 0011 (`FOR UPDATE` espera o `FOR SHARE`); 200 rodadas de estresse misturando liberação, registro, levantamento e rollback, com invariante verificado **na mesma conexão/transação**: `legal_hold = false` ⇒ nenhuma ordem vigente confirmada antes do commit da liberação; apenas erros {`null`, `MG020`, `MG022`, `MG023`, `MG028`, `MG029`, `55P03`}, nenhum `40P01`; função de teste que **pula o protocolo** é barrada pela segunda linha.
 
 Motivos de liberação (lista fechada, sem texto livre): `legal_review_completed`, `order_expired`, `misclassified`, `retention_period_ended`.
 
@@ -132,26 +154,53 @@ Motivos de liberação (lista fechada, sem texto livre): `legal_review_completed
 - **Rastreador `legal_hold`** (`report_change_pending.kind = 'legal_hold'`): o trigger `reports_zz_track_decision` registra a mudança só quando `current_user = megagrupos_definer`; o evento `legal_hold_release` a consome; mudança sem evento falha no COMMIT (`reports_change_has_event`).
 - **Retenção do contato (D28.1):** `purge_reporter_contacts(older_than)` troca `resolved_at` por `greatest(resolved_at, legal_hold_released_at)` (e passa a aceitar `NOT legal_hold` com marca de liberação); **a migration não define prazo** e nenhuma rotina agendada é criada.
 
-## 8. Invalidação e concorrência (A, B, revogação, desativação)
+## 8. Invalidação e concorrência (A, B, revogação, desativação, cancelamento)
 
-**Ordem de bloqueios da conclusão:** `users(B) → sessions(B) → role_assignments(B)` (dentro de `auth_authorize_detail`) `→ moderation_approval_requests FOR UPDATE → users(A) FOR SHARE NOWAIT → role_assignments(A) FOR SHARE NOWAIT → legal_review_records / legal_preservation_orders FOR SHARE (id) → alvo (denúncia FOR UPDATE; comunidade FOR NO KEY UPDATE ou FOR SHARE, ordem da 0011) → moderation_authorizations → *_change_pending → moderation_chain_head`. O operador de revogação e a desativação tomam `users` e depois `role_assignments` da própria pessoa (mesma ordem relativa), e nunca o pedido.
+### 8.1 Ordem de bloqueios da conclusão e da abertura
+
+**Conclusão (B):** `users(B) → sessions(B) → role_assignments(B)` (dentro de `auth_authorize_detail`) `→ moderation_approval_requests FOR UPDATE` (bloqueante) `→ users(A) FOR SHARE NOWAIT → role_assignments(A) FOR SHARE NOWAIT → alvo: denúncia FOR UPDATE → comunidade (FOR SHARE na liberação; FOR NO KEY UPDATE em `age.confirm`; FOR SHARE na resolução grave, como na 0011) → legal_review_records / legal_preservation_orders (leitura em comandos novos; `FOR UPDATE` do registro só para gravar o uso) → moderation_authorizations → *_change_pending → moderation_chain_head`.
+
+**Abertura (A):** autorização de A `→ pedidos `open` do mesmo alvo `FOR UPDATE` (ids em ordem, para materializar vencidos/inutilizáveis) → alvo (denúncia, comunidade) → registro de revisão (liga ao pedido) → inserção do pedido`. **O pedido sempre vem antes do alvo**, em abertura, conclusão e cancelamento: quem segura o pedido nunca espera por quem segura o alvo e quer o pedido.
+
+**Cancelamento (A):** autorização de A `→ pedido FOR UPDATE NOWAIT` (recusa fechada, `55P03`, em vez de esperar) `→ UPDATE de status → auth_events`.
+
+### 8.2 Cancelamento por A × conclusão por B (nos dois sentidos)
+
+| Situação | Resultado permitido | Motivo |
+|---|---|---|
+| B em voo (pedido travado, não confirmado) e A cancela | cancelamento `55P03` **imediato** (`NOWAIT`); depois do COMMIT de B, novo cancelamento ⇒ `MG020`; se B desfaz, o cancelamento passa | `NOWAIT`; sem espera, sem ciclo |
+| A cancela (em voo, não confirmado) e B chega | B **espera** no `FOR UPDATE` do pedido; cancelamento confirmado ⇒ B `MG020` (e não grava nada); cancelamento desfeito ⇒ B conclui | B é bloqueante só aqui; o titular do lock (A) não espera nada de B |
+| Cancelamento confirmado antes da chamada de B | B `MG020` | estado lido sob `FOR UPDATE` |
+| Conclusão confirmada antes da chamada de A | cancelamento `MG020` | idem |
+| Dois cancelamentos simultâneos (A em duas sessões) | um cancela; o outro `55P03` ou `MG020` | `NOWAIT` |
+| A cancela × operador revoga A | independentes; cancelamento já iniciado é válido (ato de A, autorizado no instante) | cancelamento não depende da habilitação posterior de A |
+
+**Por que não há deadlock.** B segura, nesta ordem, linhas de B, o pedido e (sem esperar) as de A em `FOR SHARE`; o cancelamento de A segura as linhas de A em `FOR SHARE` (compatíveis com o `FOR SHARE NOWAIT` de B) e só tenta o pedido, com `NOWAIT`, sem nunca esperar. Nenhum participante espera por um lock mantido por alguém que espera por ele; o único bloqueio longo (B no pedido) é contra um titular que não espera mais nada. O operador de revogação toma `users` e depois `role_assignments` da própria pessoa e nunca o pedido.
+
+### 8.3 Tabela de cenários de invalidação (continua válida a da revisão 2, acrescida)
 
 | Cenário | Resultado exigido | Por quê |
 |---|---|---|
-| Revogação/desativação de A **antes** da leitura de B | `MG022`, sem escrita | A relido sob `FOR SHARE NOWAIT` já revogado |
-| Revogação/desativação de A **em andamento** (linha com lock de escrita) | `55P03` (nunca espera) | `NOWAIT`: sem ciclo |
-| Conclusão de B **em andamento** quando o operador revoga A | a revogação **espera** a conclusão; a decisão vale | `FOR SHARE` de B bloqueia o `UPDATE` do revogador até o COMMIT; A estava habilitado no instante da decisão |
+| Revogação/desativação de A **antes** da leitura de B | `MG022`, sem escrita | A relido sob `FOR SHARE NOWAIT` |
+| Revogação/desativação de A **em andamento** (lock de escrita não confirmado) | `55P03` (nunca espera) | `NOWAIT`: sem ciclo |
+| Conclusão de B **em andamento** quando o operador revoga A | a revogação **espera** o COMMIT de B; a decisão vale | `FOR SHARE` de B bloqueia o `UPDATE` do revogador; A estava habilitado na decisão |
 | Dois B concluindo o mesmo pedido | um conclui; o outro `MG020` | `FOR UPDATE` do pedido |
-| A cancela × B conclui | só um vence; sem ciclo | cancelamento toma a autorização de A (compartilhada com `NOWAIT` de B) e depois o pedido; B não espera nada de A |
-| A reabre ou outro abre pedido do mesmo alvo × conclusão | `MG026` ou `MG020`; nunca dois eventos | índice único parcial e `FOR UPDATE` |
-| Renovação substitutiva da atribuição de A | pedido **invalidado** (a atribuição de abertura já não é a vigente) | S4 3.6 |
+| Segunda abertura para o mesmo alvo × conclusão | `MG026` ou `MG020`; nunca dois eventos | índice único parcial e pedido antes do alvo |
+| Renovação substitutiva da atribuição de A | pedido **invalidado** | a atribuição de abertura já não é a vigente |
 | Logout/expiração/revogação da **sessão** de A | **sem efeito** | ato histórico |
-| Prazo de 24 h ou janela de B vence durante espera por lock | `42501`/`MG020`, sem escrita | `clock_timestamp()` reconferido depois do último lock e depois da cabeça (z2) |
-| Alteração estrutural (superusuário) de `age_rating_reviewed_at`, `legal_hold` ou `status` durante a conclusão | serializada pelos bloqueios; no pior caso barrada no COMMIT | **o gatilho deferido não substitui os bloqueios** |
+| Prazo de 24 h ou janela de B vence durante espera | `42501`/`MG020`, sem escrita | `clock_timestamp()` reconferido depois do último lock e depois da cabeça (z2) |
+| **Registro de revisão vence** entre abertura e conclusão | `MG028`, sem escrita; pedido inutilizável | seção 6.2 (i) |
+| **Ordem de preservação confirmada depois da abertura** (denúncia ou comunidade) | `MG029`, sem escrita; pedido inutilizável | seção 6.2 (iii) e protocolo 6.3 |
+| **Novo registro `preserve_required`** depois da abertura | `MG028`, sem escrita | seção 6.2 (ii) |
+| Alteração estrutural de `age_rating_reviewed_at`, `legal_hold` ou `status` durante a conclusão | serializada pelos bloqueios; no pior caso barrada no COMMIT | **o gatilho deferido não substitui os bloqueios** |
 
-**Estado efetivo derivado.** Falha reverte inclusive um `invalidated` gravado na mesma chamada; por isso `status` guarda só o que foi gravado com sucesso e o estado **efetivo** é derivado (pedido `open` com prazo vencido ou A inabilitado é inutilizável). A materialização (`expired`/`invalidated`) ocorre em `moderation_open_approval` do mesmo alvo (sob bloqueio, ids em ordem) e em rotina manual do operador, sem agendador novo.
+### 8.4 Estado efetivo derivado
 
-**Testes de concorrência e estresse (nos dois sentidos, com `waitUntilBlocked`, conexões reais):** cada linha da tabela; 200 rodadas de estresse misturando conclusão, cancelamento, revogação, desativação e reabertura, com **contagem de invariantes na mesma conexão/transação** da decisão, exigindo apenas erros em {`null`, `MG020`, `MG021`, `MG022`, `MG023`, `MG026`, `42501`, `55P03`}, nenhum `40P01`, pedido `completed` ⇔ um evento com `second_actor_id = opened_by`, nenhuma autorização sem evento, nenhuma conclusão com A inabilitado no instante da decisão e `verifyChain` limpo. Mais: `age.confirm` × publicação nos dois sentidos (confirmar antes ⇒ publica; publicar antes ⇒ `MG014`, nunca publica sem confirmação); resolução grave × publicação/restauração (`MG017`, D20) nos dois sentidos; liberação × expurgo do contato (o expurgo nunca vê `legal_hold = false` sem `legal_hold_released_at`).
+Falha reverte inclusive um `invalidated` gravado na mesma chamada; por isso `status` guarda só o que foi gravado com sucesso e o estado **efetivo** é derivado (pedido `open` com prazo vencido, A inabilitado, registro vencido ou ordem de preservação aplicável é inutilizável). A materialização (`expired`/`invalidated`) ocorre em `moderation_open_approval` do mesmo alvo (pedidos em ordem de id, antes do alvo) e em rotina manual do operador, sem agendador novo.
+
+### 8.5 Testes de concorrência e estresse (nos dois sentidos, `waitUntilBlocked`, conexões reais)
+
+Cada linha das tabelas 8.2 e 8.3, **cada uma com commit e com rollback do lado em voo**, inclusive NOWAIT (A e B em voo e operador revogando); 200 rodadas misturando conclusão, cancelamento, revogação, desativação, reabertura, registro de revisão e de ordem, com invariantes contados **na mesma conexão/transação** da decisão: erros apenas em {`null`, `MG020`, `MG021`, `MG022`, `MG023`, `MG026`, `MG028`, `MG029`, `42501`, `55P03`}; nenhum `40P01`; pedido `completed` ⇔ um evento com `second_actor_id = opened_by`; nenhuma autorização sem evento; nenhum registro com `used_authorization_id` sem evento; `verifyChain` limpo. Mais: `age.confirm` × publicação nos dois sentidos (confirmar antes ⇒ publica; publicar antes ⇒ `MG014`); resolução grave × publicação/restauração (`MG017`, D20); liberação × expurgo do contato (o expurgo nunca vê `legal_hold = false` sem `legal_hold_released_at`).
 
 ## 9. Matriz de privilégios (testada sem GRANT de fixture)
 
@@ -163,7 +212,7 @@ Motivos de liberação (lista fechada, sem texto livre): `legal_review_completed
 | `age_confirmation_pending`, `report_change_pending` | só triggers escrevem; definidor `SELECT`/`INSERT` das colunas de decisão | nada | nada | nada |
 | `communities` | `UPDATE (status, published_at, verification_status, last_verified_at, age_rating_reviewed_at)`; **sem** `age_rating`, `slug`, `is_synthetic` | nada | nada | dono |
 | `reports` | `SELECT (id, community_id, reason, details, status, legal_hold, legal_hold_released_at, created_at)`; `UPDATE (status, resolved_at, resolution_note, reviewed_by, legal_hold, legal_hold_released_at)`; **sem** `reporter_contact`, `reason`, `details` (escrita) | nada | só `INSERT` da denúncia (0006) | dono |
-| `legal_review_records`, `legal_preservation_orders` | `SELECT` colunas mínimas (sem `document_digest`)  e `UPDATE (used_by_request_id)` só em `legal_review_records` | nada | nada | `INSERT`/`UPDATE` pelos scripts |
+| `legal_review_records`, `legal_preservation_orders` | `SELECT` de colunas mínimas (sem `document_digest`); `UPDATE (bound_request_id, used_authorization_id)` só em `legal_review_records` (uma vez cada, pelo guard) | nada | nada | `INSERT`; `UPDATE (lifted_at, lifted_review_id)` em ordens; **sem** `DELETE`/`TRUNCATE` para ninguém |
 | `moderation_events`, `moderation_authorizations` | `INSERT` (colunas da 0011) | nada | nada | `SELECT` |
 | `auth_events` | `INSERT` (`approval_open`, `approval_cancel`) | nada | nada | `SELECT` |
 
@@ -189,11 +238,13 @@ CHECKs de alvo e de autoria seguem os da 0011; `moderation_events_targets` ganha
 
 ## 11. Sequência de locks consolidada (todas as funções das 0010, 0011 e 0012)
 
-`users → sessions → role_assignments → moderation_approval_requests → users(A)/role_assignments(A) (NOWAIT) → legal_review_records/legal_preservation_orders (FOR SHARE) → submissions → reports → categories (FOR SHARE, id) → communities → community_categories → moderation_authorizations → *_change_pending → verification_logs → moderation_chain_head`. Funções da 0010/0011 não tomam as posições novas (permanecem válidas). A entrada pública de denúncia (S6) mantém o contrato da 0011 (`READ COMMITTED`, `FOR KEY SHARE` na comunidade). Teste de arquitetura lê as funções e falha se alguma tomar um lock fora da ordem.
+`users → sessions → role_assignments → moderation_approval_requests → users(A)/role_assignments(A) (NOWAIT) → submissions → reports → categories (FOR SHARE, id) → communities → community_categories → legal_review_records/legal_preservation_orders (leitura em comando novo; FOR UPDATE do registro só para gravar o uso) → moderation_authorizations → *_change_pending → verification_logs → moderation_chain_head`. Modos na comunidade: **`FOR UPDATE`** (publicação/restauração da 0011 e registro do operador, 6.3), **`FOR SHARE`** (liberação de retenção, resolução grave), **`FOR NO KEY UPDATE`** (suspender, arquivar, verificar, `age.confirm`), **`FOR KEY SHARE`** (entrada de denúncia e FKs). O operador (registro de ordem/revisão) segue `reports (FOR SHARE) → communities (FOR UPDATE)`. Funções da 0010/0011 não tomam as posições novas e **não são alteradas** (D32). A entrada pública de denúncia (S6) mantém o contrato da 0011 (`READ COMMITTED`, `FOR KEY SHARE` na comunidade). Teste de arquitetura lê as funções e os triggers e falha se algum tomar lock fora da ordem.
 
 ## 12. Testes obrigatórios, riscos e limites
 
 **Testes (banco descartável, papéis reais, dados sintéticos, sem GRANT de fixture):** matriz da seção 9; vínculos e falsificações da seção 5 para cada um dos três tipos de pedido; D29 (camadas 1 a 5, inclusive função de teste de uma pessoa tentando arquivar `minors`/`non_consensual_intimate`, e `illegal`/`actioned` seguindo com uma pessoa); revisão jurídica (ausente, vencida, sem contraassinatura, de outra denúncia, já usada, `preserve_required` mais recente, preservação vigente por denúncia e por comunidade, levantamento, troca entre abertura e conclusão ⇒ `MG023`); guard e constraints da seção 7 (cada coluna alterada junto recusa; `false → true` recusado; liberação de denúncia aberta recusada; superusuário bloqueado; CHECKs satisfeitos); retenção do contato (D28.1, sem prazo novo); concorrência e estresse da seção 8; privacidade com canários em toda saída, `auth_events`, auditoria e mensagens de erro; cadeia v1/v2/v3 verificada e migração sobre cadeia antiga; arquitetura (nada em `src/` escreve essas tabelas; módulo novo só chama funções); manifesto com as treze permissões.
+
+**Acréscimos da revisão 3:** corrida liberação × preservação (6.3); cancelamento × conclusão (8.2); uso único, imutabilidade, queima e invalidação dos registros (6.2: `UPDATE`/`DELETE`/`TRUNCATE` de qualquer coluna, segundo uso, uso por outro pedido, troca de registro, registro vencido, `preserve_required` posterior, ordem posterior à abertura); contorno da D33 por função futura (5.4, testes a–g); manifesto com as treze permissões e a lista de triggers de `reports`, `legal_*` e `moderation_events` com a ordem.
 
 **Limites e riscos:**
 - Abertura e cancelamento ficam **fora da cadeia** (D26); a prova de que A pediu está na tabela do pedido e em `auth_events`; quem controla o banco e os dois armazenamentos ainda pode forjá-la (limite geral da S4). A conclusão, ato efetivo, é encadeada com os dois atores.
@@ -202,10 +253,15 @@ CHECKs de alvo e de autoria seguem os da 0011; `moderation_events_targets` ganha
 - Duas pessoas exigem dois `trust_safety` reais e independentes; hoje não existe nenhum: a funcionalidade fica inerte. A concessão de `trust_safety` já exige duas validações de operador.
 - Condições de ativação acumuladas (S2/S3/S4) e novas: custodiante jurídico real, procedimento escrito de revisão e de levantamento de preservação, `db:verify-integrity` e `db:verify-anchors` e **âncora imediata** após `age.confirm` e `legal_hold.release` (S4 3.5), sem código novo.
 - Sem cache, rota ou página; nenhuma garantia de revalidação; nenhuma alteração de páginas públicas, URLs, SEO ou desempenho.
+- **Limites das revisões 2 e 3:** (i) o bloqueio da âncora (comunidade `FOR UPDATE` do operador) atrasa por instantes publicação, restauração e suspensão da mesma comunidade durante o registro (ato raro); (ii) uma ordem registrada **depois** do COMMIT de uma liberação não a desfaz; (iii) escrita com `session_replication_role = replica` contorna triggers (limite herdado e documentado, só superusuário); (iv) registros queimados exigem nova revisão jurídica.
 - Compatibilidade: migration aditiva (`0012_s4_two_person_decisions`), compatível com a 0011, **nunca aplicada a banco persistente**; sem dependência nova; sem tocar nas funções da 0011 (D32).
 
-## 13. Plano de entrega
+## 13. Invariantes preservados (D26 a D34)
 
-1. Aprovação desta revisão (e de D33 e D34) pelo proprietário, após auditoria independente.
+Cadeia **v3** (sem versão nova; `second_actor_id` e `authorization_id` já no canônico); abertura/cancelamento em histórico próprio e `auth_events` (D26); `age.confirm` com duas pessoas, só `general`, uma vez (D27); `legal_hold.release` com duas pessoas, denúncia terminal, motivo controlado, revisão jurídica externa por referência opaca, sem preservação vigente (D28); marco `max(resolved_at, legal_hold_released_at)` sem prazo novo (D28.1); `dismissed` de `minors`/`non_consensual_intimate` só por `report.dismiss.grave` com duas pessoas, `actioned` com uma, `legal_hold` nunca liberado por resolução (D29, D33); `age.reclassify`, `recovery.approve` e `moderator_adult` `reserved` (D30); habilitação na migration sem operadores nem ativação real (D31); funções da 0011 intactas (D32); tabelas `legal_*` só do operador (D34); os seis vínculos pedido/autorização/recurso/transição/evento/cadeia da seção 5.3 inalterados; Adultos (+18) desativado e nenhuma função aceita escopo adulto.
+
+## 14. Plano de entrega
+
+1. Aprovação desta revisão pelo proprietário, após auditoria independente.
 2. PR de implementação em branch própria, com o conjunto de testes da seção 12; `pnpm validate` completo, manifesto regenerado, CI verde, **sem merge** até nova auditoria.
 3. Fora desta etapa: S5, `age.reclassify`, adultos, recuperação de administrador por moderação, resolvedor de identidade, política jurídica de prazo de expurgo.
