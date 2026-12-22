@@ -277,12 +277,17 @@ const suspend = (hash: Buffer, communityId: number, mode = "ok", other: number |
 
 // ---- 1. what migration 0009 ships ---------------------------------------------------------------
 describe("migration 0009: structure only, nothing enabled, nothing callable", () => {
-  it("every permission is still reserved; no authorization, event or user exists; the head is at genesis", async (context) => {
+  it("only the three permissions of phase 0010 are enabled; no authorization, event or user exists; the head is at genesis", async (context) => {
     if (!enabled || !superuser) return context.skip();
     const o = owner(fresh);
     expect(
-      await rows(o, "SELECT permission FROM rbac_permissions WHERE status <> 'reserved'"),
-    ).toEqual([]);
+      (
+        await rows(
+          o,
+          "SELECT permission FROM rbac_permissions WHERE status <> 'reserved' ORDER BY 1",
+        )
+      ).map((r) => r.permission),
+    ).toEqual(["audit.read", "submission.approve", "submission.review"]);
     for (const table of ["moderation_authorizations", "moderation_events", "users", "sessions"]) {
       expect(await count(o, table), table).toBe(0);
     }
@@ -404,10 +409,10 @@ describe("migration 0009: structure only, nothing enabled, nothing callable", ()
     }
   });
 
-  it("only communities are supported: the CHECK, the function and the constant agree, and other targets are refused", async (context) => {
+  it("only communities and submissions are supported: the CHECK, the function and the constant agree, and other targets are refused", async (context) => {
     if (!enabled || !superuser) return context.skip();
     const o = owner(fresh);
-    expect([...SUPPORTED_AUTHORIZATION_TARGETS]).toEqual(["community"]);
+    expect([...SUPPORTED_AUTHORIZATION_TARGETS]).toEqual(["community", "submission"]);
     const check = (
       await rows(
         o,
@@ -422,8 +427,8 @@ describe("migration 0009: structure only, nothing enabled, nothing callable", ()
         "SELECT prosrc FROM pg_proc WHERE oid = 'moderation_open_authorization(bytea, text, text, bigint, text, bytea)'::regprocedure",
       )
     )[0]!.prosrc as string;
-    expect(body).toMatch(/p_target_kind IS DISTINCT FROM 'community'/);
-    expect(body).not.toMatch(/\b(submissions|reports)\b/);
+    expect(body).toMatch(/p_target_kind NOT IN \('community', 'submission'\)/);
+    expect(body).not.toMatch(/\breports\b/);
     // the superuser owner can call it: a submission/report target is refused before anything is read
     for (const kind of [...DEFERRED_AUTHORIZATION_TARGETS, "unknown"]) {
       expect(
@@ -469,11 +474,15 @@ describe("migration 0009: structure only, nothing enabled, nothing callable", ()
       "moderation_open_authorization",
       "verification_logs_consume_authorization",
     ]);
-    // No moderation function exists yet: nobody calls moderation_open_authorization.
-    expect(await names("moderation_open_authorization\\(")).toEqual([]);
-    // auth_authorize_detail is called by exactly the wrapper and the opener.
+    // Only the two decision functions of phase 0010 open an authorization (nothing else exists yet).
+    expect(await names("moderation_open_authorization\\(")).toEqual([
+      "moderation_approve_submission",
+      "moderation_reject_submission",
+    ]);
+    // auth_authorize_detail is called by exactly the wrapper, the opener and the audit read.
     expect(await names("auth_authorize_detail\\(")).toEqual([
       "auth_authorize",
+      "moderation_audit_events",
       "moderation_open_authorization",
     ]);
     const source = (

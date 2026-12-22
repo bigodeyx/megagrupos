@@ -67,7 +67,6 @@ const PUBLIC_VIEWS = [
   "public_slug_redirects",
 ];
 const MODERATION_FUNCTIONS = [
-  "moderation_decide_submission('t', 1, 'approve', 'r')",
   "moderation_resolve_report('t', 1, 'dismissed', 'n', false)",
   "moderation_change_community_status('t', 1, 'suspended', 'illegal_content')",
   "moderation_record_verification('t', 1, 'active', 'manual', 'e')",
@@ -560,10 +559,12 @@ describe("the application roles cannot touch triggers, functions or ownership", 
         "CREATE OR REPLACE FUNCTION reports_assign_legal_hold() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$",
         "DROP FUNCTION reports_assign_legal_hold()",
         "ALTER FUNCTION reports_assign_legal_hold() OWNER TO CURRENT_USER",
-        "ALTER FUNCTION moderation_decide_submission(text, bigint, text, text) OWNER TO CURRENT_USER",
-        "ALTER FUNCTION moderation_decide_submission(text, bigint, text, text) SECURITY INVOKER",
-        "ALTER FUNCTION moderation_decide_submission(text, bigint, text, text) SET search_path = pg_temp",
-        "CREATE OR REPLACE FUNCTION moderation_decide_submission(session_token text, submission_id bigint, decision text, reason text) RETURNS void LANGUAGE sql AS 'SELECT 1'",
+        "ALTER FUNCTION moderation_resolve_report(text, bigint, text, text, boolean) OWNER TO CURRENT_USER",
+        "ALTER FUNCTION moderation_resolve_report(text, bigint, text, text, boolean) SECURITY INVOKER",
+        "ALTER FUNCTION moderation_resolve_report(text, bigint, text, text, boolean) SET search_path = pg_temp",
+        "CREATE OR REPLACE FUNCTION moderation_resolve_report(session_token text, report_id bigint, outcome text, note text, suspend_community boolean) RETURNS void LANGUAGE sql AS 'SELECT 1'",
+        "ALTER FUNCTION moderation_approve_submission(bytea, bigint, text, bigint[], bigint, text[]) OWNER TO CURRENT_USER",
+        "ALTER FUNCTION moderation_approve_submission(bytea, bigint, text, bigint[], bigint, text[]) SECURITY INVOKER",
       ]) {
         expect(await code(login().pool, statement), statement).toBe("42501");
       }
@@ -655,9 +656,9 @@ describe("moderation entry points fail closed", () => {
       owner(),
       `SELECT p.proname, pg_get_userbyid(p.proowner) AS owner, p.prosecdef, p.proconfig, p.proacl
          FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
-          AND (p.proname ~ '^moderation_(decide|resolve|change|record)_' OR p.proname = 'assert_human_actor_authenticated')`,
+          AND (p.proname ~ '^moderation_(resolve|change|record|approve|reject|list|get|audit)_' OR p.proname = 'assert_human_actor_authenticated')`,
     );
-    expect(found).toHaveLength(5);
+    expect(found).toHaveLength(9);
     for (const fn of found) {
       expect(fn.owner, String(fn.proname)).toBe("megagrupos_definer");
       expect(fn.prosecdef, String(fn.proname)).toBe(true);

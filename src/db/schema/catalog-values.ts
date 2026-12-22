@@ -30,6 +30,9 @@ export const MODERATION_ACTIONS = [
   "reclassify_age",
   "move_category",
   "change_slug",
+  // Decisions about a submission (S4, 0010). Never a community transition: see docs/STAGE-5-S4-0010-PROPOSAL.md.
+  "submission_approve",
+  "submission_reject",
 ] as const;
 
 export const MODERATION_REASON_CODES = [

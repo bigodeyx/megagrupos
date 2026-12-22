@@ -302,6 +302,7 @@ describe("architecture: the services layer stays internal and bounded", () => {
       [
         "catalog.ts",
         "index.ts",
+        "moderation.ts",
         "reports.ts",
         "result.ts",
         "submissions.ts",

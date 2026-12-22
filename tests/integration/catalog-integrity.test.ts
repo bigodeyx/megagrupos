@@ -397,9 +397,9 @@ describe("moderation_events", () => {
       await constraintOf(
         insert({ community_id: c.id, category_id: cat.id, action: "confirm_age_rating" }),
       ),
-    ).toBe("moderation_events_exactly_one_target");
+    ).toBe("moderation_events_targets");
     expect(await constraintOf(insert({ action: "confirm_age_rating" }))).toBe(
-      "moderation_events_exactly_one_target",
+      "moderation_events_targets",
     );
   });
 

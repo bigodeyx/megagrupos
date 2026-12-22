@@ -248,3 +248,10 @@ Decisões técnicas tomadas na implementação:
 - PR #22 integrado por merge commit `27314f0` (head verificado `894b6fb`); CI da `main` verde. A migration `0009` **não foi aplicada a nenhum banco persistente**. Entregou só estrutura: autorizações de uso único, cadeia global, verificadores (`db:verify-integrity`, `db:verify-anchors` fail-closed, `db:export-anchor`), papel exportador; nenhuma permissão habilitada, nenhuma função de moderação, nenhum usuário/operador/credencial real, Adultos desativado.
 - Limites herdados: a verificação de categoria primária (S1) roda como o login que comita (corrigida pela 0010, ver `docs/STAGE-5-S4-0010-PROPOSAL.md`); a 0009 só suporta `target_kind = 'community'`; âncoras só em diretório local nesta fase.
 - Próximo passo: proposta técnica da 0010 (`docs/STAGE-5-S4-0010-PROPOSAL.md`, PR documental, em auditoria). Nada da 0010 foi implementado.
+
+## S4 fase 0010 implementada (submissões e leitura de auditoria)
+
+- Migration `0010` (PR de implementação em auditoria independente; **não integrada, não aplicada a banco persistente**): habilita `submission.review`, `submission.approve` e `audit.read`, cria as cinco funções de moderação, cadeia versão 2 com `submission_id`, leitura de auditoria registrada em `auth_events` e verificações de categoria primária como definidor.
+- Mantidas: `approve`/`reject` de comunidade sem caminho humano; publicação para a 0011; `audit.read` com `reauth_seconds = 0` (D17 pendente antes da ativação real); Adultos (+18) desativado; nenhuma dependência nova.
+- Correções da auditoria do PR #24: bloqueio explícito de categorias (`FOR SHARE`), decisão presa à transição real (`submission_change_pending`), helpers estruturais movidos para `tests/fixtures/` com trava de banco descartável e testes de concorrência, rollback/savepoint e falsificação.
+- Desvios e limites listados em `docs/DATABASE.md` (seção da 0010).

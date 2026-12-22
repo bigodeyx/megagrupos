@@ -72,7 +72,11 @@ describe("schema manifest", () => {
             ? ["megagrupos_auth_verifier:EXECUTE"]
             : /^moderation_chain_(snapshot|proof)\(/.test(name)
               ? ["megagrupos_chain_exporter:EXECUTE"]
-              : [];
+              : /^moderation_(list_submissions|get_submission|approve_submission|reject_submission|audit_events)\(/.test(
+                    name,
+                  )
+                ? ["megagrupos_app_admin:EXECUTE"]
+                : [];
         expect(fn.acl, name).toEqual(expected);
       } else {
         expect(fn.owner, name).toBe("OWNER");
@@ -163,24 +167,30 @@ describe("schema manifest", () => {
         );
       // Shipped state: every permission reserved, and the check passes.
       const before = await other.pool.query(
-        "SELECT count(*)::int AS n FROM rbac_permissions WHERE status <> 'reserved'",
+        "SELECT count(*)::int AS n FROM rbac_permissions WHERE status <> 'reserved' AND permission NOT IN ('audit.read', 'submission.review', 'submission.approve')",
       );
       expect(before.rows[0]!.n).toBe(0);
       expect(run().status).toBe(0);
       // One permission enabled on its own (what a bad restore or a manual change would do).
       await other.pool.query(
-        "UPDATE rbac_permissions SET status = 'enabled' WHERE permission = 'audit.read'",
+        "UPDATE rbac_permissions SET status = 'enabled' WHERE permission = 'community.restore'",
       );
       const bad = run();
       expect(bad.status).toBe(1);
-      expect(bad.stderr).toContain("audit.read | enabled");
-      expect(bad.stderr).toContain("audit.read | reserved");
+      expect(bad.stderr).toContain("community.restore | enabled");
+      expect(bad.stderr).toContain("community.restore | reserved");
       expect(bad.stderr).not.toMatch(/postgres:\/\//);
       // The catalog is also compared in memory against the manifest.
       const manifest = JSON.parse(readFileSync(MANIFEST, "utf8")) as SchemaSnapshot;
-      expect(manifest.permissions.every((line) => line.includes(" | reserved | "))).toBe(true);
+      // only the three permissions of phase 0010 are enabled in the shipped manifest
+      expect(
+        manifest.permissions
+          .filter((line) => !line.includes(" | reserved | "))
+          .map((line) => line.split(" | ")[0])
+          .sort(),
+      ).toEqual(["audit.read", "submission.approve", "submission.review"]);
       expect(diffSnapshots(manifest, await collectSnapshot(other.pool)).join("\n")).toContain(
-        "audit.read | enabled",
+        "community.restore | enabled",
       );
       // A manifest without the permission list can never excuse an enabled permission either.
       const stripped = { ...manifest, permissions: [] } as SchemaSnapshot;

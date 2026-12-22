@@ -19,6 +19,10 @@ export type ServiceErrorCode =
   | "already_decided"
   | "adult_not_allowed"
   | "slug_exhausted"
+  // human moderation (S4, 0010): decided by the database
+  | "forbidden"
+  | "adult_not_supported"
+  | "invalid_categories"
   // reports
   | "community_not_found"
   | "report_not_found"

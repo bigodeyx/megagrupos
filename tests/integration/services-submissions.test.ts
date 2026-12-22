@@ -1,13 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runMigrations } from "../../src/db/migrate.ts";
+import { createSubmission, type ServiceResult } from "../../src/services/index.ts";
 import {
   approveSubmission,
-  createSubmission,
   markDuplicate,
   markSpam,
   rejectSubmission,
-  type ServiceResult,
-} from "../../src/services/index.ts";
+} from "../fixtures/structural-submissions.ts";
 import { failure, success } from "../../src/services/result.ts";
 import { Abort, inTransaction } from "../../src/services/transaction.ts";
 import { createDisposableDatabase, type DisposableDatabase } from "./helpers.ts";
