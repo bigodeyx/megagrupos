@@ -49,7 +49,7 @@ src/                        # inalterado: auth, services, db, domain (compartilh
 ```
 
 - `tsconfig`, ESLint e Vitest passam a cobrir `admin/`; o alias de importação reaproveita `@/` para `src/` (sem dependência nova nem pacote de workspace novo; o `pnpm-workspace.yaml` atual não muda).
-- Scripts novos, `admin:dev`, `admin:build`, `admin:start`, porta e `distDir` próprios; o E2E sobe os dois apps lado a lado (o `scripts/e2e-server.mjs` já suporta `distDir` separado).
+- Scripts novos, `admin:dev`, `admin:build`, `admin:start`, porta e `distDir` próprios; o E2E sobe os dois apps lado a lado (o `next.config.ts` atual já menciona `distDir`; a adaptação do `scripts/e2e-server.mjs` para dois apps é **[A VERIFICAR]**).
 - O build público **não importa** `admin/` e o build do painel **não importa** `src/app/`. Teste de grafo nos dois sentidos.
 
 ### 3.3 Camadas e o que cada uma pode importar (teste de arquitetura revisado)
@@ -142,7 +142,7 @@ Limites por origem e por conta nos endpoints de login, convite e recuperação f
 | Lista e detalhe dos pedidos de aprovação, cancelar | **Sim** | `listApprovalsAs`, `getApprovalAs`, `cancelApprovalAs` | Nenhuma |
 | Publicar, suspender, restaurar, arquivar comunidade | **Sim** | `publishCommunityAs`, `suspendCommunityAs`, `restoreCommunityAs`, `archiveCommunityAs` | Falta **achar** a comunidade: ver próximo item |
 | Registrar verificação manual | **Sim** | `recordVerificationAs` | Idem |
-| Histórico de moderação e auditoria | **Sim** | `readAuditEvents` (`audit.read`, inclui segundo ator) | Filtros por alvo/ação/período e paginação por cursor (a conferir na assinatura atual) |
+| Histórico de moderação e auditoria | **Sim** | `readAuditEvents` (`audit.read`, inclui segundo ator) | `readAuditEvents` aceita hoje só `afterId` e `limit` (paginação por cursor); **filtros por alvo, ação, pessoa e período não existem** e entram na migration `0013` de leitura |
 | **Quem sou eu / minhas permissões** | **Não** | — | Migration de leitura (0013), sem nova permissão |
 | **Dashboard (contagens por fila e por estado)** | **Não** | — | Migration de leitura (0013): só contagens, sem texto livre |
 | **Listar/buscar/ver comunidades (visão administrativa)** | **Não** | só a visão pública existe | Migration de leitura (0013) e **permissão nova de leitura** (`catalog.read`, **[D37]**) |
@@ -247,7 +247,7 @@ Reutiliza integralmente o mecanismo da `0012`; a interface é só a apresentaç�
 
 ## 11. Histórico de moderação e auditoria
 
-- **Leitura:** `readAuditEvents` (já filtra por permissão `audit.read`), mostrando ação, alvo, ator por pseudônimo, segundo ator, papel, permissão, motivo controlado e instante; nunca texto livre nem contato. Filtros por alvo, ação, pessoa e período; paginação por cursor.
+- **Leitura:** `readAuditEvents` (já filtra por permissão `audit.read`), mostrando ação, alvo, ator por pseudônimo, segundo ator, papel, permissão, motivo controlado e instante; nunca texto livre nem contato. Paginação por cursor (existente); filtros por alvo, ação, pessoa e período dependem da `0013`.
 - **Histórico por item:** a ficha de uma comunidade, submissão ou denúncia mostra a sua linha do tempo (via a mesma função, filtrada por alvo, para quem tem `audit.read`; para os demais, só o estado atual).
 - **Integridade:** a verificação da cadeia e as âncoras continuam sendo do operador (`db:verify-integrity`, `db:verify-anchors`); o painel exibe apenas o estado se a função opcional for aprovada (D38). Nenhuma ação do painel altera o histórico (a cadeia é anexação; D26 a D34 e a cadeia v3 inalteradas).
 - **Auditoria do próprio painel:** login, reautenticação, falhas e revogações já ficam em `auth_events`; leituras sensíveis, se aprovado D39.
