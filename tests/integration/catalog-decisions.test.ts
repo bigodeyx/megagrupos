@@ -132,6 +132,14 @@ END $$;
 ALTER FUNCTION t_report_other_community(bytea, bigint, bigint) OWNER TO megagrupos_definer;
 GRANT EXECUTE ON FUNCTION t_report_other_community(bytea, bigint, bigint) TO megagrupos_app_admin;
 
+CREATE FUNCTION t_serious_count(p_community bigint) RETURNS integer
+LANGUAGE sql SECURITY DEFINER STABLE SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT count(*)::int FROM reports
+   WHERE community_id = p_community AND status IN ('open', 'reviewing')
+     AND reason IN ('illegal', 'minors', 'non_consensual_intimate')
+$$;
+GRANT EXECUTE ON FUNCTION t_serious_count(bigint) TO megagrupos_app_admin;
+
 CREATE FUNCTION t_intake(p_community bigint, p_reason text) RETURNS bigint
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_id bigint;
@@ -635,6 +643,65 @@ describe("publishing (community.publish) and restoring (community.restore)", () 
     ).toBe(1);
     // the second publication is a refused transition
     expect(await call(publishSql, m.hash, c)).toBe("MG012");
+  });
+
+  it("D19: community.publish is sensitive with a 600 s reauthentication window; after it the publication is refused, other decisions keep their own window", async (context) => {
+    if (!enabled) return context.skip();
+    const perm = (
+      await rows(
+        owner(),
+        "SELECT sensitive, reauth_seconds FROM rbac_permissions WHERE permission = 'community.publish'",
+      )
+    )[0]!;
+    expect([perm.sensitive, Number(perm.reauth_seconds)]).toEqual([true, 600]);
+    // reauthenticated 300 s ago: inside the window
+    const fresh = await people.person("moderator_general", "general", undefined, 300);
+    expect(await call(publishSql, fresh.hash, await community())).toBeNull();
+    // reauthenticated 700 s ago: outside the window, refused and nothing written
+    const stale = await people.person("moderator_general", "general", undefined, 700);
+    const c = await community();
+    const before = await totals();
+    expect(await call(publishSql, stale.hash, c)).toBe("42501");
+    const service = await publishCommunityAs(w.admin.pool, c, stale.session);
+    expect(service.ok === false && service.error.code).toBe("forbidden");
+    expect(await totals()).toEqual(before);
+    expect(await status(c)).toBe("pending");
+    // the window closes by itself: reauthenticated 598 s ago works now and is refused 3 s later
+    const closing = await people.person("moderator_general", "general", undefined, 598);
+    const d = await community();
+    const e = await community();
+    expect(await call(publishSql, closing.hash, d)).toBeNull();
+    await sleep(3000);
+    expect(await call(publishSql, closing.hash, e)).toBe("42501");
+    expect(await status(e)).toBe("pending");
+    // the same stale session is refused for publish but the reauth window of each permission is its own
+    const windows = await rows(
+      owner(),
+      "SELECT permission, reauth_seconds FROM rbac_permissions WHERE permission = ANY ($1) ORDER BY 1",
+      [
+        [
+          "community.suspend",
+          "community.restore",
+          "community.archive",
+          "report.resolve",
+          "verification.record",
+        ],
+      ],
+    );
+    const stalePublishOnly = windows
+      .filter((r) => Number(r.reauth_seconds) === 0)
+      .map((r) => r.permission);
+    for (const permission of stalePublishOnly) {
+      const sql =
+        permission === "community.suspend"
+          ? [suspendSql, [stale.hash, await community({ status: "published" }), "spam"]]
+          : permission === "community.archive"
+            ? [archiveSql, [stale.hash, await community({ status: "published" }), "other"]]
+            : null;
+      if (sql)
+        expect(await call(sql[0] as string, ...(sql[1] as unknown[])), permission).toBeNull();
+    }
+    expect(await verifyChain(owner())).toEqual([]);
   });
 
   it("D24: without the age confirmation the database refuses with MG014, and no function can fill it", async (context) => {
@@ -1838,13 +1905,9 @@ describe("the report race protocol: publish/restore against the insertion of a s
           await client.query("BEGIN");
           publisherStarted = true;
           await client.query(publishSql, [m.hash, c]);
-          // inside the transaction, still holding the lock: no serious report may be visible
-          const seen = (
-            await owner().query(
-              "SELECT count(*)::int AS n FROM reports WHERE community_id = $1 AND status IN ('open', 'reviewing') AND reason IN ('illegal', 'minors', 'non_consensual_intimate')",
-              [c],
-            )
-          ).rows[0]!.n as number;
+          // SAME connection and transaction as the publisher, still holding the lock: no serious report may be visible
+          const seen = (await client.query("SELECT t_serious_count($1) AS n", [c])).rows[0]!
+            .n as number;
           if (seen !== 0)
             failures.push(
               `round ${index}: ${seen} serious report(s) visible at the commit of a publication`,

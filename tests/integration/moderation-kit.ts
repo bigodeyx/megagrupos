@@ -30,7 +30,11 @@ export function createModerationKit(getPool: () => Pool, prefix: string) {
     return Number(result[0]!.id);
   }
 
-  async function makeSession(userId: number, ttlSeconds = 8 * 3600): Promise<string> {
+  async function makeSession(
+    userId: number,
+    ttlSeconds = 8 * 3600,
+    reauthAgeSeconds = 0,
+  ): Promise<string> {
     const token = generateToken();
     const cred = await rows(
       "INSERT INTO webauthn_credentials (user_id, credential_id, public_key, device_type, label) VALUES ($1, $2, $3, 'singleDevice', 's') RETURNING id",
@@ -46,8 +50,8 @@ export function createModerationKit(getPool: () => Pool, prefix: string) {
     );
     await owner().query(
       `INSERT INTO sessions (token_hash, user_id, aal, method, login_verification_id, expires_at, reauthenticated_at)
-       VALUES ($1, $2, 2, 'passkey', $3, now() + make_interval(secs => $4::int), now())`,
-      [hashToken(token), userId, verification[0]!.id, ttlSeconds],
+       VALUES ($1, $2, 2, 'passkey', $3, now() + make_interval(secs => $4::int), now() - make_interval(secs => $5::int))`,
+      [hashToken(token), userId, verification[0]!.id, ttlSeconds, reauthAgeSeconds],
     );
     return token;
   }
@@ -67,10 +71,15 @@ export function createModerationKit(getPool: () => Pool, prefix: string) {
     return completeRoleGrant(owner(), request, opener);
   }
 
-  async function person(role: string, scope: string, ttlSeconds?: number) {
+  async function person(
+    role: string,
+    scope: string,
+    ttlSeconds?: number,
+    reauthAgeSeconds?: number,
+  ) {
     const userId = await makeUser();
     const assignment = await grant(userId, role, scope);
-    const token = await makeSession(userId, ttlSeconds);
+    const token = await makeSession(userId, ttlSeconds, reauthAgeSeconds);
     return {
       userId,
       assignment,

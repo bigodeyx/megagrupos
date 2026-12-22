@@ -12,7 +12,7 @@ A 0011 entrega as **decisões de catálogo** sobre comunidades e denúncias gera
 
 | Item | Permissão | Efeito |
 |---|---|---|
-| Publicar comunidade | `community.publish` (**nova**, nasce `reserved`) | `pending → published` (ação de banco `approve`) |
+| Publicar comunidade | `community.publish` (**nova**, nasce `reserved`; **sensível, `reauth_seconds = 600`**, ver alteração de D19 abaixo) | `pending → published` (ação de banco `approve`) |
 | Suspender | `community.suspend` | `published → suspended` |
 | Restaurar | `community.restore` | **somente** `suspended → published` (D21) |
 | Arquivar | `community.archive` | `published → archived`, `suspended → archived` |
@@ -25,7 +25,7 @@ Permanecem `reserved`, sem função: `report.resolve.grave` (D20), `age.confirm`
 
 **Ratificadas pelo proprietário (auditoria do PR #25):**
 - **D18** cadeia **v3** com `report_id`, preservando a verificação de v1 e v2.
-- **D19** nova permissão `community.publish`, distinta de `community.restore`.
+- **D19** nova permissão `community.publish`, distinta de `community.restore`. **Alteração formal (auditoria do PR #26):** a permissão é `sensitive = true` com `reauth_seconds = 600` (a proposta original não fixava janela). Política mais conservadora, mantida pelo proprietário: sem reautenticação nos últimos 600 s a publicação é recusada (`42501`, sem escrita); `community.restore`, `community.suspend`, `community.archive`, `report.resolve` e `verification.record` seguem com a janela própria do catálogo (testes em `tests/integration/catalog-decisions.test.ts`).
 - **D20** resolução de denúncias **graves** fora da 0011, sem enfraquecer `legal_hold`; suspensão preventiva de comunidade geral continua possível por `community.suspend` (seção 6).
 - **D21** `restore` só para `suspended → published`.
 - **D22** `reject` de comunidade sem caminho humano.
