@@ -53,7 +53,7 @@ describe("schema manifest", () => {
         fn.acl.filter((e) => e.startsWith("PUBLIC:")),
         name,
       ).toEqual([]);
-      if (!fn.securityDefiner && name.startsWith("moderation_open_authorization(")) {
+      if (!fn.securityDefiner && /^moderation_open_(decision_)?authorization\(/.test(name)) {
         // SECURITY INVOKER by design (it runs as the moderation function that calls it), owned by the
         // definer, with no EXECUTE for any login.
         expect(fn.owner, name).toBe("megagrupos_definer");
@@ -72,7 +72,7 @@ describe("schema manifest", () => {
             ? ["megagrupos_auth_verifier:EXECUTE"]
             : /^moderation_chain_(snapshot|proof)\(/.test(name)
               ? ["megagrupos_chain_exporter:EXECUTE"]
-              : /^moderation_(list_submissions|get_submission|approve_submission|reject_submission|audit_events|publish_community|restore_community|suspend_community|archive_community|record_verification|list_reports|get_report|resolve_report)\(/.test(
+              : /^moderation_(list_submissions|get_submission|approve_submission|reject_submission|audit_events|publish_community|restore_community|suspend_community|archive_community|record_verification|list_reports|get_report|resolve_report|open_approval|cancel_approval|get_approval|list_approvals|confirm_age_rating|release_legal_hold|dismiss_grave_report|list_grave_reports|get_grave_report|resolve_grave_report)\(/.test(
                     name,
                   )
                 ? ["megagrupos_app_admin:EXECUTE"]
@@ -167,40 +167,44 @@ describe("schema manifest", () => {
         );
       // Shipped state: every permission reserved, and the check passes.
       const before = await other.pool.query(
-        "SELECT count(*)::int AS n FROM rbac_permissions WHERE status <> 'reserved' AND permission NOT IN ('audit.read', 'submission.review', 'submission.approve', 'community.publish', 'community.suspend', 'community.restore', 'community.archive', 'report.resolve', 'verification.record')",
+        "SELECT count(*)::int AS n FROM rbac_permissions WHERE status <> 'reserved' AND permission NOT IN ('audit.read', 'submission.review', 'submission.approve', 'community.publish', 'community.suspend', 'community.restore', 'community.archive', 'report.resolve', 'verification.record', 'age.confirm', 'legal_hold.release', 'report.resolve.grave', 'report.dismiss.grave')",
       );
       expect(before.rows[0]!.n).toBe(0);
       expect(run().status).toBe(0);
       // One permission enabled on its own (what a bad restore or a manual change would do).
       await other.pool.query(
-        "UPDATE rbac_permissions SET status = 'enabled' WHERE permission = 'age.confirm'",
+        "UPDATE rbac_permissions SET status = 'enabled' WHERE permission = 'age.reclassify'",
       );
       const bad = run();
       expect(bad.status).toBe(1);
-      expect(bad.stderr).toContain("age.confirm | enabled");
-      expect(bad.stderr).toContain("age.confirm | reserved");
+      expect(bad.stderr).toContain("age.reclassify | enabled");
+      expect(bad.stderr).toContain("age.reclassify | reserved");
       expect(bad.stderr).not.toMatch(/postgres:\/\//);
       // The catalog is also compared in memory against the manifest.
       const manifest = JSON.parse(readFileSync(MANIFEST, "utf8")) as SchemaSnapshot;
-      // only the nine permissions of phases 0010 and 0011 are enabled in the shipped manifest
+      // only the thirteen permissions of phases 0010 to 0012 are enabled in the shipped manifest
       expect(
         manifest.permissions
           .filter((line) => !line.includes(" | reserved | "))
           .map((line) => line.split(" | ")[0])
           .sort(),
       ).toEqual([
+        "age.confirm",
         "audit.read",
         "community.archive",
         "community.publish",
         "community.restore",
         "community.suspend",
+        "legal_hold.release",
+        "report.dismiss.grave",
         "report.resolve",
+        "report.resolve.grave",
         "submission.approve",
         "submission.review",
         "verification.record",
       ]);
       expect(diffSnapshots(manifest, await collectSnapshot(other.pool)).join("\n")).toContain(
-        "age.confirm | enabled",
+        "age.reclassify | enabled",
       );
       // A manifest without the permission list can never excuse an enabled permission either.
       const stripped = { ...manifest, permissions: [] } as SchemaSnapshot;

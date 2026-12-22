@@ -85,6 +85,13 @@
       "when": 1797943716699,
       "tag": "0011_s4_catalog_decisions",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798030000000,
+      "tag": "0012_s4_two_person_decisions",
+      "breakpoints": true
     }
   ]
 }

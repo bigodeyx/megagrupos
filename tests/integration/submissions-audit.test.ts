@@ -225,25 +225,31 @@ const events = (id: number) =>
   rows(owner(), "SELECT * FROM moderation_events WHERE submission_id = $1 ORDER BY id", [id]);
 
 describe("migration 0010: what ships", () => {
-  it("enables the three permissions of 0010 (0011 enables six more) and nothing is callable by the public login", async (context) => {
+  it("enables the three permissions of 0010 (0011 enables six more, 0012 four more) and nothing is callable by the public login", async (context) => {
     if (!enabled) return context.skip();
     const enabledPermissions = await rows(
       owner(),
       "SELECT permission, reauth_seconds FROM rbac_permissions WHERE status = 'enabled' ORDER BY 1",
     );
-    // the other six are enabled by 0011 (tests/integration/catalog-decisions.test.ts)
+    // the other six are enabled by 0011 (tests/integration/catalog-decisions.test.ts), four more by 0012
     expect(enabledPermissions.map((r) => r.permission)).toEqual([
+      "age.confirm",
       "audit.read",
       "community.archive",
       "community.publish",
       "community.restore",
       "community.suspend",
+      "legal_hold.release",
+      "report.dismiss.grave",
       "report.resolve",
+      "report.resolve.grave",
       "submission.approve",
       "submission.review",
       "verification.record",
     ]);
-    expect(Number(enabledPermissions[0]!.reauth_seconds)).toBe(0);
+    expect(
+      Number(enabledPermissions.find((r) => r.permission === "audit.read")!.reauth_seconds),
+    ).toBe(0);
     const grants = await rows(
       owner(),
       `SELECT p.proname,

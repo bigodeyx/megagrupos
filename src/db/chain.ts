@@ -262,6 +262,26 @@ export async function verifyChain(pool: Queryable): Promise<string[]> {
   for (const row of authorship.rows) {
     problems.push(`authorship: human event ${row.id}: ${row.why}`);
   }
+  // Phase 0012: an event of two people (age confirmation, legal hold release, dismissal of a serious
+  // sensitive report) names, as second actor, exactly the person who opened its completed request, and
+  // its authorization is the one that completed it; nobody completes their own request.
+  const twoPeople = await pool.query<{ id: string }>(
+    `SELECT e.id::text
+       FROM moderation_events e
+       LEFT JOIN moderation_authorizations a ON a.id = e.authorization_id
+       LEFT JOIN moderation_approval_requests q ON q.id = a.approval_request_id
+      WHERE e.actor_kind = 'human'
+        AND e.action IN ('confirm_age_rating', 'legal_hold_release', 'report_grave_dismiss_2p')
+        AND (q.id IS NULL OR q.status <> 'completed' OR q.completed_authorization_id IS DISTINCT FROM a.id
+             OR q.opened_by IS DISTINCT FROM e.second_actor_id OR e.second_actor_id IS NULL
+             OR e.actor_id = e.second_actor_id OR q.permission IS DISTINCT FROM e.permission
+             OR q.action <> e.action
+             OR q.target_id IS DISTINCT FROM coalesce(e.report_id, e.community_id))
+      LIMIT 20`,
+  );
+  for (const row of twoPeople.rows) {
+    problems.push(`authorship: two-person event ${row.id} does not match its completed request`);
+  }
   const unspent = await pool.query<{ n: string }>(
     `SELECT count(*)::text AS n FROM moderation_authorizations a
       WHERE NOT a.consumed

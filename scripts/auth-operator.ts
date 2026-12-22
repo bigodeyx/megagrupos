@@ -20,6 +20,13 @@ import {
   revokeOperator,
   type OperatorKind,
 } from "../src/auth/operator.ts";
+import {
+  CUSTODY_SLOTS,
+  liftPreservationOrder,
+  registerLegalReview,
+  registerPreservationOrder,
+  type CustodySlot,
+} from "../src/auth/legal-operator.ts";
 
 // Operator commands for stage S2. They run on a trusted machine with the migration owner's
 // connection (DATABASE_URL); there is no route or interface for any of them. Tokens are printed
@@ -46,6 +53,13 @@ import {
 // This process never reads .env.auth-verifier.local and refuses to run if the verifier's secrets are
 // in its environment (the operator and the verifier must not share a process or a secret).
 //   auth:operator disable <userId> <reason>
+//   auth:operator legal-review-register <reportId> <release_approved|preserve_required> <sha256-hex> <slot> <days 1-30> <registrarOperatorId> <countersignerOperatorId>
+//   auth:operator preservation-register <report|community> <targetId> <sha256-hex> <slot> <registrarOperatorId> <countersignerOperatorId>
+//   auth:operator preservation-lift <orderId> <reviewId> <lifterOperatorId> <countersignerOperatorId>
+//   (Phase 0012. Two DIFFERENT responsible people sign every legal record: the registrar's proof token is
+//   read from AUTH_OPERATOR_TOKEN and the countersigner's from AUTH_COUNTERSIGN_TOKEN, never from arguments.
+//   The document stays with its custodian; only its SHA-256 digest and the custody slot
+//   (counsel_vault, owner_vault, external_escrow) are recorded.)
 loadLocalEnv();
 try {
   assertOperatorEnvironment(process.env);
@@ -141,6 +155,63 @@ try {
   } else if (command === "role-cancel" && args[0]) {
     await cancelRoleGrant(pool, Number(args[0]));
     console.log("role grant request cancelled");
+  } else if (
+    (command === "legal-review-register" && args.length >= 7) ||
+    (command === "preservation-register" && args.length >= 6)
+  ) {
+    const token = process.env.AUTH_OPERATOR_TOKEN;
+    const counter = process.env.AUTH_COUNTERSIGN_TOKEN;
+    if (!token || !counter)
+      throw new Error("AUTH_OPERATOR_TOKEN and AUTH_COUNTERSIGN_TOKEN must be set");
+    const review = command === "legal-review-register";
+    const hex = args[review ? 2 : 2]!;
+    if (!/^[0-9a-fA-F]{64}$/.test(hex)) throw new Error("the digest must be 64 hex characters");
+    const slot = args[3]! as CustodySlot;
+    if (!(CUSTODY_SLOTS as readonly string[]).includes(slot))
+      throw new Error("unknown custody slot");
+    const digest = Buffer.from(hex, "hex");
+    const ids = review ? [args[5]!, args[6]!] : [args[4]!, args[5]!];
+    const a = { id: Number(ids[0]), token };
+    const b = { id: Number(ids[1]), token: counter };
+    if (review) {
+      if (args[1] !== "release_approved" && args[1] !== "preserve_required")
+        throw new Error("invalid outcome");
+      const created = await registerLegalReview(
+        pool,
+        {
+          reportId: Number(args[0]),
+          outcome: args[1],
+          documentDigest: digest,
+          custodySlot: slot,
+          days: Number(args[4]),
+        },
+        a,
+        b,
+      );
+      console.log(`legal review ${created.id} registered. Opaque reference: ${created.ref}`);
+    } else {
+      if (args[0] !== "report" && args[0] !== "community") throw new Error("invalid scope");
+      const created = await registerPreservationOrder(
+        pool,
+        { scope: args[0], targetId: Number(args[1]), documentDigest: digest, custodySlot: slot },
+        a,
+        b,
+      );
+      console.log(`preservation order ${created.id} registered (reference ${created.ref})`);
+    }
+  } else if (command === "preservation-lift" && args.length >= 4) {
+    const token = process.env.AUTH_OPERATOR_TOKEN;
+    const counter = process.env.AUTH_COUNTERSIGN_TOKEN;
+    if (!token || !counter)
+      throw new Error("AUTH_OPERATOR_TOKEN and AUTH_COUNTERSIGN_TOKEN must be set");
+    await liftPreservationOrder(
+      pool,
+      Number(args[0]),
+      Number(args[1]),
+      { id: Number(args[2]), token },
+      { id: Number(args[3]), token: counter },
+    );
+    console.log("preservation order lifted");
   } else if (command === "disable" && args[0] && args[1]) {
     await disableUser(pool, Number(args[0]), args[1]);
     console.log("user disabled and every session, credential and factor revoked");

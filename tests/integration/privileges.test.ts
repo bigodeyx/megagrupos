@@ -665,8 +665,9 @@ describe("moderation entry points fail closed", () => {
          FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
           AND (p.proname ~ '^moderation_(resolve|record|approve|reject|list|get|audit|publish|restore|suspend|archive|apply|raise)_' OR p.proname = 'assert_human_actor_authenticated')`,
     );
-    // 13 operations + assert_human_actor_authenticated + the internal helpers of 0011
-    expect(found).toHaveLength(14 + 4);
+    // 13 operations + assert_human_actor_authenticated + the internal helpers of 0011, then the
+    // 0012 helpers whose names match: raise_approval_error and the five list/get operations
+    expect(found).toHaveLength(14 + 4 + 6);
     for (const fn of found) {
       expect(fn.owner, String(fn.proname)).toBe("megagrupos_definer");
       expect(fn.prosecdef, String(fn.proname)).toBe(true);

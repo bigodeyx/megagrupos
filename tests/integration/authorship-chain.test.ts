@@ -274,7 +274,7 @@ const suspend = (hash: Buffer, communityId: number, mode = "ok", other: number |
 
 // ---- 1. what migration 0009 ships ---------------------------------------------------------------
 describe("migration 0009: structure only, nothing enabled, nothing callable", () => {
-  it("only the nine permissions of phases 0010 and 0011 are enabled; no authorization, event or user exists; the head is at genesis", async (context) => {
+  it("only the thirteen permissions of phases 0010 to 0012 are enabled; no authorization, event or user exists; the head is at genesis", async (context) => {
     if (!enabled || !superuser) return context.skip();
     const o = owner(fresh);
     expect(
@@ -285,12 +285,16 @@ describe("migration 0009: structure only, nothing enabled, nothing callable", ()
         )
       ).map((r) => r.permission),
     ).toEqual([
+      "age.confirm",
       "audit.read",
       "community.archive",
       "community.publish",
       "community.restore",
       "community.suspend",
+      "legal_hold.release",
+      "report.dismiss.grave",
       "report.resolve",
+      "report.resolve.grave",
       "submission.approve",
       "submission.review",
       "verification.record",
@@ -474,10 +478,12 @@ describe("migration 0009: structure only, nothing enabled, nothing callable", ()
     // Only the opener inserts into the table; only it and the two consumers change it.
     expect(await names("INSERT INTO\\s+moderation_authorizations")).toEqual([
       "moderation_open_authorization",
+      "moderation_open_decision_authorization",
     ]);
     expect(await names("\\m(INSERT INTO|UPDATE)\\s+moderation_authorizations")).toEqual([
       "moderation_events_consume_authorization",
       "moderation_open_authorization",
+      "moderation_open_decision_authorization",
       "verification_logs_consume_authorization",
     ]);
     // Only the decision functions of phases 0010 and 0011 open an authorization.
@@ -488,11 +494,17 @@ describe("migration 0009: structure only, nothing enabled, nothing callable", ()
       "moderation_reject_submission",
       "moderation_resolve_report",
     ]);
-    // auth_authorize_detail is called by exactly the wrapper, the opener and the audit read.
+    // auth_authorize_detail is called by exactly the wrapper, the two openers, the audit read and the
+    // four phase-0012 functions that identify the caller (open, cancel, complete, resolve a grave report).
     expect(await names("auth_authorize_detail\\(")).toEqual([
       "auth_authorize",
       "moderation_audit_events",
+      "moderation_cancel_approval",
+      "moderation_complete_approval",
+      "moderation_open_approval",
       "moderation_open_authorization",
+      "moderation_open_decision_authorization",
+      "moderation_resolve_grave_report",
     ]);
     const source = (
       await rows(
@@ -1217,9 +1229,9 @@ describe("no adult content in S4", () => {
         )
       ).map((r) => `${r.permission}:${r.status}`),
     ).toEqual([
-      "age.confirm:reserved",
+      "age.confirm:enabled",
       "age.reclassify:reserved",
-      "legal_hold.release:reserved",
+      "legal_hold.release:enabled",
       "recovery.approve:reserved",
     ]);
     // the adult scope still authorizes nobody

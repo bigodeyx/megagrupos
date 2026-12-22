@@ -178,7 +178,7 @@ describe("migration 0008: the catalog and what it does not do", () => {
     expect(
       await rows(
         owner(w),
-        "SELECT permission FROM rbac_permissions WHERE status <> 'reserved' AND permission NOT IN ('audit.read', 'submission.review', 'submission.approve', 'community.publish', 'community.suspend', 'community.restore', 'community.archive', 'report.resolve', 'verification.record')",
+        "SELECT permission FROM rbac_permissions WHERE status <> 'reserved' AND permission NOT IN ('audit.read', 'submission.review', 'submission.approve', 'community.publish', 'community.suspend', 'community.restore', 'community.archive', 'report.resolve', 'verification.record', 'age.confirm', 'legal_hold.release', 'report.resolve.grave', 'report.dismiss.grave')",
       ),
     ).toHaveLength(0);
     for (const table of [
