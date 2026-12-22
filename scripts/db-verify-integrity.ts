@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describeDatabase, getDatabaseUrl, loadLocalEnv } from "../src/db/config.ts";
 import { createPool } from "../src/db/client.ts";
+import { verifyChain } from "../src/db/chain.ts";
 import {
   checkRules,
   collectSnapshot,
@@ -23,6 +24,7 @@ try {
     const problems = [
       ...diffSnapshots(manifest, await collectSnapshot(pool)),
       ...(await checkRules(pool)),
+      ...(await verifyChain(pool)),
     ];
     if (problems.length > 0) {
       console.error(`Integrity check FAILED for ${describeDatabase(url)}:`);

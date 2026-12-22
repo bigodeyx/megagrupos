@@ -28,6 +28,7 @@ try {
     "megagrupos_app_public",
     "megagrupos_app_admin",
     "megagrupos_auth_verifier",
+    "megagrupos_chain_exporter",
   ]) {
     const exists = await pool.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [role]);
     if (exists.rowCount === 0) {

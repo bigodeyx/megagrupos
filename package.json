@@ -48,6 +48,8 @@
     "db:migrate": "node --no-warnings --experimental-strip-types scripts/db-migrate.ts",
     "db:roles": "node --no-warnings --experimental-strip-types scripts/db-roles.ts",
     "db:verify-integrity": "node --no-warnings --experimental-strip-types scripts/db-verify-integrity.ts",
+    "db:verify-anchors": "node --no-warnings --experimental-strip-types scripts/db-verify-anchors.ts",
+    "db:export-anchor": "node --no-warnings --experimental-strip-types scripts/db-export-anchor.ts",
     "db:manifest": "node scripts/db-manifest.mjs",
     "db:ping": "node --no-warnings --experimental-strip-types scripts/db-ping.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts",

@@ -53,7 +53,12 @@ describe("schema manifest", () => {
         fn.acl.filter((e) => e.startsWith("PUBLIC:")),
         name,
       ).toEqual([]);
-      if (fn.securityDefiner) {
+      if (!fn.securityDefiner && name.startsWith("moderation_open_authorization(")) {
+        // SECURITY INVOKER by design (it runs as the moderation function that calls it), owned by the
+        // definer, with no EXECUTE for any login.
+        expect(fn.owner, name).toBe("megagrupos_definer");
+        expect(fn.acl, name).toEqual([]);
+      } else if (fn.securityDefiner) {
         expect(fn.owner, name).toBe("megagrupos_definer");
         expect(
           fn.config.some((c) => c.startsWith("search_path=") && c.endsWith("pg_temp")),
@@ -65,7 +70,9 @@ describe("schema manifest", () => {
           ? ["megagrupos_app_admin:EXECUTE"]
           : name.startsWith("auth_verifier_")
             ? ["megagrupos_auth_verifier:EXECUTE"]
-            : [];
+            : /^moderation_chain_(snapshot|proof)\(/.test(name)
+              ? ["megagrupos_chain_exporter:EXECUTE"]
+              : [];
         expect(fn.acl, name).toEqual(expected);
       } else {
         expect(fn.owner, name).toBe("OWNER");
@@ -78,6 +85,7 @@ describe("schema manifest", () => {
         "megagrupos_app_admin:USAGE",
         "megagrupos_app_public:USAGE",
         "megagrupos_auth_verifier:USAGE",
+        "megagrupos_chain_exporter:USAGE",
         "megagrupos_definer:USAGE",
       ].sort(),
     );
