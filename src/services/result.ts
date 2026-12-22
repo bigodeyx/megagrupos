@@ -23,7 +23,6 @@ export type ServiceErrorCode =
   | "forbidden"
   | "adult_not_supported"
   | "invalid_categories"
-  | "human_actor_not_allowed"
   // reports
   | "community_not_found"
   | "report_not_found"

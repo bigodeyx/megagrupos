@@ -114,6 +114,7 @@ describe("migrations on a disposable database", () => {
       "sessions",
       "slug_redirects",
       "submission_categories",
+      "submission_change_pending",
       "submissions",
       "totp_factors",
       "users",

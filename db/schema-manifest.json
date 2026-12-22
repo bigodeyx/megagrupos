@@ -36,7 +36,8 @@
       "rowSecurity": false,
       "acl": [
         "megagrupos_definer:SELECT(age_scope)",
-        "megagrupos_definer:SELECT(id)"
+        "megagrupos_definer:SELECT(id)",
+        "megagrupos_definer:UPDATE(updated_at)"
       ]
     },
     "categories_id_seq": {
@@ -450,6 +451,26 @@
     },
     "submission_categories": {
       "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
+    "submission_change_pending": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_definer:INSERT(from_value)",
+        "megagrupos_definer:INSERT(submission_id)",
+        "megagrupos_definer:INSERT(to_value)",
+        "megagrupos_definer:SELECT",
+        "megagrupos_definer:UPDATE(matched)"
+      ]
+    },
+    "submission_change_pending_id_seq": {
+      "kind": "sequence",
       "owner": "OWNER",
       "options": [],
       "rowSecurity": false,
@@ -1152,7 +1173,7 @@
         "lock_timeout=5s",
         "search_path=pg_catalog, public, pg_temp"
       ],
-      "bodyHash": "a2f396e3170e752f751c6a4608dbb299",
+      "bodyHash": "ac48889be3d2d06facf7da0848b300fc",
       "acl": [
         "megagrupos_app_admin:EXECUTE"
       ]
@@ -1306,7 +1327,7 @@
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
-      "bodyHash": "4e9e1767f44e6ff5ea64178902ce2f1c",
+      "bodyHash": "40df64f3c9249a3989c037f3cd574968",
       "acl": []
     },
     "moderation_events_consume_change()": {
@@ -1493,6 +1514,24 @@
       "bodyHash": "8c9e5f38c23bcec3ac77e71d43474c6a",
       "acl": []
     },
+    "submission_change_pending_guard()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "81f85663360b1dbdd30ec706f899ff74",
+      "acl": []
+    },
+    "submission_change_pending_settle()": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "edb195d86be04b259a85c03a67213e9a",
+      "acl": []
+    },
     "submission_status_transition_allowed(from_status text, to_status text)": {
       "owner": "OWNER",
       "securityDefiner": false,
@@ -1520,6 +1559,15 @@
         "search_path=pg_catalog, public"
       ],
       "bodyHash": "f78074aa5b0b7b5acf408ad8dff4bacc",
+      "acl": []
+    },
+    "submissions_track_decision()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "ea57a9a3187d82af85896ba39f0f8e9a",
       "acl": []
     },
     "verification_logs_check_date()": {
@@ -1620,10 +1668,14 @@
     "slug_redirects.slug_redirects_guard | O | CREATE TRIGGER slug_redirects_guard BEFORE INSERT ON public.slug_redirects FOR EACH ROW EXECUTE FUNCTION slug_redirects_guard()",
     "slug_redirects.slug_redirects_no_truncate | O | CREATE TRIGGER slug_redirects_no_truncate BEFORE TRUNCATE ON public.slug_redirects FOR EACH STATEMENT EXECUTE FUNCTION forbid_modification()",
     "submission_categories.submission_categories_guard | O | CREATE TRIGGER submission_categories_guard BEFORE INSERT OR DELETE OR UPDATE ON public.submission_categories FOR EACH ROW EXECUTE FUNCTION submission_categories_guard()",
+    "submission_change_pending.submission_change_pending_guard | O | CREATE TRIGGER submission_change_pending_guard BEFORE INSERT OR DELETE OR UPDATE ON public.submission_change_pending FOR EACH ROW EXECUTE FUNCTION submission_change_pending_guard()",
+    "submission_change_pending.submission_change_pending_no_truncate | O | CREATE TRIGGER submission_change_pending_no_truncate BEFORE TRUNCATE ON public.submission_change_pending FOR EACH STATEMENT EXECUTE FUNCTION forbid_modification()",
+    "submission_change_pending.submission_change_pending_settle | O | CREATE CONSTRAINT TRIGGER submission_change_pending_settle AFTER INSERT ON public.submission_change_pending DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION submission_change_pending_settle()",
     "submissions.submissions_born_received | O | CREATE TRIGGER submissions_born_received BEFORE INSERT ON public.submissions FOR EACH ROW EXECUTE FUNCTION submissions_born_received()",
     "submissions.submissions_guard_update | O | CREATE TRIGGER submissions_guard_update BEFORE UPDATE ON public.submissions FOR EACH ROW EXECUTE FUNCTION submissions_guard_update()",
     "submissions.submissions_reviewed_by_guard | O | CREATE TRIGGER submissions_reviewed_by_guard BEFORE INSERT OR UPDATE OF reviewed_by ON public.submissions FOR EACH ROW EXECUTE FUNCTION record_reviewer_guard()",
     "submissions.submissions_set_updated_at | O | CREATE TRIGGER submissions_set_updated_at BEFORE UPDATE ON public.submissions FOR EACH ROW EXECUTE FUNCTION set_updated_at()",
+    "submissions.submissions_zz_track_decision | O | CREATE TRIGGER submissions_zz_track_decision BEFORE UPDATE OF status ON public.submissions FOR EACH ROW WHEN ((old.status IS DISTINCT FROM new.status)) EXECUTE FUNCTION submissions_track_decision()",
     "verification_logs.verification_logs_append_only | O | CREATE TRIGGER verification_logs_append_only BEFORE DELETE OR UPDATE ON public.verification_logs FOR EACH ROW EXECUTE FUNCTION forbid_modification()",
     "verification_logs.verification_logs_check_date | O | CREATE TRIGGER verification_logs_check_date BEFORE INSERT ON public.verification_logs FOR EACH ROW EXECUTE FUNCTION verification_logs_check_date()",
     "verification_logs.verification_logs_no_truncate | O | CREATE TRIGGER verification_logs_no_truncate BEFORE TRUNCATE ON public.verification_logs FOR EACH STATEMENT EXECUTE FUNCTION forbid_modification()",
@@ -1832,6 +1884,10 @@
     "submission_categories.submission_categories_category_id_categories_id_fk | FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE RESTRICT",
     "submission_categories.submission_categories_pkey | PRIMARY KEY (submission_id, category_id)",
     "submission_categories.submission_categories_submission_id_submissions_id_fk | FOREIGN KEY (submission_id) REFERENCES submissions(id) ON DELETE CASCADE",
+    "submission_change_pending.submission_change_pending_one_per_submission | UNIQUE (submission_id)",
+    "submission_change_pending.submission_change_pending_pkey | PRIMARY KEY (id)",
+    "submission_change_pending.submission_change_pending_settle | TRIGGER DEFERRABLE INITIALLY DEFERRED",
+    "submission_change_pending.submission_change_pending_submission_id_fkey | FOREIGN KEY (submission_id) REFERENCES submissions(id) ON DELETE RESTRICT",
     "submissions.submissions_community_id_communities_id_fk | FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE RESTRICT",
     "submissions.submissions_community_only_when_approved | CHECK (((status = 'approved'::text) = (community_id IS NOT NULL)))",
     "submissions.submissions_contact_format | CHECK (((contact IS NULL) OR (((char_length(contact) >= 3) AND (char_length(contact) <= 254)) AND (contact ~ '^[^@[:space:]]+@[^@[:space:]]+$'::text))))",

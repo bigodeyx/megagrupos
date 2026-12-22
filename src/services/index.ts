@@ -8,19 +8,8 @@ export { findBySlug, type CatalogCommunity, type FindBySlugResult } from "./cata
 export { createReport, resolveReport } from "./reports.ts";
 export type { CreateReportInput, ResolveReportInput, ResolvedReport } from "./reports.ts";
 export type { Actor, ServiceError, ServiceErrorCode, ServiceResult } from "./result.ts";
-export {
-  approveSubmission,
-  createSubmission,
-  markDuplicate,
-  markSpam,
-  rejectSubmission,
-} from "./submissions.ts";
-export type {
-  ApproveSubmissionInput,
-  ApprovedSubmission,
-  CreateSubmissionInput,
-  SubmissionCreated,
-} from "./submissions.ts";
+export { createSubmission } from "./submissions.ts";
+export type { CreateSubmissionInput, SubmissionCreated } from "./submissions.ts";
 export {
   approveSubmissionAs,
   getSubmissionForReview,

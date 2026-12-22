@@ -6,6 +6,7 @@ import { registerOperator, type OperatorProof } from "../../src/auth/operator.ts
 import {
   completeRoleGrant,
   openRoleGrant,
+  revokeRoleAssignment,
   validateRoleGrant,
 } from "../../src/auth/role-operator.ts";
 import { generateToken, hashToken } from "../../src/auth/tokens.ts";
@@ -17,7 +18,11 @@ import {
   readAuditEvents,
   rejectSubmissionAs,
 } from "../../src/services/moderation.ts";
-import { approveSubmission, markSpam, rejectSubmission } from "../../src/services/submissions.ts";
+import {
+  approveSubmission,
+  markSpam,
+  rejectSubmission,
+} from "../fixtures/structural-submissions.ts";
 import { createDisposableDatabase, type DisposableDatabase } from "./helpers.ts";
 import { canCreateRoles, createLoginRole, type LoginRole } from "./roles-kit.ts";
 import { createKit } from "./workflow-kit.ts";
@@ -50,6 +55,46 @@ async function rows(pool: Pool | PoolClient, sql: string, params: unknown[] = []
   return (await pool.query(sql, params)).rows as Record<string, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 
+// Test-only definer functions that break the contract on purpose (owned by the definer like the real
+// ones): each one must be stopped by the database itself.
+const TEST_FUNCTIONS = `
+CREATE FUNCTION t_sub(p_hash bytea, p_id bigint, p_mode text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_auth bigint; v_user bigint;
+BEGIN
+  IF p_mode = 'update_bare' THEN
+    UPDATE submissions SET status = 'spam', reviewed_at = clock_timestamp() WHERE id = p_id;
+    RETURN;
+  END IF;
+  v_auth := moderation_open_authorization(p_hash, 'submission.approve', 'submission', p_id, 'submission_reject',
+    moderation_event_payload_hash('received', CASE WHEN p_mode = 'mismatch' THEN 'duplicate' ELSE 'spam' END, CASE WHEN p_mode = 'mismatch' THEN 'duplicate' ELSE 'spam' END));
+  SELECT user_id INTO v_user FROM moderation_authorizations WHERE id = v_auth;
+  IF p_mode IN ('update_only', 'update_event', 'double', 'two_auth', 'mismatch') THEN
+    UPDATE submissions SET status = 'spam', reviewed_at = clock_timestamp(), reviewed_by = v_user WHERE id = p_id;
+  END IF;
+  IF p_mode = 'update_only' THEN RETURN; END IF;
+  IF p_mode = 'mismatch' THEN
+    INSERT INTO moderation_events (submission_id, action, from_value, to_value, reason_code, actor_kind)
+      VALUES (p_id, 'submission_reject', 'received', 'duplicate', 'duplicate', 'human');
+    RETURN;
+  END IF;
+  INSERT INTO moderation_events (submission_id, action, from_value, to_value, reason_code, actor_kind)
+    VALUES (p_id, 'submission_reject', 'received', 'spam', 'spam', 'human');
+  IF p_mode = 'double' THEN
+    INSERT INTO moderation_events (submission_id, action, from_value, to_value, reason_code, actor_kind)
+      VALUES (p_id, 'submission_reject', 'received', 'spam', 'spam', 'human');
+  END IF;
+  IF p_mode = 'two_auth' THEN
+    PERFORM moderation_open_authorization(p_hash, 'submission.approve', 'submission', p_id, 'submission_reject',
+      moderation_event_payload_hash('received', 'spam', 'spam'));
+    INSERT INTO moderation_events (submission_id, action, from_value, to_value, reason_code, actor_kind)
+      VALUES (p_id, 'submission_reject', 'received', 'spam', 'spam', 'human');
+  END IF;
+END $$;
+ALTER FUNCTION t_sub(bytea, bigint, text) OWNER TO megagrupos_definer;
+GRANT EXECUTE ON FUNCTION t_sub(bytea, bigint, text) TO megagrupos_app_admin;
+`;
+
 beforeAll(async () => {
   const probe = await createDisposableDatabase();
   try {
@@ -69,6 +114,7 @@ beforeAll(async () => {
     admin: await createLoginRole(disposable.pool, disposable.name, "megagrupos_app_admin"),
     pub: await createLoginRole(disposable.pool, disposable.name, "megagrupos_app_public"),
   };
+  await disposable.pool.query(TEST_FUNCTIONS);
 }, 120_000);
 afterAll(async () => {
   if (!w) return;
@@ -127,9 +173,15 @@ async function grant(userId: number, role: string, scope: string) {
 }
 async function person(role: string, scope: string) {
   const userId = await makeUser();
-  await grant(userId, role, scope);
+  const assignment = await grant(userId, role, scope);
   const token = await makeSession(userId);
-  return { userId, token, hash: hashToken(token), session: { tokenHash: hashToken(token) } };
+  return {
+    userId,
+    assignment,
+    token,
+    hash: hashToken(token),
+    session: { tokenHash: hashToken(token) },
+  };
 }
 const moderator = () => person("moderator_general", "general");
 
@@ -799,6 +851,21 @@ describe("chain version 2", () => {
   });
 });
 
+async function listSrc(): Promise<[string, string][]> {
+  const { readdir, readFile } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const out: [string, string][] = [];
+  async function walk(dir: string) {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) await walk(full);
+      else if (/\.(ts|tsx)$/.test(entry.name)) out.push([full, await readFile(full, "utf8")]);
+    }
+  }
+  await walk(join(process.cwd(), "src"));
+  return out;
+}
+
 describe("services", () => {
   it("map typed errors and refuse bad sessions without touching the database", async (context) => {
     if (!enabled) return context.skip();
@@ -855,16 +922,31 @@ describe("services", () => {
     expect(adult.ok === false && adult.error.code).toBe("adult_not_supported");
   });
 
-  it("the structural functions refuse a human actor", async (context) => {
-    if (!enabled) return context.skip();
-    const fakeActor = {} as never;
-    const pool = w.disposable.pool;
-    const r1 = await approveSubmission(pool, {} as never, fakeActor);
-    expect(r1.ok === false && r1.error.code).toBe("human_actor_not_allowed");
-    const r2 = await rejectSubmission(pool, { submissionId: 1 }, fakeActor);
-    expect(r2.ok === false && r2.error.code).toBe("human_actor_not_allowed");
-    const r3 = await markSpam(pool, { submissionId: 1 }, fakeActor);
-    expect(r3.ok === false && r3.error.code).toBe("human_actor_not_allowed");
+  it("the structural helpers refuse to run outside a disposable test database", async () => {
+    // a pool that answers like a persistent database: nothing else is ever reached
+    let queries = 0;
+    const fake = {
+      query: async () => {
+        queries++;
+        return { rows: [{ name: "megagrupos_dev" }] };
+      },
+    } as unknown as Pool;
+    await expect(approveSubmission(fake, {} as never)).rejects.toThrow(/disposable test databases/);
+    await expect(rejectSubmission(fake, { submissionId: 1 })).rejects.toThrow(
+      /disposable test databases/,
+    );
+    await expect(markSpam(fake, { submissionId: 1 })).rejects.toThrow(/disposable test databases/);
+    expect(queries).toBe(3); // only the name check, never a write
+  });
+
+  it("production code has no structural decision path: nothing under src writes a submission status", async () => {
+    const files = await listSrc();
+    expect(files.length).toBeGreaterThan(10);
+    for (const [file, text] of files) {
+      if (file.endsWith("moderation.ts")) continue;
+      expect(text, file).not.toMatch(/UPDATE\s+submissions/i);
+      expect(text, file).not.toMatch(/structural-submissions/);
+    }
   });
 });
 
@@ -890,5 +972,355 @@ describe("primary-category regression", () => {
     const a = await categoryId();
     const result = await approveCall(m.hash, await submission(), [a], a);
     expect(result.rows[0]!.out_outcome).toBe("approved");
+  });
+});
+
+// ---- corrections of the audit of PR #24 -----------------------------------------------------------
+const pendingCount = async () =>
+  Number((await rows(owner(), "SELECT count(*) AS n FROM submission_change_pending"))[0]!.n);
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+describe("categories: age_scope stays valid until commit (two real connections)", () => {
+  it("a reclassification in flight waits for the approval, and the approval waits for one already in flight", async (context) => {
+    if (!enabled) return context.skip();
+    const m = await moderator();
+    // (1) the approval holds the lock: a concurrent reclassification cannot slip in before commit
+    const a = await categoryId();
+    const id = await submission();
+    const approver = await w.admin.pool.connect();
+    const changer = await w.disposable.pool.connect();
+    try {
+      await approver.query("BEGIN");
+      await approver.query(
+        "SELECT * FROM moderation_approve_submission($1, $2, 'general', $3, $4, $5)",
+        [m.hash, id, [a], a, [`cat-lock-${unique()}`]],
+      );
+      await changer.query("BEGIN");
+      await changer.query("SET LOCAL lock_timeout = '400ms'");
+      expect(
+        await code(changer, "UPDATE categories SET age_scope = 'adult' WHERE id = $1", [a]),
+      ).toBe("55P03");
+      await changer.query("ROLLBACK");
+      await approver.query("COMMIT");
+    } finally {
+      approver.release();
+      changer.release();
+    }
+    expect(
+      (await rows(owner(), "SELECT age_scope FROM categories WHERE id = $1", [a]))[0]!.age_scope,
+    ).toBe("general");
+
+    // (2) a reclassification already in flight is waited for, then the approval sees adult and refuses
+    const b = await categoryId();
+    const id2 = await submission();
+    const changer2 = await w.disposable.pool.connect();
+    try {
+      await changer2.query("BEGIN");
+      await changer2.query("UPDATE categories SET age_scope = 'adult' WHERE id = $1", [b]);
+      const pending = code(
+        w.admin.pool,
+        "SELECT * FROM moderation_approve_submission($1, $2, 'general', $3, $4, $5)",
+        [m.hash, id2, [b], b, [`cat-wait-${unique()}`]],
+      );
+      const early = await Promise.race([
+        pending.then(() => "done"),
+        sleep(400).then(() => "waiting"),
+      ]);
+      expect(early).toBe("waiting");
+      await changer2.query("COMMIT");
+      expect(await pending).toBe("MG004");
+    } finally {
+      changer2.release();
+    }
+    expect(
+      (await rows(owner(), "SELECT status FROM submissions WHERE id = $1", [id2]))[0]!.status,
+    ).toBe("received");
+    expect(await verifyChain(owner())).toEqual([]);
+  });
+});
+
+describe("a decision is bound to the real transition of its submission", () => {
+  it("event without transition, transition without event, double event and mismatch are refused", async (context) => {
+    if (!enabled) return context.skip();
+    const m = await moderator();
+    const call = async (id: number, mode: string) => {
+      try {
+        await w.admin.pool.query("SELECT t_sub($1, $2, $3)", [m.hash, id, mode]);
+        return null;
+      } catch (error) {
+        const e = error as { code?: string; message?: string };
+        return e.code === "23514" ? "23514" : `${mode}: ${e.code} ${e.message}`;
+      }
+    };
+    const events0 = Number(
+      (await rows(owner(), "SELECT count(*) AS n FROM moderation_events"))[0]!.n,
+    );
+    const ids = [
+      await submission(),
+      await submission(),
+      await submission(),
+      await submission(),
+      await submission(),
+    ];
+    // event without a transition
+    expect(await call(ids[0]!, "event_only")).toBe("23514");
+    // transition without an event (found by the deferred check at COMMIT)
+    expect(await call(ids[1]!, "update_bare")).toBe("23514");
+    expect(await call(ids[1]!, "update_only")).not.toBeNull();
+    // two events for one transition
+    expect(await call(ids[2]!, "double")).toBe("23514");
+    // a second authorization cannot even be opened: the submission is no longer received
+    expect(await call(ids[3]!, "two_auth")).toMatch(/^two_auth: 42501/);
+    // an event that says something else than what happened
+    expect(await call(ids[4]!, "mismatch")).toBe("23514");
+    for (const id of ids) {
+      expect(
+        (await rows(owner(), "SELECT status FROM submissions WHERE id = $1", [id]))[0]!.status,
+      ).toBe("received");
+    }
+    expect(Number((await rows(owner(), "SELECT count(*) AS n FROM moderation_events"))[0]!.n)).toBe(
+      events0,
+    );
+    // the right way works, exactly once
+    expect(await call(ids[0]!, "update_event")).toBeNull();
+    expect(await events(ids[0]!)).toHaveLength(1);
+    expect(await call(ids[0]!, "update_event")).not.toBeNull();
+    expect(await verifyChain(owner())).toEqual([]);
+  });
+
+  it("the error of each refusal names the guard that stopped it", async (context) => {
+    if (!enabled) return context.skip();
+    const m = await moderator();
+    const named = async (mode: string) => {
+      const id = await submission();
+      try {
+        await w.admin.pool.query("SELECT t_sub($1, $2, $3)", [m.hash, id, mode]);
+        return null;
+      } catch (error) {
+        return (error as { constraint?: string }).constraint ?? null;
+      }
+    };
+    expect(await named("event_only")).toBe("moderation_events_has_pending_submission_change");
+    expect(await named("update_bare")).toBe("submissions_change_has_event");
+    expect(await named("mismatch")).toBe("moderation_events_matches_submission");
+    // the authorization was spent by the first event, and the change is already matched
+    expect(await named("double")).toBe("moderation_events_has_authorization");
+  });
+
+  it("rollback and savepoints leave nothing behind and the decision can be taken again", async (context) => {
+    if (!enabled) return context.skip();
+    const m = await moderator();
+    const id = await submission();
+    const before = await pendingCount();
+    const c = await w.admin.pool.connect();
+    try {
+      // whole transaction rolled back
+      await c.query("BEGIN");
+      await c.query("SELECT * FROM moderation_reject_submission($1, $2, 'spam', NULL)", [
+        m.hash,
+        id,
+      ]);
+      await c.query("ROLLBACK");
+      expect(
+        (await rows(owner(), "SELECT status FROM submissions WHERE id = $1", [id]))[0]!.status,
+      ).toBe("received");
+      expect(await events(id)).toEqual([]);
+      expect(await pendingCount()).toBe(before);
+      // savepoint rolled back, then decided again in the same transaction: one event, one row
+      await c.query("BEGIN");
+      await c.query("SAVEPOINT s1");
+      await c.query("SELECT * FROM moderation_reject_submission($1, $2, 'spam', NULL)", [
+        m.hash,
+        id,
+      ]);
+      await c.query("ROLLBACK TO SAVEPOINT s1");
+      await c.query("SELECT * FROM moderation_reject_submission($1, $2, 'rejected', 'policy')", [
+        m.hash,
+        id,
+      ]);
+      await c.query("COMMIT");
+    } finally {
+      c.release();
+    }
+    const ev = await events(id);
+    expect(ev).toHaveLength(1);
+    expect(ev[0]!.to_value).toBe("rejected");
+    expect(await pendingCount()).toBe(before + 1);
+    expect(
+      (
+        await rows(
+          owner(),
+          "SELECT matched FROM submission_change_pending WHERE submission_id = $1",
+          [id],
+        )
+      )[0]!.matched,
+    ).toBe(true);
+    // a decision whose event was rolled back to a savepoint cannot be committed alone
+    const id2 = await submission();
+    const c2 = await w.admin.pool.connect();
+    try {
+      await c2.query("BEGIN");
+      await c2.query("SELECT * FROM moderation_reject_submission($1, $2, 'spam', NULL)", [
+        m.hash,
+        id2,
+      ]);
+      await c2.query("SAVEPOINT s2");
+      await expect(
+        c2.query("SELECT * FROM moderation_reject_submission($1, $2, 'spam', NULL)", [m.hash, id2]),
+      ).rejects.toMatchObject({ code: "MG002" });
+      await c2.query("ROLLBACK TO SAVEPOINT s2");
+      await c2.query("COMMIT");
+    } finally {
+      c2.release();
+    }
+    expect(await events(id2)).toHaveLength(1);
+    expect(await verifyChain(owner())).toEqual([]);
+  });
+
+  it("the pending table cannot be forged by anyone", async (context) => {
+    if (!enabled) return context.skip();
+    const id = await submission();
+    for (const login of [w.admin, w.pub]) {
+      for (const statement of [
+        `INSERT INTO submission_change_pending (submission_id, from_value, to_value) VALUES (${id}, 'received', 'spam')`,
+        "UPDATE submission_change_pending SET matched = true",
+        "DELETE FROM submission_change_pending",
+        "TRUNCATE submission_change_pending",
+        "SELECT * FROM submission_change_pending",
+      ]) {
+        expect(await code(login.pool, statement), `${login.name}: ${statement}`).toBe("42501");
+      }
+    }
+    // even the definer, or the owner, cannot write it outside the trigger of the submission
+    const client = await owner().connect();
+    try {
+      for (const role of ["megagrupos_definer", null]) {
+        for (const statement of [
+          `INSERT INTO submission_change_pending (submission_id, from_value, to_value) VALUES (${id}, 'received', 'spam')`,
+          "UPDATE submission_change_pending SET matched = true",
+          "DELETE FROM submission_change_pending",
+          "TRUNCATE submission_change_pending",
+        ]) {
+          await client.query("BEGIN");
+          if (role) await client.query(`SET LOCAL ROLE ${role}`);
+          const result = await code(client, statement);
+          await client.query("ROLLBACK");
+          expect(result, `${role}: ${statement}`).not.toBeNull();
+        }
+      }
+    } finally {
+      client.release();
+    }
+    expect(
+      (await rows(owner(), "SELECT status FROM submissions WHERE id = $1", [id]))[0]!.status,
+    ).toBe("received");
+  });
+
+  it("a status change by a non-moderation role stays possible and tracked-free (fixtures), but carries no human event", async (context) => {
+    if (!enabled) return context.skip();
+    const m = await moderator();
+    const id = await submission();
+    const before = await pendingCount();
+    await owner().query(
+      "UPDATE submissions SET status = 'spam', reviewed_at = now() WHERE id = $1",
+      [id],
+    );
+    expect(await pendingCount()).toBe(before);
+    // a human event cannot be attached to it afterwards
+    const forged = await code(
+      w.admin.pool,
+      "SELECT * FROM moderation_reject_submission($1, $2, 'spam', NULL)",
+      [m.hash, id],
+    );
+    expect(forged).toBe("MG002");
+    expect(await events(id)).toEqual([]);
+  });
+});
+
+describe("role revocation concurrent with a decision", () => {
+  it("a revocation in flight is waited for by the decision; a decision in flight is waited for by the revocation", async (context) => {
+    if (!enabled) return context.skip();
+    // (1) the decision holds the assignment: the revocation waits, then takes effect after the commit
+    const m = await moderator();
+    const id = await submission();
+    const decider = await w.admin.pool.connect();
+    try {
+      await decider.query("BEGIN");
+      await decider.query("SELECT * FROM moderation_reject_submission($1, $2, 'spam', NULL)", [
+        m.hash,
+        id,
+      ]);
+      const operator = await makeOperator();
+      const revoking = revokeRoleAssignment(owner(), m.assignment, operator, "test").then(
+        () => "revoked",
+      );
+      const early = await Promise.race([revoking, sleep(500).then(() => "waiting")]);
+      expect(early).toBe("waiting");
+      await decider.query("COMMIT");
+      expect(await revoking).toBe("revoked");
+    } finally {
+      decider.release();
+    }
+    expect(await events(id)).toHaveLength(1);
+    // (2) after the revocation, the same session decides nothing
+    const id2 = await submission();
+    expect(
+      await code(w.admin.pool, "SELECT * FROM moderation_reject_submission($1, $2, 'spam', NULL)", [
+        m.hash,
+        id2,
+      ]),
+    ).toBe("42501");
+    expect(
+      (await rows(owner(), "SELECT status FROM submissions WHERE id = $1", [id2]))[0]!.status,
+    ).toBe("received");
+    expect(await verifyChain(owner())).toEqual([]);
+  });
+});
+
+describe("concurrency: no deadlock, a consistent chain", () => {
+  it("many moderators deciding in parallel over shared categories, with audit reads in between", async (context) => {
+    if (!enabled) return context.skip();
+    const moderators = await Promise.all(Array.from({ length: 6 }, () => moderator()));
+    const reader = await person("auditor", "global");
+    const a = await categoryId();
+    const b = await categoryId();
+    const ids = await Promise.all(Array.from({ length: 12 }, () => submission()));
+    const lengthBefore = Number(
+      (await rows(owner(), "SELECT length FROM moderation_chain_head"))[0]!.length,
+    );
+    const outcomes = await Promise.allSettled([
+      ...ids.map((id, i) => {
+        const m = moderators[i % moderators.length]!;
+        return i % 3 === 0
+          ? w.admin.pool.query("SELECT * FROM moderation_reject_submission($1, $2, 'spam', NULL)", [
+              m.hash,
+              id,
+            ])
+          : w.admin.pool.query(
+              "SELECT * FROM moderation_approve_submission($1, $2, 'general', $3, $4, $5)",
+              [m.hash, id, i % 2 ? [a, b] : [b, a], a, [`par-${unique()}-${i}`]],
+            );
+      }),
+      ...Array.from({ length: 3 }, () =>
+        w.admin.pool.query("SELECT * FROM moderation_audit_events($1, 0, 20)", [reader.hash]),
+      ),
+    ]);
+    for (const outcome of outcomes) {
+      if (outcome.status === "rejected") {
+        const err = outcome.reason as { code?: string; message?: string };
+        expect(
+          err.code,
+          JSON.stringify(outcome.reason, Object.getOwnPropertyNames(outcome.reason as object)),
+        ).not.toBe("40P01");
+        expect(err.code, err.message).not.toBe("55P03");
+      }
+    }
+    expect(outcomes.every((o) => o.status === "fulfilled")).toBe(true);
+    const lengthAfter = Number(
+      (await rows(owner(), "SELECT length FROM moderation_chain_head"))[0]!.length,
+    );
+    expect(lengthAfter - lengthBefore).toBe(ids.length);
+    expect(await verifyChain(owner())).toEqual([]);
+    for (const id of ids) expect(await events(id)).toHaveLength(1);
   });
 });

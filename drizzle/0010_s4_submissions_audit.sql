@@ -189,8 +189,8 @@ DECLARE
   a moderation_authorizations;
   v_kind text;
   v_target bigint;
-  s_status text;
   s_community bigint;
+  p record;
 BEGIN
   IF NEW.actor_kind = 'structural' THEN
     -- Definer functions are the human paths: they can never write a structural event.
@@ -244,15 +244,24 @@ BEGIN
       USING ERRCODE = '23514', CONSTRAINT = 'moderation_events_authorship_matches';
   END IF;
   IF v_kind = 'submission' THEN
-    -- The decision must be exactly what this transaction did to the submission, and an approval
-    -- must name the community that the submission now points to.
-    SELECT s.status, s.community_id INTO s_status, s_community FROM submissions s WHERE s.id = NEW.submission_id;
-    IF NEW.from_value IS DISTINCT FROM 'received' OR NEW.to_value IS DISTINCT FROM s_status
-       OR (NEW.action = 'submission_approve' AND (s_status <> 'approved' OR s_community IS DISTINCT FROM NEW.community_id))
-       OR (NEW.action = 'submission_reject' AND s_status NOT IN ('rejected', 'duplicate', 'spam')) THEN
-      RAISE EXCEPTION 'the event does not match the state of its submission'
+    -- The decision must be exactly the transition THIS transaction made to the submission (recorded
+    -- by submissions_track_decision when a moderation function changed its status), consumed once.
+    SELECT * INTO p FROM submission_change_pending
+     WHERE submission_id = NEW.submission_id AND NOT matched AND txid = txid_current()
+       FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'there is no unrecorded status change of submission % in this transaction (the event must come after the change, once)', NEW.submission_id
+        USING ERRCODE = '23514', CONSTRAINT = 'moderation_events_has_pending_submission_change';
+    END IF;
+    SELECT s.community_id INTO s_community FROM submissions s WHERE s.id = NEW.submission_id;
+    IF p.from_value <> 'received' OR NEW.from_value IS DISTINCT FROM p.from_value
+       OR NEW.to_value IS DISTINCT FROM p.to_value
+       OR (NEW.action = 'submission_approve' AND (p.to_value <> 'approved' OR s_community IS DISTINCT FROM NEW.community_id))
+       OR (NEW.action = 'submission_reject' AND (p.to_value NOT IN ('rejected', 'duplicate', 'spam') OR NEW.community_id IS NOT NULL)) THEN
+      RAISE EXCEPTION 'the event does not match the change of its submission'
         USING ERRCODE = '23514', CONSTRAINT = 'moderation_events_matches_submission';
     END IF;
+    UPDATE submission_change_pending SET matched = true WHERE id = p.id;
   END IF;
   UPDATE moderation_authorizations SET consumed = true WHERE id = a.id AND NOT consumed;
   IF NOT FOUND THEN
@@ -294,6 +303,97 @@ END
 $fn$;
 --> statement-breakpoint
 
+-- 3.5 Binding a submission decision to its real transition (same idea as community_change_pending).
+-- When a moderation function (current_user = megagrupos_definer) changes the status of a submission, a
+-- row stamped with the transaction id is written; exactly one matching event consumes it; an
+-- unmatched row aborts the transaction at commit. Rows are never deleted (a submission is decided
+-- once, so there is one row per decision at most). Structural writes by other roles (fixtures,
+-- operators) are not tracked and can never carry a human event, which needs a pending row.
+CREATE TABLE submission_change_pending (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  submission_id bigint NOT NULL REFERENCES submissions (id) ON DELETE RESTRICT,
+  from_value text NOT NULL,
+  to_value text NOT NULL,
+  txid bigint NOT NULL,
+  matched boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT submission_change_pending_one_per_submission UNIQUE (submission_id)
+);
+--> statement-breakpoint
+CREATE FUNCTION submission_change_pending_guard() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp
+AS $fn$
+BEGIN
+  IF pg_trigger_depth() < 2 THEN
+    RAISE EXCEPTION 'submission_change_pending is maintained by triggers only'
+      USING ERRCODE = '23514', CONSTRAINT = 'submission_change_pending_trigger_only';
+  END IF;
+  IF TG_OP = 'INSERT' THEN
+    NEW.matched := false;
+    NEW.txid := txid_current();
+    RETURN NEW;
+  ELSIF TG_OP = 'UPDATE' THEN
+    IF OLD.matched OR NOT NEW.matched
+       OR (to_jsonb(NEW) - 'matched') IS DISTINCT FROM (to_jsonb(OLD) - 'matched') THEN
+      RAISE EXCEPTION 'a pending change can only be marked as matched'
+        USING ERRCODE = '23514', CONSTRAINT = 'submission_change_pending_trigger_only';
+    END IF;
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'a pending change cannot be removed'
+    USING ERRCODE = '23514', CONSTRAINT = 'submission_change_pending_trigger_only';
+END
+$fn$;
+--> statement-breakpoint
+CREATE TRIGGER submission_change_pending_guard BEFORE INSERT OR UPDATE OR DELETE ON submission_change_pending
+  FOR EACH ROW EXECUTE FUNCTION submission_change_pending_guard();
+--> statement-breakpoint
+CREATE TRIGGER submission_change_pending_no_truncate BEFORE TRUNCATE ON submission_change_pending
+  FOR EACH STATEMENT EXECUTE FUNCTION forbid_modification();
+--> statement-breakpoint
+CREATE FUNCTION submissions_track_decision() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp
+AS $fn$
+BEGIN
+  IF current_user = 'megagrupos_definer' THEN
+    INSERT INTO submission_change_pending (submission_id, from_value, to_value)
+      VALUES (NEW.id, OLD.status, NEW.status);
+  END IF;
+  RETURN NEW;
+END
+$fn$;
+--> statement-breakpoint
+-- Fires after the S1 guards (submissions_guard_update, reviewed_by guard) by name order.
+CREATE TRIGGER submissions_zz_track_decision BEFORE UPDATE OF status ON submissions
+  FOR EACH ROW WHEN (OLD.status IS DISTINCT FROM NEW.status)
+  EXECUTE FUNCTION submissions_track_decision();
+--> statement-breakpoint
+CREATE FUNCTION submission_change_pending_settle() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp
+AS $fn$
+DECLARE
+  row_matched boolean;
+BEGIN
+  SELECT matched INTO row_matched FROM submission_change_pending WHERE id = NEW.id;
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+  IF NOT row_matched THEN
+    RAISE EXCEPTION 'submission % changed status without a moderation event', NEW.submission_id
+      USING ERRCODE = '23514', CONSTRAINT = 'submissions_change_has_event';
+  END IF;
+  RETURN NULL;
+END
+$fn$;
+--> statement-breakpoint
+CREATE CONSTRAINT TRIGGER submission_change_pending_settle
+  AFTER INSERT ON submission_change_pending
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION submission_change_pending_settle();
+--> statement-breakpoint
+
 -- 4. Functions owned by megagrupos_definer.
 GRANT CREATE ON SCHEMA public TO megagrupos_definer;
 --> statement-breakpoint
@@ -304,6 +404,11 @@ ALTER FUNCTION assert_published_has_one_primary(bigint) SECURITY DEFINER SET sea
 ALTER FUNCTION communities_check_primary() SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp;
 --> statement-breakpoint
 ALTER FUNCTION community_categories_check_primary() SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp;
+--> statement-breakpoint
+-- The commit check of submission decisions runs as the committing login: definer too.
+ALTER FUNCTION submission_change_pending_settle() SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp;
+--> statement-breakpoint
+ALTER FUNCTION submission_change_pending_settle() OWNER TO megagrupos_definer;
 --> statement-breakpoint
 ALTER FUNCTION assert_published_has_one_primary(bigint) OWNER TO megagrupos_definer;
 --> statement-breakpoint
@@ -500,6 +605,11 @@ BEGIN
     RAISE EXCEPTION 'adult content is not supported' USING ERRCODE = 'MG003';
   END IF;
   v_ids := ARRAY(SELECT DISTINCT c FROM unnest(p_category_ids) AS c ORDER BY c);
+  -- The age_scope of each category must stay what we validate until COMMIT. The FK key-share lock of
+  -- the insert below does NOT conflict with an UPDATE of age_scope (a non-key column), so lock the
+  -- rows explicitly, in id order, after the submission and before the community (documented order).
+  -- A concurrent reclassification waits for this transaction; one already in flight is waited for.
+  PERFORM 1 FROM categories c WHERE c.id = ANY (v_ids) ORDER BY c.id FOR SHARE;
   IF cardinality(v_ids) <> cardinality(p_category_ids) OR NOT (p_primary_category_id = ANY (v_ids))
      OR (SELECT count(*) FROM categories c WHERE c.id = ANY (v_ids) AND c.age_scope = 'general') <> cardinality(v_ids) THEN
     RAISE EXCEPTION 'invalid categories' USING ERRCODE = 'MG004';
@@ -721,6 +831,13 @@ GRANT INSERT (type, slug, title, description, telegram_username, normalized_tele
   ON communities TO megagrupos_definer;
 --> statement-breakpoint
 GRANT SELECT (id, age_scope) ON categories TO megagrupos_definer;
+--> statement-breakpoint
+-- FOR SHARE needs UPDATE on at least one column; updated_at is the least sensitive one (no function
+-- of this phase changes any category).
+GRANT UPDATE (updated_at) ON categories TO megagrupos_definer;
+--> statement-breakpoint
+GRANT SELECT, INSERT (submission_id, from_value, to_value), UPDATE (matched)
+  ON submission_change_pending TO megagrupos_definer;
 --> statement-breakpoint
 GRANT SELECT (community_id, is_primary), INSERT (community_id, category_id, age_rating, is_primary)
   ON community_categories TO megagrupos_definer;

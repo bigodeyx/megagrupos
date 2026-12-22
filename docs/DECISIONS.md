@@ -253,4 +253,5 @@ Decisões técnicas tomadas na implementação:
 
 - Migration `0010` (PR de implementação em auditoria independente; **não integrada, não aplicada a banco persistente**): habilita `submission.review`, `submission.approve` e `audit.read`, cria as cinco funções de moderação, cadeia versão 2 com `submission_id`, leitura de auditoria registrada em `auth_events` e verificações de categoria primária como definidor.
 - Mantidas: `approve`/`reject` de comunidade sem caminho humano; publicação para a 0011; `audit.read` com `reauth_seconds = 0` (D17 pendente antes da ativação real); Adultos (+18) desativado; nenhuma dependência nova.
+- Correções da auditoria do PR #24: bloqueio explícito de categorias (`FOR SHARE`), decisão presa à transição real (`submission_change_pending`), helpers estruturais movidos para `tests/fixtures/` com trava de banco descartável e testes de concorrência, rollback/savepoint e falsificação.
 - Desvios e limites listados em `docs/DATABASE.md` (seção da 0010).
