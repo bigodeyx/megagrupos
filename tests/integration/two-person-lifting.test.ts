@@ -600,3 +600,185 @@ describe("age confirmation: no write outside the two-person flow reaches a publi
     expect(supers).toEqual([]);
   });
 });
+
+// Audit of PR #28, final round: the identities of the two signers are locked FOR SHARE (ascending id, before
+// the community) so that a revocation cannot slip between the validation and the act, for the registration of
+// a review, the registration of an order and the lifting of an order.
+describe("operator revocation against the legal acts (both directions, COMMIT and ROLLBACK)", () => {
+  type Kind = "review" | "order" | "lift";
+  const KINDS: Kind[] = ["review", "order", "lift"];
+  const fire = (c: PoolClient, sql: string, params: unknown[] = []) =>
+    c.query(sql, params).then(
+      () => null as string | null,
+      (e: { code?: string }) => e.code ?? "unknown",
+    );
+  async function begin() {
+    const client = await owner().connect();
+    held.push(client);
+    await client.query("BEGIN");
+    const pid = Number((await client.query("SELECT pg_backend_pid() AS pid")).rows[0]!.pid);
+    return { client, pid };
+  }
+  async function blocked(pid: number) {
+    const deadline = Date.now() + 15_000;
+    while (Date.now() < deadline) {
+      const r = await owner().query(
+        "SELECT 1 FROM pg_stat_activity WHERE pid = $1 AND wait_event_type = 'Lock'",
+        [pid],
+      );
+      if ((r.rowCount ?? 0) > 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 15));
+    }
+    throw new Error("never blocked");
+  }
+  const end = async (f: { client: PoolClient }, how: "COMMIT" | "ROLLBACK") => {
+    try {
+      await f.client.query(how);
+      return null;
+    } catch (e) {
+      await f.client.query("ROLLBACK").catch(() => undefined);
+      return (e as { code?: string }).code ?? "unknown";
+    }
+  };
+  const REVOKE =
+    "UPDATE operator_identities SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL";
+  const revokedAt = async (id: number) =>
+    (await rows(owner(), "SELECT revoked_at FROM operator_identities WHERE id = $1", [id]))[0]!
+      .revoked_at;
+
+  /** Prepares one act and returns its statement (to run on a given connection). */
+  async function prepare(kind: Kind, a: Op, b: Op) {
+    const x = await t.terminalGrave("illegal");
+    const pa = Buffer.from(a.token);
+    const pb = Buffer.from(b.token);
+    if (kind === "review") {
+      return {
+        sql: `INSERT INTO legal_review_records (report_id, outcome, document_digest, custody_slot, valid_until, registered_by_operator, countersigned_by_operator, registrar_proof, countersigner_proof)
+              VALUES ($1, 'release_approved', sha256('r'::bytea), 'counsel_vault', now() + interval '1 day', $2, $3, $4, $5)`,
+        params: [x.reportId, a.id, b.id, pa, pb],
+        done: async () =>
+          (
+            await rows(
+              owner(),
+              "SELECT count(*)::int AS n FROM legal_review_records WHERE report_id = $1",
+              [x.reportId],
+            )
+          )[0]!.n === 1,
+      };
+    }
+    if (kind === "order") {
+      return {
+        sql: `INSERT INTO legal_preservation_orders (scope, target_id, document_digest, custody_slot, registered_by_operator, countersigned_by_operator, registrar_proof, countersigner_proof)
+              VALUES ('report', $1, sha256('o'::bytea), 'owner_vault', $2, $3, $4, $5)`,
+        params: [x.reportId, a.id, b.id, pa, pb],
+        done: async () =>
+          (
+            await rows(
+              owner(),
+              "SELECT count(*)::int AS n FROM legal_preservation_orders WHERE target_id = $1",
+              [x.reportId],
+            )
+          )[0]!.n === 1,
+      };
+    }
+    const ord = await t.order("report", x.reportId);
+    const rv = await t.review(x.reportId);
+    return {
+      sql: LIFT_SQL,
+      params: [ord.id, rv.id, a.id, b.id, pa, pb],
+      done: async () => (await orderRow(ord.id)).lifted_at !== null,
+    };
+  }
+
+  for (const kind of KINDS) {
+    for (const ending of ["COMMIT", "ROLLBACK"] as const) {
+      it(`${kind}: a revocation in flight first makes the act wait; ${ending === "COMMIT" ? "confirmed, the act is refused" : "undone, the act proceeds"}`, async (context) => {
+        if (!t.enabled) return context.skip();
+        const a = await t.people.makeOperator();
+        const b = await t.people.makeOperator();
+        const act = await prepare(kind, a, b);
+        const revoking = await begin();
+        expect(await fire(revoking.client, REVOKE, [a.id])).toBeNull();
+        const acting = await begin();
+        const pending = fire(acting.client, act.sql, act.params);
+        await blocked(acting.pid);
+        const endRevoke = await end(revoking, ending);
+        const result = await pending;
+        const endAct = await end(acting, "COMMIT");
+        expect([endRevoke, result, endAct]).not.toContain("40P01");
+        expect(endRevoke).toBeNull();
+        if (ending === "COMMIT") {
+          expect(result).toBe("23514");
+          expect(await act.done()).toBe(false);
+          expect(await revokedAt(a.id)).not.toBeNull();
+        } else {
+          expect(result).toBeNull();
+          expect(endAct).toBeNull();
+          expect(await act.done()).toBe(true);
+          expect(await revokedAt(a.id)).toBeNull();
+        }
+      });
+
+      it(`${kind}: an act in flight first makes the revocation wait for its ${ending}`, async (context) => {
+        if (!t.enabled) return context.skip();
+        const a = await t.people.makeOperator();
+        const b = await t.people.makeOperator();
+        const act = await prepare(kind, a, b);
+        const acting = await begin();
+        expect(await fire(acting.client, act.sql, act.params)).toBeNull();
+        const revoking = await begin();
+        const pending = fire(revoking.client, REVOKE, [a.id]);
+        await blocked(revoking.pid);
+        // the second signer is not blocked by the first one's revocation
+        expect(await revokedAt(a.id)).toBeNull();
+        const endAct = await end(acting, ending);
+        const result = await pending;
+        const endRevoke = await end(revoking, "COMMIT");
+        expect([endAct, result, endRevoke]).not.toContain("40P01");
+        expect([endAct, result, endRevoke]).toEqual([null, null, null]);
+        expect(await act.done()).toBe(ending === "COMMIT");
+        expect(await revokedAt(a.id)).not.toBeNull();
+      });
+    }
+
+    it(`${kind}: a revocation confirmed BEFORE the validation refuses the act; the second signer revoked instead behaves the same`, async (context) => {
+      if (!t.enabled) return context.skip();
+      const a = await t.people.makeOperator();
+      const b = await t.people.makeOperator();
+      const act = await prepare(kind, a, b);
+      await owner().query(REVOKE, [b.id]);
+      expect(await code(owner(), act.sql, act.params)).toBe("23514");
+      expect(await act.done()).toBe(false);
+    });
+  }
+
+  it("two acts sharing signers in opposite order of arguments never deadlock (ascending id locks)", async (context) => {
+    if (!t.enabled) return context.skip();
+    const a = await t.people.makeOperator();
+    const b = await t.people.makeOperator();
+    const results: (string | null)[] = [];
+    for (let round = 0; round < 15; round++) {
+      const first = await prepare("order", a, b);
+      const second = await prepare("order", b, a); // the signers swapped
+      const [c1, c2] = [await begin(), await begin()];
+      const out = await Promise.all([
+        fire(c1.client, first.sql, first.params),
+        fire(c2.client, second.sql, second.params),
+      ]);
+      results.push(...out, await end(c1, "COMMIT"), await end(c2, "COMMIT"));
+      for (const c of [c1, c2]) {
+        held.splice(held.indexOf(c.client), 1);
+        c.client.release();
+      }
+    }
+    expect(results).not.toContain("40P01");
+    expect(results.every((r) => r === null)).toBe(true);
+  });
+
+  it("liftPreservationOrder reports an unknown order instead of declaring success", async (context) => {
+    if (!t.enabled) return context.skip();
+    const a = await t.people.makeOperator();
+    const b = await t.people.makeOperator();
+    await expect(liftPreservationOrder(owner(), 999_999_999, 1, a, b)).rejects.toThrow(/not found/);
+  });
+});

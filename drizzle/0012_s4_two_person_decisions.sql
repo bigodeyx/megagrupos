@@ -389,6 +389,12 @@ LANGUAGE plpgsql
 SET search_path = pg_catalog, public, pg_temp
 AS $fn$
 BEGIN
+  -- Serialise the validation with the revocation of an identity: both rows are locked FOR SHARE, in
+  -- ascending id order (deterministic, so two acts never wait for each other in a cycle), BEFORE they are
+  -- read and before any other lock of the act (the community comes after, global order: operators first).
+  -- A revocation confirmed before this point is seen below; one that arrives later waits for the end of
+  -- this transaction, whose rows then stay valid until its COMMIT or ROLLBACK.
+  PERFORM 1 FROM operator_identities o WHERE o.id IN (p_first, p_second) ORDER BY o.id FOR SHARE;
   IF p_first IS NULL OR p_second IS NULL OR p_first = p_second OR p_first_proof IS NULL OR p_second_proof IS NULL
      OR p_first_proof = p_second_proof
      OR NOT EXISTS (

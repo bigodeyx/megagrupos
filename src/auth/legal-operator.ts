@@ -142,7 +142,7 @@ export async function liftPreservationOrder(
   countersigner: OperatorProof,
 ): Promise<void> {
   await inTransaction(pool, async (client) => {
-    await client.query(
+    const result = await client.query(
       `UPDATE legal_preservation_orders
           SET lifted_at = clock_timestamp(), lifted_review_id = $2,
               lifted_by_operator = $3, lift_countersigned_by_operator = $4,
@@ -157,5 +157,7 @@ export async function liftPreservationOrder(
         proofOf(countersigner.token),
       ],
     );
+    // an unknown order id updates nothing: never report a lifting that did not happen
+    if (result.rowCount !== 1) throw new Error("preservation order not found");
   });
 }
