@@ -1307,17 +1307,11 @@ describe("legal_hold.release: two people, a terminal report, a controlled reason
       // lifting needs a release_approved record of the same report or community
       const wrong = await t.terminalGrave("illegal");
       const wrongReview = await t.review(wrong.reportId);
-      expect(
-        await code(
-          owner(),
-          "UPDATE legal_preservation_orders SET lifted_at = now(), lifted_review_id = $2 WHERE id = $1",
-          [ord.id, wrongReview.id],
-        ),
-      ).toBe("23514");
-      await owner().query(
-        "UPDATE legal_preservation_orders SET lifted_at = now(), lifted_review_id = $2 WHERE id = $1",
-        [ord.id, rv.id],
-      );
+      await expect(t.lift(ord.id, wrongReview.id)).rejects.toMatchObject({ code: "23514" });
+      // a review older than the order cannot lift it; a newer one of its own report can
+      await expect(t.lift(ord.id, rv.id)).rejects.toMatchObject({ code: "23514" });
+      const lifter = await t.review(x.reportId);
+      await t.lift(ord.id, lifter.id);
       expect(
         await t.openCode(a, "legal_hold.release", x.reportId, "legal_review_completed", rv.ref),
         scope,
@@ -1522,10 +1516,7 @@ describe("legal_hold.release: two people, a terminal report, a controlled reason
       .openOk(a, "legal_hold.release", x.reportId, "legal_review_completed", rv.ref)
       .catch((error) => (error as { code?: string }).code);
     expect(request).toBe("MG029"); // the order in force blocks the opening
-    await owner().query(
-      "UPDATE legal_preservation_orders SET lifted_at = now(), lifted_review_id = $2 WHERE id = $1",
-      [ord.id, rv.id],
-    );
+    await t.lift(ord.id, (await t.review(x.reportId)).id);
     expect(
       await constraintOf("UPDATE legal_preservation_orders SET lifted_at = now() WHERE id = $1", [
         ord.id,
@@ -1569,7 +1560,7 @@ describe("legal_hold.release: two people, a terminal report, a controlled reason
         Buffer.from(op.token),
         Buffer.from(op.token),
       ]),
-    ).toBe("23514:legal_review_records_two_operators");
+    ).toMatch(/^23514:(legal_review_records_two_operators|legal_records_operators)$/);
     expect(
       await constraintOf(base, [
         x.reportId,

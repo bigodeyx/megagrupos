@@ -129,16 +129,33 @@ export async function registerPreservationOrder(
   });
 }
 
-/** Lifts an order with a countersigned release_approved review of the same report or community. */
+/**
+ * Lifts an order with a countersigned release_approved review of the same report or community, newer than
+ * the order. Two NEW proofs of two distinct responsible people are required, sent in the very statement
+ * that lifts: the database verifies them, records only the two operator ids and discards the proofs.
+ */
 export async function liftPreservationOrder(
   pool: Pool,
   orderId: number,
   reviewId: number,
+  lifter: OperatorProof,
+  countersigner: OperatorProof,
 ): Promise<void> {
   await inTransaction(pool, async (client) => {
     await client.query(
-      "UPDATE legal_preservation_orders SET lifted_at = clock_timestamp(), lifted_review_id = $2 WHERE id = $1",
-      [orderId, reviewId],
+      `UPDATE legal_preservation_orders
+          SET lifted_at = clock_timestamp(), lifted_review_id = $2,
+              lifted_by_operator = $3, lift_countersigned_by_operator = $4,
+              lift_registrar_proof = $5, lift_countersigner_proof = $6
+        WHERE id = $1`,
+      [
+        orderId,
+        reviewId,
+        lifter.id,
+        countersigner.id,
+        proofOf(lifter.token),
+        proofOf(countersigner.token),
+      ],
     );
   });
 }

@@ -55,7 +55,7 @@ import {
 //   auth:operator disable <userId> <reason>
 //   auth:operator legal-review-register <reportId> <release_approved|preserve_required> <sha256-hex> <slot> <days 1-30> <registrarOperatorId> <countersignerOperatorId>
 //   auth:operator preservation-register <report|community> <targetId> <sha256-hex> <slot> <registrarOperatorId> <countersignerOperatorId>
-//   auth:operator preservation-lift <orderId> <reviewId>
+//   auth:operator preservation-lift <orderId> <reviewId> <lifterOperatorId> <countersignerOperatorId>
 //   (Phase 0012. Two DIFFERENT responsible people sign every legal record: the registrar's proof token is
 //   read from AUTH_OPERATOR_TOKEN and the countersigner's from AUTH_COUNTERSIGN_TOKEN, never from arguments.
 //   The document stays with its custodian; only its SHA-256 digest and the custody slot
@@ -199,8 +199,18 @@ try {
       );
       console.log(`preservation order ${created.id} registered (reference ${created.ref})`);
     }
-  } else if (command === "preservation-lift" && args[0] && args[1]) {
-    await liftPreservationOrder(pool, Number(args[0]), Number(args[1]));
+  } else if (command === "preservation-lift" && args.length >= 4) {
+    const token = process.env.AUTH_OPERATOR_TOKEN;
+    const counter = process.env.AUTH_COUNTERSIGN_TOKEN;
+    if (!token || !counter)
+      throw new Error("AUTH_OPERATOR_TOKEN and AUTH_COUNTERSIGN_TOKEN must be set");
+    await liftPreservationOrder(
+      pool,
+      Number(args[0]),
+      Number(args[1]),
+      { id: Number(args[2]), token },
+      { id: Number(args[3]), token: counter },
+    );
     console.log("preservation order lifted");
   } else if (command === "disable" && args[0] && args[1]) {
     await disableUser(pool, Number(args[0]), args[1]);

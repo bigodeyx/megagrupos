@@ -1,7 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { runMigrations } from "../../src/db/migrate.ts";
-import { registerLegalReview, registerPreservationOrder } from "../../src/auth/legal-operator.ts";
+import {
+  liftPreservationOrder,
+  registerLegalReview,
+  registerPreservationOrder,
+} from "../../src/auth/legal-operator.ts";
 import { createDisposableDatabase, type DisposableDatabase } from "./helpers.ts";
 import { canCreateRoles, createLoginRole, type LoginRole } from "./roles-kit.ts";
 import { createModerationKit } from "./moderation-kit.ts";
@@ -328,6 +332,17 @@ export function createTwoPersonWorld(prefix: string) {
     );
   }
 
+  /** Lifts an order with two fresh, distinct responsible operators (the only honest path). */
+  async function lift(orderId: number, reviewId: number): Promise<void> {
+    await liftPreservationOrder(
+      owner(),
+      orderId,
+      reviewId,
+      await people.makeOperator(),
+      await people.makeOperator(),
+    );
+  }
+
   const call = (sql: string, ...params: unknown[]) => code(w!.admin.pool, sql, params);
   async function openOk(
     person: Person,
@@ -394,6 +409,7 @@ export function createTwoPersonWorld(prefix: string) {
     terminalGrave,
     review,
     order,
+    lift,
     call,
     openOk,
     openCode,

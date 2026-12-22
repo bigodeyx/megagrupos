@@ -248,13 +248,43 @@ CREATE CONSTRAINT TRIGGER age_confirmation_pending_settle
   AFTER INSERT ON age_confirmation_pending
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION age_confirmation_pending_settle();
 --> statement-breakpoint
+-- The age confirmation of a REAL community is written by exactly one path: the definer, inside the open
+-- authorization of two people (age.confirm). The guard fires for EVERY role that is not a superuser: the table
+-- owner (the migrator), the application logins and the definer outside the flow are all refused, on INSERT
+-- (a real community is never born confirmed), on UPDATE of the mark (written once, never changed or cleared)
+-- and on UPDATE of is_synthetic (a confirmed synthetic row never becomes real). Synthetic communities can
+-- never be public (communities_synthetic_never_published), so they stay free for fixtures. A superuser can
+-- already bypass every trigger (the replica replication role, DISABLE TRIGGER); the integrity verifier refuses
+-- superuser application roles (docs/DATABASE.md, known limit), so the exemption opens nothing new.
 CREATE FUNCTION communities_age_review_guard() RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog, public, pg_temp
 AS $fn$
 BEGIN
-  IF current_user <> 'megagrupos_definer' THEN
+  IF (SELECT r.rolsuper FROM pg_roles r WHERE r.rolname = session_user) THEN
     RETURN NEW;
+  END IF;
+  IF TG_OP = 'INSERT' THEN
+    IF NOT NEW.is_synthetic AND NEW.age_rating_reviewed_at IS NOT NULL THEN
+      RAISE EXCEPTION 'a real community is never created with its age rating confirmed'
+        USING ERRCODE = '23514', CONSTRAINT = 'communities_age_review_guard';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF OLD.age_rating_reviewed_at IS NOT DISTINCT FROM NEW.age_rating_reviewed_at THEN
+    -- the mark is untouched: a synthetic row carrying it cannot be turned into a real one
+    IF OLD.is_synthetic AND NOT NEW.is_synthetic AND NEW.age_rating_reviewed_at IS NOT NULL THEN
+      RAISE EXCEPTION 'a confirmed synthetic community never becomes real'
+        USING ERRCODE = '23514', CONSTRAINT = 'communities_age_review_guard';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF OLD.is_synthetic AND NEW.is_synthetic THEN
+    RETURN NEW; -- synthetic rows are never public
+  END IF;
+  IF current_user <> 'megagrupos_definer' THEN
+    RAISE EXCEPTION 'the age rating of a real community is confirmed only by the two-person flow'
+      USING ERRCODE = '23514', CONSTRAINT = 'communities_age_review_guard';
   END IF;
   IF OLD.age_rating_reviewed_at IS NOT NULL OR NEW.age_rating_reviewed_at IS NULL THEN
     RAISE EXCEPTION 'the age confirmation is written once and never cleared'
@@ -280,9 +310,8 @@ BEGIN
 END
 $fn$;
 --> statement-breakpoint
-CREATE TRIGGER communities_age_review_guard BEFORE UPDATE OF age_rating_reviewed_at ON communities
-  FOR EACH ROW WHEN (OLD.age_rating_reviewed_at IS DISTINCT FROM NEW.age_rating_reviewed_at)
-  EXECUTE FUNCTION communities_age_review_guard();
+CREATE TRIGGER communities_age_review_guard BEFORE INSERT OR UPDATE OF age_rating_reviewed_at, is_synthetic ON communities
+  FOR EACH ROW EXECUTE FUNCTION communities_age_review_guard();
 --> statement-breakpoint
 
 -- 4. The legal review and preservation tables (D34). Written only by operators (owner connection with
@@ -330,6 +359,10 @@ CREATE TABLE legal_preservation_orders (
   countersigner_proof bytea,
   lifted_at timestamptz,
   lifted_review_id bigint REFERENCES legal_review_records (id) ON DELETE RESTRICT,
+  lifted_by_operator bigint REFERENCES operator_identities (id) ON DELETE RESTRICT,
+  lift_countersigned_by_operator bigint REFERENCES operator_identities (id) ON DELETE RESTRICT,
+  lift_registrar_proof bytea,
+  lift_countersigner_proof bytea,
   CONSTRAINT legal_preservation_orders_ref_key UNIQUE (ref),
   CONSTRAINT legal_preservation_orders_ref_format CHECK (ref ~ '^LP-[0-9A-F]{20}$'),
   CONSTRAINT legal_preservation_orders_scope_valid CHECK (scope IN ('report', 'community')),
@@ -337,7 +370,12 @@ CREATE TABLE legal_preservation_orders (
   CONSTRAINT legal_preservation_orders_custody_valid CHECK (custody_slot IN ('counsel_vault', 'owner_vault', 'external_escrow')),
   CONSTRAINT legal_preservation_orders_two_operators CHECK (registered_by_operator <> countersigned_by_operator),
   CONSTRAINT legal_preservation_orders_proofs_not_stored CHECK (registrar_proof IS NULL AND countersigner_proof IS NULL),
-  CONSTRAINT legal_preservation_orders_lift_complete CHECK ((lifted_at IS NULL) = (lifted_review_id IS NULL))
+  CONSTRAINT legal_preservation_orders_lift_complete CHECK (
+    (lifted_at IS NULL) = (lifted_review_id IS NULL)
+    AND (lifted_at IS NULL) = (lifted_by_operator IS NULL)
+    AND (lifted_at IS NULL) = (lift_countersigned_by_operator IS NULL)),
+  CONSTRAINT legal_preservation_orders_lift_two_operators CHECK (lifted_by_operator IS NULL OR lifted_by_operator <> lift_countersigned_by_operator),
+  CONSTRAINT legal_preservation_orders_lift_proofs_not_stored CHECK (lift_registrar_proof IS NULL AND lift_countersigner_proof IS NULL)
 );
 --> statement-breakpoint
 CREATE INDEX legal_review_records_report_idx ON legal_review_records (report_id, id);
@@ -351,7 +389,8 @@ LANGUAGE plpgsql
 SET search_path = pg_catalog, public, pg_temp
 AS $fn$
 BEGIN
-  IF p_first_proof IS NULL OR p_second_proof IS NULL
+  IF p_first IS NULL OR p_second IS NULL OR p_first = p_second OR p_first_proof IS NULL OR p_second_proof IS NULL
+     OR p_first_proof = p_second_proof
      OR NOT EXISTS (
        SELECT 1 FROM operator_identities o
         WHERE o.id = p_first AND o.kind = 'responsible' AND o.revoked_at IS NULL AND o.proof_hash = sha256(p_first_proof))
@@ -468,7 +507,9 @@ BEGIN
     PERFORM legal_operators_checked(NEW.registered_by_operator, NEW.registrar_proof, NEW.countersigned_by_operator, NEW.countersigner_proof);
     NEW.registrar_proof := NULL;
     NEW.countersigner_proof := NULL;
-    IF NEW.lifted_at IS NOT NULL OR NEW.lifted_review_id IS NOT NULL THEN
+    IF NEW.lifted_at IS NOT NULL OR NEW.lifted_review_id IS NOT NULL OR NEW.lifted_by_operator IS NOT NULL
+       OR NEW.lift_countersigned_by_operator IS NOT NULL OR NEW.lift_registrar_proof IS NOT NULL
+       OR NEW.lift_countersigner_proof IS NOT NULL THEN
       RAISE EXCEPTION 'an order is born in force' USING ERRCODE = '23514', CONSTRAINT = 'legal_preservation_orders_immutable';
     END IF;
     IF NEW.ref IS NULL THEN
@@ -485,11 +526,22 @@ BEGIN
     NEW.registered_at := clock_timestamp();
     RETURN NEW;
   END IF;
-  -- UPDATE: only lifting, once, by a countersigned release_approved record of the same report or community.
-  IF (to_jsonb(NEW) - 'lifted_at' - 'lifted_review_id') IS DISTINCT FROM (to_jsonb(OLD) - 'lifted_at' - 'lifted_review_id')
-     OR OLD.lifted_at IS NOT NULL OR NEW.lifted_at IS NULL OR NEW.lifted_review_id IS NULL THEN
-    RAISE EXCEPTION 'an order is only lifted, once' USING ERRCODE = '23514', CONSTRAINT = 'legal_preservation_orders_immutable';
+  -- UPDATE: only lifting, once, by a countersigned release_approved record of the same report or community,
+  -- AND by two NEW proofs of two distinct, registered, unrevoked responsible people, checked here, in the very
+  -- statement that lifts, for this order and this review. The proofs are cleared before the row is written;
+  -- the two operator ids stay as the record of who lifted and who countersigned.
+  IF (to_jsonb(NEW) - 'lifted_at' - 'lifted_review_id' - 'lifted_by_operator' - 'lift_countersigned_by_operator'
+        - 'lift_registrar_proof' - 'lift_countersigner_proof')
+     IS DISTINCT FROM
+     (to_jsonb(OLD) - 'lifted_at' - 'lifted_review_id' - 'lifted_by_operator' - 'lift_countersigned_by_operator'
+        - 'lift_registrar_proof' - 'lift_countersigner_proof')
+     OR OLD.lifted_at IS NOT NULL OR NEW.lifted_at IS NULL OR NEW.lifted_review_id IS NULL
+     OR NEW.lifted_by_operator IS NULL OR NEW.lift_countersigned_by_operator IS NULL THEN
+    RAISE EXCEPTION 'an order is only lifted, once, with the two operators who lift it' USING ERRCODE = '23514', CONSTRAINT = 'legal_preservation_orders_immutable';
   END IF;
+  PERFORM legal_operators_checked(NEW.lifted_by_operator, NEW.lift_registrar_proof, NEW.lift_countersigned_by_operator, NEW.lift_countersigner_proof);
+  NEW.lift_registrar_proof := NULL;
+  NEW.lift_countersigner_proof := NULL;
   IF OLD.scope = 'report' THEN
     v_community := legal_lock_community_of_report(OLD.target_id);
   ELSE
@@ -498,6 +550,7 @@ BEGIN
   END IF;
   SELECT * INTO v_rec FROM legal_review_records WHERE id = NEW.lifted_review_id;
   IF NOT FOUND OR v_rec.outcome <> 'release_approved'
+     OR v_rec.valid_until <= clock_timestamp() OR v_rec.registered_at <= OLD.registered_at
      OR NOT (
        (OLD.scope = 'report' AND v_rec.report_id = OLD.target_id)
        OR (OLD.scope = 'community' AND (SELECT r.community_id FROM reports r WHERE r.id = v_rec.report_id) = OLD.target_id)) THEN

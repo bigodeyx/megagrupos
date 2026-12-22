@@ -1213,7 +1213,7 @@
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
-      "bodyHash": "4aeed49f595c69848ee6e3ab6d7e27af",
+      "bodyHash": "c6a582708bb347802235d7c3615d7740",
       "acl": []
     },
     "communities_check_primary()": {
@@ -1368,7 +1368,7 @@
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
-      "bodyHash": "eb3777dc7afe202936ebdc768caeba17",
+      "bodyHash": "d0c9cac8991a96a183c24844c90edb46",
       "acl": []
     },
     "legal_preservation_orders_before()": {
@@ -1377,7 +1377,7 @@
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
-      "bodyHash": "f58d7e78b684f88357e4b098d49ae988",
+      "bodyHash": "9c0497ecaa084b0a5f7c9301fbb8c9c3",
       "acl": []
     },
     "legal_preservation_orders_no_delete()": {
@@ -2272,7 +2272,7 @@
     "categories.categories_record_old_slug | O | CREATE TRIGGER categories_record_old_slug AFTER UPDATE OF slug ON public.categories FOR EACH ROW WHEN ((old.slug IS DISTINCT FROM new.slug)) EXECUTE FUNCTION categories_record_old_slug()",
     "categories.categories_set_updated_at | O | CREATE TRIGGER categories_set_updated_at BEFORE UPDATE ON public.categories FOR EACH ROW EXECUTE FUNCTION set_updated_at()",
     "communities.communities_adult_guard | O | CREATE TRIGGER communities_adult_guard BEFORE INSERT OR UPDATE OF age_rating ON public.communities FOR EACH ROW EXECUTE FUNCTION communities_adult_guard()",
-    "communities.communities_age_review_guard | O | CREATE TRIGGER communities_age_review_guard BEFORE UPDATE OF age_rating_reviewed_at ON public.communities FOR EACH ROW WHEN ((old.age_rating_reviewed_at IS DISTINCT FROM new.age_rating_reviewed_at)) EXECUTE FUNCTION communities_age_review_guard()",
+    "communities.communities_age_review_guard | O | CREATE TRIGGER communities_age_review_guard BEFORE INSERT OR UPDATE OF age_rating_reviewed_at, is_synthetic ON public.communities FOR EACH ROW EXECUTE FUNCTION communities_age_review_guard()",
     "communities.communities_guard_slug | O | CREATE TRIGGER communities_guard_slug BEFORE INSERT OR UPDATE OF slug ON public.communities FOR EACH ROW EXECUTE FUNCTION communities_guard_slug()",
     "communities.communities_publish_prerequisites | O | CREATE CONSTRAINT TRIGGER communities_publish_prerequisites AFTER UPDATE OF status ON public.communities DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((new.status = 'published'::text) AND (old.status IS DISTINCT FROM 'published'::text))) EXECUTE FUNCTION communities_publish_prerequisites()",
     "communities.communities_published_one_primary | O | CREATE CONSTRAINT TRIGGER communities_published_one_primary AFTER INSERT OR UPDATE OF status ON public.communities DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION communities_check_primary()",
@@ -2426,7 +2426,11 @@
     "legal_preservation_orders.legal_preservation_orders_countersigned_by_operator_fkey | FOREIGN KEY (countersigned_by_operator) REFERENCES operator_identities(id) ON DELETE RESTRICT",
     "legal_preservation_orders.legal_preservation_orders_custody_valid | CHECK ((custody_slot = ANY (ARRAY['counsel_vault'::text, 'owner_vault'::text, 'external_escrow'::text])))",
     "legal_preservation_orders.legal_preservation_orders_digest_length | CHECK ((octet_length(document_digest) = 32))",
-    "legal_preservation_orders.legal_preservation_orders_lift_complete | CHECK (((lifted_at IS NULL) = (lifted_review_id IS NULL)))",
+    "legal_preservation_orders.legal_preservation_orders_lift_complete | CHECK ((((lifted_at IS NULL) = (lifted_review_id IS NULL)) AND ((lifted_at IS NULL) = (lifted_by_operator IS NULL)) AND ((lifted_at IS NULL) = (lift_countersigned_by_operator IS NULL))))",
+    "legal_preservation_orders.legal_preservation_orders_lift_countersigned_by_operator_fkey | FOREIGN KEY (lift_countersigned_by_operator) REFERENCES operator_identities(id) ON DELETE RESTRICT",
+    "legal_preservation_orders.legal_preservation_orders_lift_proofs_not_stored | CHECK (((lift_registrar_proof IS NULL) AND (lift_countersigner_proof IS NULL)))",
+    "legal_preservation_orders.legal_preservation_orders_lift_two_operators | CHECK (((lifted_by_operator IS NULL) OR (lifted_by_operator <> lift_countersigned_by_operator)))",
+    "legal_preservation_orders.legal_preservation_orders_lifted_by_operator_fkey | FOREIGN KEY (lifted_by_operator) REFERENCES operator_identities(id) ON DELETE RESTRICT",
     "legal_preservation_orders.legal_preservation_orders_lifted_review_id_fkey | FOREIGN KEY (lifted_review_id) REFERENCES legal_review_records(id) ON DELETE RESTRICT",
     "legal_preservation_orders.legal_preservation_orders_pkey | PRIMARY KEY (id)",
     "legal_preservation_orders.legal_preservation_orders_proofs_not_stored | CHECK (((registrar_proof IS NULL) AND (countersigner_proof IS NULL)))",
