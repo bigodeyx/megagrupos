@@ -248,6 +248,7 @@ export interface AuditEvent {
   action: string;
   communityId: number | null;
   submissionId: number | null;
+  reportId: number | null;
   fromValue: string | null;
   toValue: string | null;
   reasonCode: string | null;
@@ -286,6 +287,7 @@ export async function readAuditEvents(
           action: row.out_action as string,
           communityId: optionalNumber(row.out_community_id as string | null),
           submissionId: optionalNumber(row.out_submission_id as string | null),
+          reportId: optionalNumber(row.out_report_id as string | null),
           fromValue: row.out_from_value as string | null,
           toValue: row.out_to_value as string | null,
           reasonCode: row.out_reason_code as string | null,

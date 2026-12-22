@@ -16,16 +16,16 @@ import type { Pool, PoolClient } from "pg";
 type Queryable = Pool | PoolClient;
 
 /**
- * Resource kinds that moderation_open_authorization supports TODAY (migrations 0009 and 0010).
- * Reports are NOT supported: they arrive with 0011 under the contract in docs/DATABASE.md
- * ("Contrato de extensao 0010/0011"). Tests fail if this list, the SQL CHECK or the function body
- * drift apart, so no code can treat another resource as supported by accident.
+ * Resource kinds that moderation_open_authorization supports TODAY (migrations 0009, 0010 and
+ * 0011), under the contract in docs/DATABASE.md ("Contrato de extensao 0010/0011"). Tests fail if
+ * this list, the SQL CHECK or the function body drift apart, so no code can treat another resource
+ * as supported by accident.
  */
-export const SUPPORTED_AUTHORIZATION_TARGETS = ["community", "submission"] as const;
-export const DEFERRED_AUTHORIZATION_TARGETS = ["report"] as const;
+export const SUPPORTED_AUTHORIZATION_TARGETS = ["community", "submission", "report"] as const;
+export const DEFERRED_AUTHORIZATION_TARGETS = [] as const;
 
-/** Version written by the database today. Version 1 (0009) stays verifiable; see v2_from. */
-export const CHAIN_VERSION = 2;
+/** Version written by the database today. Versions 1 and 2 stay verifiable; see v2_from and v3_from. */
+export const CHAIN_VERSION = 3;
 export const GENESIS_HASH = createHash("sha256")
   .update(Buffer.from("megagrupos.moderation-chain.v1", "utf8"))
   .digest();
@@ -68,14 +68,18 @@ export interface ChainEvent {
   secondActorId: string | null;
   authorizationId: string | null;
   createdUs: string;
-  /** Present in version 2 only (appended at the end of the canonical bytes). */
+  /** Version 2 and later (appended after the version 1 bytes). */
   submissionId?: string | null;
+  /** Version 3 only (appended after submissionId). */
+  reportId?: string | null;
 }
 
 export function canonicalEvent(event: ChainEvent): Buffer {
   const v1 = canonicalEventV1(event);
   if (event.chainVersion === 1) return v1;
-  return Buffer.concat([v1, field(TYPE_INTEGER, event.submissionId ?? null)]);
+  const v2 = Buffer.concat([v1, field(TYPE_INTEGER, event.submissionId ?? null)]);
+  if (event.chainVersion === 2) return v2;
+  return Buffer.concat([v2, field(TYPE_INTEGER, event.reportId ?? null)]);
 }
 
 function canonicalEventV1(event: ChainEvent): Buffer {
@@ -121,6 +125,7 @@ interface EventRow {
   authorization_id: string | null;
   created_us: string;
   submission_id: string | null;
+  report_id: string | null;
   prev_hash: Buffer;
   row_hash: Buffer;
 }
@@ -144,6 +149,7 @@ function toEvent(row: EventRow): ChainEvent {
     authorizationId: row.authorization_id,
     createdUs: row.created_us,
     submissionId: row.submission_id,
+    reportId: row.report_id,
   };
 }
 
@@ -160,7 +166,7 @@ export async function readEventPage(
             category_id::text, action, from_value, to_value, reason_code, actor_kind,
             actor_id::text, actor_role, permission, second_actor_id::text, authorization_id::text,
             ((extract(epoch FROM created_at) * 1000000)::numeric)::bigint::text AS created_us,
-            submission_id::text, prev_hash, row_hash
+            submission_id::text, report_id::text, prev_hash, row_hash
        FROM moderation_events
       WHERE chain_seq > $1::bigint
       ORDER BY moderation_events.chain_seq
@@ -182,7 +188,10 @@ export async function verifyChain(pool: Queryable): Promise<string[]> {
     last_hash: Buffer;
     legacy_event_id: string;
     v2_from: string;
-  }>("SELECT length, last_hash, legacy_event_id, v2_from FROM moderation_chain_head WHERE id = 1");
+    v3_from: string;
+  }>(
+    "SELECT length, last_hash, legacy_event_id, v2_from, v3_from FROM moderation_chain_head WHERE id = 1",
+  );
   const head = headRows.rows[0];
   if (!head) return ["chain: the head row is missing"];
 
@@ -200,8 +209,9 @@ export async function verifyChain(pool: Queryable): Promise<string[]> {
       if (!prevHash.equals(previous)) {
         problems.push(`chain: prev_hash of position ${seq} does not match the previous row_hash`);
       }
-      // Version 1 only before the first position of version 2 (recorded once, in the head); version 2 after.
-      const wanted = seq < BigInt(head.v2_from) ? 1 : 2;
+      // Version 1 before the first position of version 2, version 2 before the first of version 3, then
+      // version 3 (both positions are recorded once, in the head).
+      const wanted = seq < BigInt(head.v2_from) ? 1 : seq < BigInt(head.v3_from) ? 2 : 3;
       if (event.chainVersion !== wanted) {
         problems.push(
           `chain: position ${seq} has version ${event.chainVersion}, expected ${wanted}`,
@@ -245,8 +255,8 @@ export async function verifyChain(pool: Queryable): Promise<string[]> {
              OR a.permission IS DISTINCT FROM e.permission
              OR a.second_actor_id IS DISTINCT FROM e.second_actor_id
              OR a.action <> e.action
-             OR a.target_kind IS DISTINCT FROM (CASE WHEN e.submission_id IS NULL THEN 'community' ELSE 'submission' END)
-             OR a.target_id IS DISTINCT FROM coalesce(e.submission_id, e.community_id))
+             OR a.target_kind IS DISTINCT FROM (CASE WHEN e.report_id IS NOT NULL THEN 'report' WHEN e.submission_id IS NOT NULL THEN 'submission' ELSE 'community' END)
+             OR a.target_id IS DISTINCT FROM coalesce(e.report_id, e.submission_id, e.community_id))
       LIMIT 20`,
   );
   for (const row of authorship.rows) {

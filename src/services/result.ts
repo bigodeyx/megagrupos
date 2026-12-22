@@ -23,6 +23,15 @@ export type ServiceErrorCode =
   | "forbidden"
   | "adult_not_supported"
   | "invalid_categories"
+  // human moderation of the catalog and of reports (S4, 0011): decided by the database
+  | "synthetic_community"
+  | "age_not_confirmed"
+  | "verification_invalid"
+  | "serious_report_open"
+  | "serious_report"
+  | "categories_changed"
+  | "isolation_required"
+  | "busy"
   // reports
   | "community_not_found"
   | "report_not_found"

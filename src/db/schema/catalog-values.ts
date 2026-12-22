@@ -33,6 +33,9 @@ export const MODERATION_ACTIONS = [
   // Decisions about a submission (S4, 0010). Never a community transition: see docs/STAGE-5-S4-0010-PROPOSAL.md.
   "submission_approve",
   "submission_reject",
+  // Decisions about a report (S4, 0011). Never a community transition.
+  "report_action",
+  "report_dismiss",
 ] as const;
 
 export const MODERATION_REASON_CODES = [
