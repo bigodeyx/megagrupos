@@ -1,8 +1,10 @@
-# S5 — Área administrativa restrita: proposta técnica (revisão 1)
+# S5 — Área administrativa restrita: proposta técnica (revisão 2)
+
+Revisão 2 (auditoria do PR #30): distinção de segredos e segredo do canal (3.4.1 e 4.5), migration `0013` detalhada com auditoria de leitura (5.1), falhas fechadas (8.4), itens **[A VERIFICAR → teste bloqueante, 13.4]** convertidos em testes e critérios de bloqueio (13.4) e decisões D35–D43 registradas como **recomendações pendentes** (seção 15).
 
 Status: **proposta para auditoria independente. Nada foi implementado: sem código, migration, dependência, rota, interface, conta, segredo, dado real ou deploy.** Baseada na `main` em `c4dd1fd` (S1 a S4 integradas, migrations `0000` a `0012`, nenhuma aplicada a banco persistente). Adultos (+18) permanece desativado (`ADULT_SECTION_ENABLED=false`, `ADULT_INDEXING_ENABLED=false`) e fora de todo o escopo.
 
-Esta proposta **não autoriza** implementação, merge, deploy, aplicação de migration em banco persistente, criação de operadores, usuários ou credenciais reais, nem novas dependências. Cada fase da seção 12 exige PR próprio, auditoria independente e aprovação do proprietário. Itens marcados **[A VERIFICAR]** não foram confirmados nesta sessão; **[DECISÃO DO PROPRIETÁRIO]** pede decisão (seção 14).
+Esta proposta **não autoriza** implementação, merge, deploy, aplicação de migration em banco persistente, criação de operadores, usuários ou credenciais reais, nem novas dependências. Cada fase da seção 12 exige PR próprio, auditoria independente e aprovação do proprietário. Itens marcados **[A VERIFICAR → teste bloqueante, 13.4]** não foram confirmados nesta sessão; **[DECISÃO DO PROPRIETÁRIO]** pede decisão (seção 14).
 
 ## 1. Ponto de partida verificado no repositório
 
@@ -19,7 +21,7 @@ Regras já vigentes que a S5 **herda e não pode enfraquecer**: a identidade é 
 
 ## 2. Conflitos e pontos que pedem decisão antes de qualquer código
 
-1. **Escopo × plano de segurança.** `docs/STAGE-5-SECURITY-PLAN.md` (seção 12, item 5) define a S5 como "interface administrativa **mínima**, somente em staging, com dados sintéticos". Este pedido é mais amplo (dashboard, gestão de grupos, canais e categorias). A proposta cobre ambos em **fases** (seção 12): as fases S5.0 a S5.3 equivalem ao mínimo do plano; as demais só começam depois, cada uma com aprovação. **[DECISÃO D35]**
+1. **Escopo × plano de segurança.** `docs/STAGE-5-SECURITY-PLAN.md` (seção 12, item 5) define a S5 como "interface administrativa **mínima**, somente em staging, com dados sintéticos". Este pedido é mais amplo (dashboard, gestão de grupos, canais e categorias). A proposta cobre ambos em **fases** (seção 12): as fases S5.0 a S5.3 equivalem ao mínimo do plano; as demais só começam depois, cada uma com aprovação. **[DECISÃO D35, pendente]**
 2. **Teste de arquitetura vigente.** Hoje nenhuma rota, Server Action, `proxy`, instrumentação ou `next.config` pode alcançar `src/services`, `src/domain` ou `src/db` (grafo de importações + ESLint). A S5 precisa de uma **exceção estreita e verificável**: somente a superfície administrativa (seção 3) alcança uma lista fixa de módulos de `src/services` e `src/auth`; a superfície pública continua proibida. A mudança do teste faz parte da fase S5.0 e é auditada isoladamente.
 3. **Gestão de catálogo sem backend.** Não existe função de banco para listar comunidades para o administrador, editar comunidade, nem criar ou editar categoria (as tabelas são do `migrator`, e `app_admin` não escreve nelas). Isso exige migrations novas e novas permissões (seção 6). Esta proposta **não** as cria; propõe o desenho mínimo e pede aprovação para uma proposta específica, no formato usado nas `0010`–`0012`.
 4. **Passkey no navegador.** O verificador valida no servidor, mas a cerimônia WebAuthn roda no navegador (`navigator.credentials`). O repositório não tem dependência de cliente. O plano é um módulo próprio e pequeno, sem dependência nova, usando a API nativa; se a compatibilidade exigida não for atingida, a alternativa é aprovar `@simplewebauthn/browser` (mesmo autor da dependência já aprovada). **[A VERIFICAR] compatibilidade; [DECISÃO D41]**
@@ -49,7 +51,7 @@ src/                        # inalterado: auth, services, db, domain (compartilh
 ```
 
 - `tsconfig`, ESLint e Vitest passam a cobrir `admin/`; o alias de importação reaproveita `@/` para `src/` (sem dependência nova nem pacote de workspace novo; o `pnpm-workspace.yaml` atual não muda).
-- Scripts novos, `admin:dev`, `admin:build`, `admin:start`, porta e `distDir` próprios; o E2E sobe os dois apps lado a lado (o `next.config.ts` atual já menciona `distDir`; a adaptação do `scripts/e2e-server.mjs` para dois apps é **[A VERIFICAR]**).
+- Scripts novos, `admin:dev`, `admin:build`, `admin:start`, porta e `distDir` próprios; o E2E sobe os dois apps lado a lado (o `next.config.ts` atual já menciona `distDir`; a adaptação do `scripts/e2e-server.mjs` para dois apps é **[A VERIFICAR → teste bloqueante, 13.4]**).
 - O build público **não importa** `admin/` e o build do painel **não importa** `src/app/`. Teste de grafo nos dois sentidos.
 
 ### 3.3 Camadas e o que cada uma pode importar (teste de arquitetura revisado)
@@ -65,11 +67,33 @@ O teste valida por **grafo de importações** (direto e transitivo, com projetos
 
 ### 3.4 Processos, rede e credenciais
 
-- **Aplicação administrativa:** conecta como `megagrupos_app_admin` (credencial própria, variável própria, `max` pequeno, `statement_timeout`), fala com o verificador pelo canal assinado existente (soquete Unix, pipe ou loopback) e **não** tem: credencial do verificador, `AUTH_TOTP_KEY`, credencial do `migrator`, nem `megagrupos_app_public`.
+- **Aplicação administrativa:** conecta como `megagrupos_app_admin` (credencial própria, variável própria, `max` pequeno, `statement_timeout`), fala com o verificador pelo canal assinado existente (soquete Unix, pipe ou loopback) e **não** tem: a credencial de banco do verificador (`DATABASE_URL_AUTH_VERIFIER`), a chave `AUTH_TOTP_KEY`, a credencial do `migrator`, nem a do `megagrupos_app_public`. **Tem**, por necessidade do canal, o segredo HMAC `AUTH_CHANNEL_SECRET` (ver 3.4.1) e o `ADMIN_CSRF_SECRET` próprio.
 - **Aplicação pública:** continua com `megagrupos_app_public`; não recebe nenhuma variável do painel.
 - **Verificador:** inalterado (processo e usuário de sistema separados; requisito de implantação da S2, seção 4.1).
-- **Rede:** o painel só aceita conexões da rede de administração (lista de origens permitidas, VPN ou proxy autenticante do provedor) **[DECISÃO D36]**; defesa em profundidade, **não** substitui a autenticação. Em staging, atrás de autenticação do provedor e sem indexação.
+- **Rede:** o painel só aceita conexões da rede de administração (lista de origens permitidas, VPN ou proxy autenticante do provedor) **[DECISÃO D36, pendente]**; defesa em profundidade, **não** substitui a autenticação. Em staging, atrás de autenticação do provedor e sem indexação.
 - **Interruptor:** `ADMIN_AREA_ENABLED` (padrão `false`; só o valor exato `true` liga). Desligado, **todas** as rotas respondem 404 sem consultar o banco. Nunca é derivado de `NODE_ENV`. Ligar em produção exige o registro formal de liberação (fase 3 da seção 9 do plano de segurança).
+
+### 3.4.1 Segredos do painel: o que existe, onde e como é protegido
+
+Distinção explícita, porque o texto da revisão 1 podia sugerir que o painel não guarda nenhum segredo do verificador. **Guarda um: o segredo HMAC do canal.**
+
+| Segredo | Quem o tem | Para que serve | O que um painel comprometido ganha |
+|---|---|---|---|
+| `DATABASE_URL_AUTH_VERIFIER` | **só** o verificador | Login do papel `megagrupos_auth_verifier` | Nada (o painel não o tem) |
+| `AUTH_TOTP_KEY` | **só** o verificador | Cifra do segredo TOTP | Nada |
+| `AUTH_CHANNEL_SECRET` (HMAC-SHA256, 32 bytes) | verificador **e** painel (cópia) | Assinar e verificar as requisições do canal interno (`src/auth/channel.ts`: método, caminho, corpo, `timestamp` de 30 s e `nonce` de uso único) | Poder **chamar** os endpoints do verificador, como o próprio painel faz. **Não** cria sessão sem uma cerimônia real (passkey, TOTP ou código válidos), **não** lê o banco do verificador, **não** decifra TOTP. O risco residual é o descrito na S2 (4.4): ver tokens de logins legítimos e disparar tentativas contra o verificador, sob os limites dele |
+| `DATABASE_URL_APP_ADMIN` (nome a definir, D43) | **só** o painel | Login do papel `megagrupos_app_admin` (só `EXECUTE`) | Chamar as funções de moderação **com um token de sessão válido que ele não consegue forjar**; sem token, tudo falha (`42501`) |
+| `ADMIN_CSRF_SECRET` | **só** o painel | HMAC do token anti-CSRF | Forjar token CSRF, o que ainda exige sessão válida e passa por Origin e `SameSite=Strict` |
+
+**Distribuição e proteção (regras, sem valores):**
+
+1. **Geração** pelo operador, fora do repositório, com 32 bytes de um gerador criptográfico; valor **distinto por ambiente** (local, staging, produção). O segredo de staging nunca vale em produção.
+2. **Armazenamento** no armazenamento de segredos do ambiente de implantação (ou arquivo legível só pelo usuário do processo, modo restrito). O verificador e o painel rodam como **usuários de sistema diferentes** e guardam **cópias separadas**; o painel nunca lê o arquivo de ambiente do verificador, nem o inverso. Local: `.env.local` (painel) e `.env.auth-verifier.local` (verificador), ambos já ignorados pelo Git.
+3. **Entrega** do valor ao painel somente por variável de ambiente do processo (nunca argumento de linha de comando, que aparece em listagens de processos). Entrega fora de banda pelo proprietário/operador; nenhuma ferramenta de CI imprime o valor; no CI só valores **sintéticos descartáveis** gerados no próprio job.
+4. **Leitura única e tipada:** um único módulo `server-only` (`admin/lib/config`) lê as variáveis, valida o formato (64 hexadecimais para o canal e o CSRF; falha na partida se faltar ou for curto) e entrega `Buffer`. Nenhuma outra parte do código lê `process.env` para segredos (regra de ESLint e teste).
+5. **Nunca** em: repositório, `.env.example` (só nomes e instruções, como hoje), logs, mensagens de erro, cabeçalhos, cookies, *bundle* do cliente, mapas de código-fonte públicos, relatórios de teste ou artefatos de CI. Testes: procura de nomes de variáveis e de valores sintéticos no *build* do cliente e nos artefatos; teste de que erros e logs do canal não contêm o segredo, a assinatura nem o corpo.
+6. **Rotação:** o canal aceita rotação em duas etapas (o verificador passa a aceitar a chave nova e a antiga por uma janela curta; depois remove a antiga). Rotação programada e **imediata** em suspeita de vazamento ou saída de pessoa com acesso. A mudança do verificador para aceitar duas chaves é critério da fase S5.1 e exigiria PR próprio (a `src/auth/channel.ts` atual aceita uma); até lá, a rotação é com janela de manutenção. **[a confirmar na implementação]**
+7. **Teste de separação** (S5.1, bloqueante): o processo do painel, iniciado só com as suas variáveis, **não** consegue abrir conexão como `megagrupos_auth_verifier`, e o verificador não recebe `ADMIN_CSRF_SECRET` nem a credencial `app_admin`.
 
 ### 3.5 Indexação e site público
 
@@ -104,17 +128,17 @@ Recuperação de administrador e emissão de convites **continuam sendo procedim
 
 ### 4.4 CSRF e origem
 
-- Mutações **só** por Server Action (POST). Nenhum GET altera estado. O Next.js compara `Origin` com `Host`/`X-Forwarded-Host`; a configuração `experimental.serverActions.allowedOrigins` fica com **o único host do painel** **[A VERIFICAR a configuração do proxy reverso]**.
+- Mutações **só** por Server Action (POST). Nenhum GET altera estado. O Next.js compara `Origin` com `Host`/`X-Forwarded-Host`; a configuração `experimental.serverActions.allowedOrigins` fica com **o único host do painel** **[A VERIFICAR → 13.4: a configuração do proxy reverso]**.
 - Reforço explícito, sem dependência: cada Server Action verifica `Origin` e `Sec-Fetch-Site` (same-origin) e um **token anti-CSRF por sessão** derivado de HMAC do hash da sessão com um segredo do painel (`ADMIN_CSRF_SECRET`, variável nova, só do painel), enviado em campo oculto e conferido em tempo constante. `SameSite=Strict` é a terceira camada.
 - Nenhuma rota de API pública; handlers de rota só existem para saúde (`/saude`, sem dados) e o verificador de passkey (proxy para o canal, ver 4.5).
 
 ### 4.5 Ponte com o verificador
 
-Um conjunto pequeno de Server Actions repassa ao verificador **apenas** o que o contrato S2 aceita (resposta WebAuthn bruta, identificador de desafio, convite, código). O painel **nunca** envia `user_id`, papel, `aal`, `origin` ou `rpID`. O token devolvido vai direto para o cookie e não é registrado em log. Erros do verificador são traduzidos para mensagens fixas em pt-BR.
+Um conjunto pequeno de Server Actions repassa ao verificador **apenas** o que o contrato S2 aceita (resposta WebAuthn bruta, identificador de desafio, convite, código). O painel **nunca** envia `user_id`, papel, `aal`, `origin` ou `rpID`. Cada chamada é assinada com o `AUTH_CHANNEL_SECRET` (3.4.1); o painel **fecha a chamada** (falha fechada, 8.4) se o segredo estiver ausente ou malformado e nunca o inclui em erro, log ou resposta. O token devolvido vai direto para o cookie e não é registrado em log. Erros do verificador são traduzidos para mensagens fixas em pt-BR.
 
 ### 4.6 Limites de uso
 
-Limites por origem e por conta nos endpoints de login, convite e recuperação ficam **no verificador** (que já recebe a dica de IP); o painel só repassa a dica a partir de `X-Forwarded-For` **confiável** (lista de proxies configurada) e nunca a grava. Detalhe dos limites e do bloqueio progressivo: **[A VERIFICAR a implementação atual do verificador]**; se faltar, é critério da fase S5.1.
+Limites por origem e por conta nos endpoints de login, convite e recuperação ficam **no verificador** (que já recebe a dica de IP); o painel só repassa a dica a partir de `X-Forwarded-For` **confiável** (lista de proxies configurada) e nunca a grava. Detalhe dos limites e do bloqueio progressivo: **[A VERIFICAR → 13.4: a implementação atual do verificador]**; se faltar, é critério da fase S5.1.
 
 ### 4.7 RBAC na interface
 
@@ -152,19 +176,47 @@ Limites por origem e por conta nos endpoints de login, convite e recuperação f
 | **Gestão de usuários, convites e papéis pelo painel** | **Não** | só operador | **Fora da S5.** Exigiria permissões novas (`role.grant`, `user.invite`) e duas pessoas; D35 |
 | Verificação de cadeia e âncoras | Só operador | `db:verify-*` | Painel mostra só o **estado** (leitura, 0013) se aprovado; verificar continua no operador |
 
-### 5.1 Migration `0013` proposta (somente leitura, aditiva)
+### 5.1 Migration `0013` proposta (leitura e auditoria de leitura, aditiva)
 
-Funções `SECURITY DEFINER` (dono `megagrupos_definer`, `EXECUTE` só para `megagrupos_app_admin`, primeiro parâmetro o hash do token, mesma disciplina das `0010`–`0012`), **sem alterar nenhuma função existente** (D32 estendida) e **sem nova escrita**:
+**Esta seção é a especificação a ser auditada antes da migration existir.** Nada foi escrito em SQL.
 
-- `admin_whoami(token)`: nome de exibição, papéis e escopos vigentes, **lista de permissões habilitadas que o usuário possui**, `aal`, idade da reautenticação, vencimento da sessão. Não devolve e-mail.
-- `admin_dashboard_counts(token)`: contagens e idade do item mais antigo, **apenas** das filas que o usuário pode ler (submissões pendentes, denúncias gerais abertas, graves abertas, pedidos de aprovação que ele pode completar, comunidades por estado). Nunca devolve texto.
-- `admin_list_communities(token, filtros, cursor)` e `admin_get_community(token, id)`: estado, tipo, título, `slug`, categorias, verificação, marca de classificação etária, pedido de aprovação aberto. Sem contatos, sem `reporter_contact`, sem escopo adulto.
-- `admin_my_security(token)`: contagem e rótulos de passkeys, TOTP ativo, códigos de recuperação restantes, datas de último uso. Sem segredos.
-- (opcional **[D38]**) `admin_integrity_status(token)`: cabeça da cadeia, última âncora, resultado do último `db:verify-integrity` registrado; somente `admin` e `auditor`.
+**Regras comuns a todas as funções:**
 
-Cada função repete as defesas da S4 (ordem de locks, `statement_timeout`, `search_path` fixo, recusa de escopo adulto, resposta idêntica para inexistente e não autorizado). Testes com papéis reais e **sem GRANT de fixture**, incluindo `has_function_privilege` por papel, falsificação de ator e entradas hostis. A migration segue o fluxo das anteriores: proposta curta, PR, auditoria, nunca aplicada a banco persistente.
+- `SECURITY DEFINER`, dono `megagrupos_definer`, `SET search_path = pg_catalog, public` fixo, sem SQL dinâmico; `REVOKE ALL FROM PUBLIC`; `EXECUTE` **somente** para `megagrupos_app_admin` (nem `app_public`, nem `auth_verifier`); verificado por `has_function_privilege` e pelo manifesto de integridade.
+- Primeiro parâmetro: hash do token (32 bytes). A função valida sessão, usuário ativo, papel, escopo e permissão **dentro do banco** pela mesma primitiva das `0010`–`0012` (`auth_check_permission`), sem aceitar nenhum dado de identidade do chamador.
+- **Não altera nenhuma função existente** (D32 estendida) e não cria permissão de moderação nova (a `catalog.read` é a única candidata, D37).
+- **Reconhecimento da escrita de auditoria:** as funções que registram acesso (tabela abaixo) **não são somente leitura**: gravam em `auth_events` (tabela de anexação, já com `INSERT` para o `megagrupos_definer` desde a `0007`). Por isso são `VOLATILE`, **falham em transação somente leitura** e **falham fechadas**: se o registro de acesso não puder ser gravado, **a função não devolve dado** (erro `MG0xx` novo, traduzido para "tente novamente"). As demais são `STABLE`, sem escrita. O manifesto de integridade declara essa diferença (volatilidade e escrita em `auth_events`).
+- Respostas iguais para "não existe", "não autorizado" e "escopo adulto": **conjunto vazio** (listas) ou **nenhuma linha** (detalhe), sem código de erro distinto e sem diferença de formato.
+- `statement_timeout` e `lock_timeout` curtos na função; nenhum `FOR UPDATE` (leituras); `55P03` não ocorre em leitura.
+- **Nenhum** campo de contato, `reporter_contact`, `submitter_contact`, e-mail, token, hash de token, segredo, nem texto livre de terceiros, exceto onde indicado (detalhe de denúncia, que **já existe** na `0011`/`0012` e não muda).
 
-Leituras sensíveis (denúncias graves, detalhe com texto de terceiros) **geram registro de acesso** em `auth_events` (apenas ids e tipo) **[D39]**, para a trilha de quem viu o quê; a proposta pede decisão porque aumenta o volume de eventos.
+**Funções, permissão, escopo, colunas, filtros e limites:**
+
+| Função | Permissão exigida (no banco) | Escopo | Colunas devolvidas | Filtros | Paginação e limites | Auditoria de leitura |
+|---|---|---|---|---|---|---|
+| `admin_whoami(token)` | sessão `aal2` válida; **nenhuma** permissão de moderação (qualquer usuário ativo com papel vigente) | do próprio usuário | `display_name` (rótulo controlado), lista de `(role, scope)` vigentes, lista de permissões **habilitadas** que o usuário possui, `aal`, segundos desde a reautenticação, vencimento | nenhum | uma linha | Não |
+| `admin_dashboard_counts(token)` | por bloco, a **mesma** permissão da fila: `submission.review`, `report.resolve`, `report.resolve.grave` ou `report.dismiss.grave`, `age.confirm`/`legal_hold.release` (pedidos) e `catalog.read` (comunidades por estado) | `general` (e `global` para `admin`/`auditor` só no que a matriz permite) | por bloco: `count` limitado a **999** (`999+`) e idade do item mais antigo **arredondada em horas**; **nunca** texto, ids ou títulos | nenhum | uma linha; cada bloco é calculado com índice e `LIMIT 1000` | Não para blocos comuns; **sim** para o bloco de denúncias graves (ver abaixo) |
+| `admin_list_communities(token, filtros, cursor, limite)` | `catalog.read` (D37) | `general`; `adult` **nunca** | `id`, `type`, `title`, `slug`, `status`, `language`, `age_rating` (marca), `verification_state`, `updated_at`, existência de pedido de aprovação aberto (booleano). Sem descrição longa, sem contatos | `status`, `type`, `language`, `category_id`, `verification_state`, prefixo de `slug` (comprimento mínimo 3, sem `LIKE` livre) | cursor por `(updated_at, id)`; **limite 1 a 50**, padrão 25; sem total exato; listas fechadas validadas na função | Não |
+| `admin_get_community(token, id)` | `catalog.read` | `general` | colunas acima mais categorias e a **linha do tempo resumida** (últimos 20 eventos, só ação, instante e pseudônimo do ator) | `id` numérico positivo | uma linha | Não |
+| `admin_my_security(token)` | sessão `aal2` (ou `aal1` para o fluxo de cadastro) | só o **próprio** usuário (não aceita `user_id`) | por passkey: rótulo, criado em, último uso, estado; TOTP ativo (booleano); contagem de códigos de recuperação restantes | nenhum | no máximo 20 passkeys | **Sim** (`admin_my_security_viewed`), por tratar de credenciais |
+| `admin_audit_events(token, filtros, cursor, limite)` (substitui o uso direto de `moderation_audit_events` quando houver filtros; a existente **não muda**) | `audit.read` | `global`/`general` conforme a matriz | os campos que `moderation_audit_events` já devolve (ação, alvo, ator pseudônimo, segundo ator, papel, permissão, motivo controlado, instante, ligação de cadeia) | `target_kind`+`target_id`, `action` (lista fechada), `actor_pseudonym`, intervalo `[from, to]` de no máximo 90 dias | cursor por `id`; **limite 1 a 100**, padrão 50 | **Sim** (`audit_viewed`) |
+| (opcional, D38) `admin_integrity_status(token)` | `audit.read` e papel `admin`/`auditor` | `global` | cabeça da cadeia (id e carimbo), carimbo da última âncora, resultado e instante do último `db:verify-integrity` **registrado** | nenhum | uma linha | **Sim** (`integrity_viewed`) |
+
+**Restrição de contagens de filas sensíveis.** Um usuário **só** recebe a contagem de uma fila se tiver, **no banco**, a permissão que lhe dá acesso à fila. Para quem não a tem, o bloco **não existe** na resposta (ausência, **não** zero), de modo que a resposta de `moderator_general` não revela se há denúncias graves. As contagens da fila grave e de `legal_hold.release` são devolvidas **apenas** a `trust_safety` (escopo `general`), com teto `999+`, e **cada consulta** gera `grave_queue_counts_viewed`. Nenhuma função devolve contagens de denúncias por **motivo** (`minors`, `non_consensual_intimate`) nem por **comunidade**, porque isso identificaria alvos. `admin` e `auditor` não recebem contagem alguma de moderação (a matriz da S3 não lhes dá essas permissões).
+
+**Proteção contra enumeração de identidades e recursos.**
+- Identidades de pessoas aparecem apenas como **pseudônimo estável** (derivado, não o e-mail nem o `user_id`), igual ao que a `0010` já usa na auditoria. Nenhuma função aceita e-mail ou nome como filtro, e nenhuma lista de usuários existe. O filtro `actor_pseudonym` exige o valor **exato**, sem busca parcial.
+- `id` de comunidade, denúncia ou pedido: inexistente, adulto e sem permissão produzem a **mesma** resposta vazia, com custo comparável (consulta indexada única, sem `EXISTS` separado que mude o tempo). Teste de **tempo comparável** (limite de variação definido na fase).
+- Sem ordenação por campo que vaze volume; cursor opaco para o cliente (codificado e validado, qualquer adulteração devolve vazio); `limite` fora da faixa é **recusado**, não ajustado em silêncio.
+- Slug: filtro por prefixo com mínimo de 3 caracteres e limite de resultados, para impedir varredura do catálogo por tentativa.
+
+**Auditoria de leituras sensíveis em `auth_events` (D39, recomendação pendente).**
+- Leituras sensíveis: detalhe e fila de **denúncia grave**, `admin_audit_events`, `admin_my_security`, contagem da fila grave, status de integridade. Proposta de acrescentar o registro às leituras **já existentes** de denúncia grave (`get_grave_report`) exigiria **alterar função da `0012`**, o que fere D32; a alternativa dentro das regras é um **invólucro novo** `admin_get_grave_report(token, id)` na `0013`, que registra o acesso e chama a leitura existente, e o painel **só** usa o invólucro. A decisão entre o invólucro e a emenda formal (nova decisão D) fica para o proprietário.
+- Registro: `kind` de lista fechada (`audit_viewed`, `grave_report_viewed`, `grave_queue_counts_viewed`, `my_security_viewed`, `integrity_viewed`), `user_id` e `session_id` **derivados do token no banco**, `detail` com **somente** ids e contagens (`{"target_id": n}`, `{"rows": n}`, `{"filter_keys": [...]}`), **nunca** valores de filtro, texto, contato nem o conteúdo lido (limite de 2 KiB já imposto por `CHECK`).
+- **Reconhecimento da escrita:** como o registro é parte da operação, a leitura e o registro ocorrem **na mesma transação**; se o `INSERT` falhar, nada é devolvido. Impacto: cada tela sensível gera `INSERT` (volume baixo e proporcional ao uso humano; limite superior por usuário via o limite de uso do painel) e a tabela `auth_events` continua só de anexação. Fica registrado que **uma sessão comprometida pode "queimar" o registro com leituras**, o que é detectável pelo volume e pelo alerta de `auth_events`.
+- A cadeia de auditoria de moderação (v3) **não** é usada para leituras (D26–D34 intactos); as leituras ficam em `auth_events`, que é o registro de identidade e acesso da S2.
+
+**Testes planejados da `0013` (banco descartável, papéis reais, sem GRANT de fixture):** `EXECUTE` por papel; sessão ausente, expirada, revogada, `aal1` onde não cabe; cada papel × cada função; ausência (não zero) dos blocos sem permissão; teto `999+`; recusa de `limite` e de cursor adulterado; resposta idêntica para inexistente, adulto e sem permissão (conteúdo e ordem de grandeza do tempo); nenhum campo de contato nem texto livre nas colunas (teste de *canário*); `auth_events` recebe exatamente um evento por leitura sensível, só com ids; falha do `INSERT` (tabela bloqueada em teste) ⇒ a função **não** devolve dado; transação somente leitura ⇒ erro; manifesto de integridade e `db:verify-integrity` verdes; D26–D34 e cadeia v3 inalteradas.
 
 ## 6. Telas e navegação
 
@@ -195,7 +247,7 @@ Cada tela é Server Component por padrão; JavaScript no cliente só para a ceri
 
 ### 8.1 Cabeçalhos e política de conteúdo (todas as respostas do painel)
 
-`Content-Security-Policy` estrita com **nonce por requisição** gerado no `proxy` (padrão da documentação do Next.js em `content-security-policy.md`): `default-src 'none'; script-src 'self' 'nonce-…' 'strict-dynamic'; style-src 'self' 'nonce-…'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'`. Mais `Strict-Transport-Security` (preload só por decisão), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy` fechada (menos `publickey-credentials-get`/`create` para a própria origem), `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, `Cache-Control: no-store` em tudo (nada privado em cache nem em CDN). **[A VERIFICAR]** as chaves exatas aceitas pelo Next.js 16.5 para cabeçalhos por requisição e o impacto do nonce em páginas dinâmicas.
+`Content-Security-Policy` estrita com **nonce por requisição** gerado no `proxy` (padrão da documentação do Next.js em `content-security-policy.md`): `default-src 'none'; script-src 'self' 'nonce-…' 'strict-dynamic'; style-src 'self' 'nonce-…'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'`. Mais `Strict-Transport-Security` (preload só por decisão), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy` fechada (menos `publickey-credentials-get`/`create` para a própria origem), `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, `Cache-Control: no-store` em tudo (nada privado em cache nem em CDN). **[A VERIFICAR → teste bloqueante, 13.4]** as chaves exatas aceitas pelo Next.js 16.5 para cabeçalhos por requisição e o impacto do nonce em páginas dinâmicas.
 
 ### 8.2 Regras de rota e de operação
 
@@ -224,6 +276,21 @@ Cada tela é Server Component por padrão; JavaScript no cliente só para a ceri
 | Aplicação administrativa comprometida | Só `EXECUTE` das funções; nenhuma credencial do verificador nem do operador; não cria sessão; limite honesto: vê tokens de logins legítimos (S2, 4.4) |
 | Vazamento de dado sensível de denúncia grave | Funções já limitam colunas; painel não exibe contato; aviso permanente; registro de acesso (D39) |
 | Regressão do site público | Seção 9 |
+
+### 8.4 Falhas fechadas
+
+Princípio: **na dúvida, nega-se**. Nenhuma falha de dependência pode resultar em acesso, em decisão sem autorização, ou em página com dado privado. Todas as respostas abaixo mantêm os cabeçalhos da 8.1 e não vazam o motivo ao usuário (mensagem fixa); o motivo vai ao log estruturado sem segredos.
+
+| Situação | Comportamento obrigatório | Teste (bloqueante na fase indicada) |
+|---|---|---|
+| **Verificador indisponível** (processo parado, soquete ausente, tempo esgotado, resposta malformada, assinatura do retorno inválida) | Login, cadastro, TOTP, recuperação e reautenticação **falham** com "serviço de autenticação indisponível, tente mais tarde"; **nenhuma** sessão é criada ou presumida; sessões **já emitidas continuam sendo validadas só pelo banco** (`auth_validate_session` não depende do verificador), e ações sensíveis sem reautenticação recente exigem o verificador, portanto **ficam bloqueadas**. Tempo limite curto (a definir, ordem de segundos), **sem nova tentativa automática** em operação que consuma desafio, sem fila silenciosa | S5.1: matar o verificador no meio de cada fluxo; nenhum cookie é emitido; ausência de sessão órfã; sem erro 5xx com detalhe |
+| **Banco indisponível, `55P03` ou `statement_timeout`** | Página de erro genérica e "ocupado, tente novamente"; nenhuma decisão presumida; o DAL trata exceção como **negação** | S5.2 em diante: derrubar o pool no meio da requisição; nenhum dado parcial exibido |
+| **Proxy reverso com cabeçalhos de origem inconsistentes** (`Host`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Origin`, `Sec-Fetch-Site` ausentes, duplicados ou divergentes; esquema `http` em produção) | O painel só confia em `X-Forwarded-*` de **proxies listados** (`ADMIN_TRUSTED_PROXIES`, lista fechada); fora da lista, os cabeçalhos são **ignorados**. Se `Host` ≠ host configurado do painel, ou `X-Forwarded-Host` diverge de `Host`, ou o esquema efetivo não é `https` (exceto `localhost` em desenvolvimento), **toda** requisição recebe `404` sem consultar o banco nem o verificador. Server Action com `Origin` ausente, `null`, de outro host ou com `Sec-Fetch-Site` ≠ `same-origin` é **recusada** antes de tocar o DAL. Valores múltiplos ou ambíguos em cabeçalho único ⇒ recusa | S5.0/S5.1: matriz de cabeçalhos sintéticos (inclusive duplicados e injeção de `X-Forwarded-Host` por cliente direto); nenhuma mutação aceita |
+| **Variáveis de ambiente ausentes, malformadas ou indevidas** | **Partida recusada** (processo sai com código ≠ 0 e mensagem sem valores) se faltar ou estiver malformado: `ADMIN_AREA_ENABLED` (se ausente ⇒ **desligado**, não é erro), host canônico, `AUTH_CHANNEL_SECRET`, `ADMIN_CSRF_SECRET`, URL do banco `app_admin`, endereço do verificador. **Presença indevida** também bloqueia a partida: `DATABASE_URL` do `migrator`, `DATABASE_URL_AUTH_VERIFIER`, `AUTH_TOTP_KEY`, `DATABASE_ADMIN_URL` no ambiente do painel; URL de banco que não use o papel `megagrupos_app_admin` (confirmado por `SELECT current_user` na partida, sem superusuário e sem `CREATE`); `ADMIN_AREA_ENABLED=true` com host público e sem a confirmação explícita do ambiente (`ADMIN_ENVIRONMENT` ∈ lista fechada `local`, `staging`, `production`). Qualquer outro valor de `ADMIN_AREA_ENABLED` que não seja exatamente `true` ⇒ **desligado** | S5.0: bateria de partidas com cada variável ausente, vazia, curta, com espaços, maiúsculas e valores proibidos presentes; o processo não chega a escutar |
+| **Staging acessível sem a autenticação do provedor** | O ambiente de staging **só** é considerado pronto depois de um **teste de alcance externo** (a partir de fora da rede permitida, sem credenciais do provedor) que deve obter recusa (401/403/sem rota) em **todas** as rotas, inclusive `/entrar`, `/saude` e arquivos estáticos. O painel **ainda assim** exige sessão, `noindex` e `ADMIN_AREA_ENABLED`; mas o critério de liberação é a **camada do provedor fechada**, não a do app. Staging sem esse teste verde não recebe nenhum dado, nem sintético com formato de real. Se o provedor de autenticação cair, o app **não** o contorna | S5.6 e checklist de liberação: roteiro executado e registrado no PR (resultado do teste externo, data, quem executou). Falhou ⇒ bloqueio de qualquer uso de staging |
+| **`/saude`** | Só devolve `200` sem corpo, nada de versão, banco ou verificador; verificações profundas são de infraestrutura interna | S5.1: corpo vazio e cabeçalhos corretos |
+| **Relógio, cookie e token** | Cookie malformado, repetido, com tamanho fora do esperado ou com nome sem o prefixo em ambiente seguro ⇒ tratado como sem sessão; `Date` do servidor não é usado para decidir validade (isso é do banco) | S5.1 |
+| **Falha na gravação da auditoria de leitura** (5.1) | A leitura sensível **não devolve dado** | S5.2: teste na `0013` |
 
 ## 9. Impacto zero na indexação e no desempenho do site público
 
@@ -306,6 +373,23 @@ Cada PR traz: arquivos alterados, comandos de validação, resultados reais, ris
 
 Cada fase só é aprovada com: PR documentado, testes da seção 13.2 aplicáveis à fase **verdes e listados**, resultados de CI, ausência de alteração no site público (seção 9), revisão de acessibilidade das telas novas e lista de limites conhecidos.
 
+### 13.4 Itens a verificar convertidos em testes e critérios de bloqueio
+
+Cada item que a revisão 1 marcava **[A VERIFICAR → teste bloqueante, 13.4]** vira **teste obrigatório** da fase indicada e **critério de bloqueio**: a fase não é aprovada, e a seguinte não começa, se o teste falhar ou não existir. Enquanto o teste não estiver verde, a hipótese correspondente **não** é tratada como verdadeira em nenhum texto de PR.
+
+| Item | Fase | Teste | Critério de bloqueio e alternativa se falhar |
+|---|---|---|---|
+| **CSP com nonce** no Next.js 16.5 (nonce por requisição gerado no `proxy`, aplicado a scripts e estilos, páginas dinâmicas) | S5.0 (esqueleto) e S5.1 | E2E no navegador do Playwright: nonce **diferente a cada requisição**; todos os `script`/`style` inline e os do Next carregam com o nonce; **zero violações** de CSP no console em todas as rotas, inclusive 404, erro e redirecionamento; a CSP idêntica ao texto aprovado (D42); página de teste com injeção de `<script>` inline sem nonce **não executa**; `strict-dynamic` não afrouxa `script-src` além do esperado; medição do custo (TTFB) sem regressão material | Falha ⇒ **o painel não pode ser ativado**. Alternativa analisada em PR próprio: CSP sem `strict-dynamic`, com `script-src 'self'` e *hashes*, ou ajuste de renderização; nunca `'unsafe-inline'` nem `'unsafe-eval'` em produção |
+| **Server Actions e `Origin`** (`allowedOrigins`, comparação `Origin` × `Host`/`X-Forwarded-Host`) | S5.0/S5.1 | Matriz de requisições forjadas diretamente contra o endpoint da Action: sem `Origin`, `Origin: null`, outro host, subdomínio irmão, esquema diferente, `Sec-Fetch-Site: cross-site`/`same-site`/ausente, `Content-Type` de formulário de outra origem, GET; com e sem proxy de teste; token CSRF ausente/outra sessão/reutilizado depois do logout. Nada pode ser gravado (verificado no banco). Teste da lista de `allowedOrigins` com **um** host | Qualquer mutação aceita fora do esperado ⇒ bloqueio total de S5.1 em diante; alternativa: verificação própria obrigatória antes de qualquer Action (já prevista em 4.4) como única via, e revisão do comportamento do proxy |
+| **Limites de uso do verificador** (por origem e por conta; bloqueio progressivo; dica de IP confiável) | S5.1 | Contra o verificador real em banco descartável: N tentativas de login, de convite, de TOTP e de código de recuperação por conta e por origem ⇒ bloqueio no limiar definido, mensagem genérica, tempo de resposta comparável entre conta existente e inexistente; `X-Forwarded-For` forjado por cliente fora da lista de proxies **não** altera a origem contabilizada; o bloqueio expira; nenhum IP é gravado no banco do catálogo (segue a regra do plano, seção 9). Teste de que o bloqueio de uma origem não bloqueia outra | **Se o verificador atual não implementa esses limites**, a implementação deles (no verificador, PR próprio, com auditoria) é **pré-requisito bloqueante** de S5.1: sem limites verdes, o login **não** é exposto nem em staging |
+| **WebAuthn no navegador sem dependência** (módulo próprio; D41) | S5.1 | E2E com autenticador virtual do Playwright/Chromium (CDP `WebAuthn`): cadastro, login com UV, segunda passkey, reautenticação, recusa sem UV, cancelamento do usuário, `origin`/`rpId` errados, resposta adulterada, codificação base64url de bordas, tempo esgotado do desafio, replay da mesma resposta. Matriz de navegadores aceita pelo proprietário: **[a definir em D41]**; cada navegador da matriz precisa de roteiro manual registrado (autenticador real) antes da liberação | Falha em qualquer navegador **da matriz** ⇒ bloqueio de S5.1. Alternativa: propor, no PR, a dependência `@simplewebauthn/browser` (versão exata, licença e justificativa), **sem instalar** antes da aprovação do proprietário |
+| **E2E com dois apps** (`distDir` e portas separados, `scripts/e2e-server.mjs`) | S5.0 | Suíte que sobe site público e painel **ao mesmo tempo** (portas e `distDir` distintos, sem colisão de `.next`); os 10 E2E públicos existentes e os do painel passam, **isolados e juntos**; `robots`, `sitemap` e cabeçalhos públicos idênticos aos *snapshots*; cookie do painel nunca aparece em resposta pública; `SITE_INDEXING_ENABLED=true` não altera o painel | Falha ⇒ S5.0 não é aprovada; a fase seguinte não começa. Alternativa: executar as suítes em jobs separados do CI, sem remover a verificação cruzada de *snapshots* |
+| **Proxy reverso** (cabeçalhos confiáveis) | S5.0/S5.1 | Matriz da 8.4 | Falha ⇒ bloqueio |
+| **Chaves de cabeçalhos por requisição no Next 16.5** | S5.0 | Teste de que todo cabeçalho da 8.1 está presente em **toda** resposta (inclusive as geradas fora de rotas) | Faltou algum ⇒ bloqueio; alternativa: gerar os cabeçalhos no `proxy` |
+| **Rotação do `AUTH_CHANNEL_SECRET`** (duas chaves) | S5.1 | Teste de rotação em duas etapas contra o verificador | Se não houver suporte, a rotação sem interrupção não é prometida e o procedimento de manutenção fica documentado no checklist |
+
+**Critério geral de liberação por falha de verificação:** se qualquer teste desta tabela não puder ser executado (ferramenta ausente, navegador indisponível), a fase é tratada como **reprovada**, não como "verde por omissão".
+
 ## 14. Riscos
 
 | Risco | Impacto | Mitigação |
@@ -313,14 +397,30 @@ Cada fase só é aprovada com: PR documentado, testes da seção 13.2 aplicávei
 | Cerimônia WebAuthn no navegador sem dependência | Incompatibilidade ou bug | Módulo mínimo, testes em navegadores do Playwright, plano B com `@simplewebauthn/browser` (D41) |
 | Exceção ao teste de arquitetura | Painel alcançando mais do que deve | Lista fixa, grafo + ESLint, mudança auditada isoladamente (S5.0) |
 | Dois builds no CI | Tempo de pipeline | Jobs paralelos e cache; *snapshots* leves |
-| Nonce de CSP em páginas dinâmicas | Páginas lentas ou quebradas | Todas as rotas já são dinâmicas; medir; **[A VERIFICAR]** |
+| Nonce de CSP em páginas dinâmicas | Páginas lentas ou quebradas | Todas as rotas já são dinâmicas; medir; **[A VERIFICAR → teste bloqueante, 13.4]** |
 | Ampliação de escopo (catálogo, usuários) | Atraso e superfície maior | Fases; S5.7 só com proposta própria; gestão de usuários fora |
 | Funções de leitura expondo mais do que devem | Vazamento | Contagens e colunas mínimas, testes de privilégio e de canário, auditoria como nas `0010`–`0012` |
 | Falta de e-mail e de limites no verificador | Operação manual, abuso | Operador entrega tokens; limites como critério de S5.1 |
 | Superusuário do PostgreSQL continua isento dos gatilhos | Adulteração fora da aplicação | Limite conhecido (S4); cadeia, âncoras e verificador de integridade |
 | Painel mal publicado | Exposição | Interruptor, host e rede, noindex incondicional, teste de 404, checklist de ativação |
 
-## 15. Decisões que dependem do proprietário
+## 15. Decisões que dependem do proprietário (recomendações **pendentes de aprovação**)
+
+**D35 a D43 são recomendações desta proposta. Nenhuma está aprovada, e nenhuma fase, migration, permissão ou dependência que dependa delas pode ser implementada, nem tratada como aprovada, até o proprietário decidir cada uma de forma expressa e o ChatGPT auditar o PR correspondente.** A coluna de estado abaixo só muda por decisão registrada em `docs/DECISIONS.md`.
+
+| Decisão | Recomendação | Estado |
+|---|---|---|
+| D35 | Mínimo S5.0–S5.3 antes de ampliar; gestão de usuários e papéis fora da S5 | **Pendente** |
+| D36 | Host administrativo separado, rede de administração e autenticação do provedor em staging | **Pendente** |
+| D37 | Permissão `catalog.read` para `moderator_general`, `trust_safety`, `admin`, `auditor` | **Pendente** |
+| D38 | Função de estado da integridade para `admin` e `auditor` | **Pendente** |
+| D39 | Auditoria de leituras sensíveis em `auth_events` (com invólucro novo, sem alterar a `0012`) | **Pendente** |
+| D40 | Proposta própria da `0014` depois da S5.6 | **Pendente** |
+| D41 | Módulo WebAuthn próprio, sem dependência; matriz de navegadores a definir | **Pendente** |
+| D42 | CSP e cabeçalhos da 8.1; HSTS sem *preload* no início | **Pendente** |
+| D43 | Convenção de nomes de hosts e variáveis | **Pendente** |
+
+Detalhe de cada decisão:
 
 - **D35.** Escopo e ordem das fases (mínimo S5.0–S5.3 do plano de segurança, ou S5.0–S5.6 completas) e se gestão de usuários, convites e papéis pelo painel fica fora (recomendado).
 - **D36.** Hospedagem do painel (host administrativo separado, rede de administração/VPN ou proxy autenticante) e ambiente de *staging*.
