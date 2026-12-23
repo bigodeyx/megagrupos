@@ -41,9 +41,31 @@ export default defineConfig([
                 "@/auth/**",
                 "@/auth-verifier",
                 "@/auth-verifier/**",
+                "**/admin",
+                "**/admin/**",
               ],
               message:
                 "Internal domain, services and database code must not be reachable from routes or server entry points.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The administrative app is a separate process (docs/STAGE-5-S5-PROPOSAL.md, 3.3): outside admin/lib/data
+    // it must not reach the database, the services or the authentication code.
+    files: ["admin/**/*.{ts,tsx,js,jsx}"],
+    ignores: ["admin/lib/data/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [{ name: "pg", message: "Database access goes through admin/lib/data only." }],
+          patterns: [
+            {
+              group: ["**/src/**", "@/*"],
+              message: "Code under src/ is reachable only from admin/lib/data.",
             },
           ],
         },
@@ -60,6 +82,7 @@ export default defineConfig([
   globalIgnores([
     ".next/**",
     ".next-e2e-*/**",
+    "admin/.next-*/**",
     "coverage/**",
     "playwright-report/**",
     "test-results/**",

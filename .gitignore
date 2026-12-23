@@ -11,3 +11,4 @@ next-env.d.ts
 .DS_Store
 npm-debug.log*
 .next-e2e-*/
+.next-admin/

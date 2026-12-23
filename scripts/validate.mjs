@@ -9,7 +9,9 @@ try {
   if (error.code !== "ENOENT") throw error;
 }
 
-const steps = ["lint", "typecheck", "format:check", "test", "build", "test:e2e"];
+// The integration step needs a database: it runs only when DATABASE_URL is set (always in CI, where it
+// is a separate, mandatory job). A green `validate` WITHOUT that warning includes it; WITH it, it does not.
+const steps = ["lint", "typecheck", "format:check", "test", "build", "admin:build", "test:e2e"];
 if (process.env.DATABASE_URL) {
   steps.push("test:integration");
 } else {
