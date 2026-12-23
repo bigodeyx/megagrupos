@@ -421,7 +421,7 @@ Cada item que a revisão 1 marcava **[A VERIFICAR → teste bloqueante, 13.4]** 
 
 ## 15. Decisões que dependem do proprietário (recomendações **pendentes de aprovação**)
 
-**D35 a D43 são recomendações desta proposta. Nenhuma está aprovada, e nenhuma fase, migration, permissão ou dependência que dependa delas pode ser implementada, nem tratada como aprovada, até o proprietário decidir cada uma de forma expressa e o ChatGPT auditar o PR correspondente.** A coluna de estado abaixo só muda por decisão registrada em `docs/DECISIONS.md`.
+**D36, D42 e D43 já foram aprovadas pelo proprietário e estão registradas em `docs/DECISIONS.md`. D35 e D37 a D41 continuam pendentes, assim como D44 a D51: nenhuma fase, migration, permissão ou dependência que dependa de uma decisão pendente pode ser implementada, nem tratada como aprovada, até o proprietário decidir cada uma de forma expressa e o ChatGPT auditar o PR correspondente.** Para D36, D42 e D43, a indicação “Pendente” na tabela abaixo está desatualizada e prevalece o registro em `docs/DECISIONS.md`. A coluna de estado só muda por decisão registrada nesse arquivo.
 
 | Decisão | Recomendação | Estado |
 |---|---|---|
