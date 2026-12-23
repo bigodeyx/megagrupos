@@ -1,6 +1,16 @@
 import { chmodSync, existsSync, unlinkSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { performance } from "node:perf_hooks";
 import { NonceCache, verifyRequest } from "../auth/channel.ts";
+import {
+  createSlotGate,
+  DeadlineExceededError,
+  RESTRICTED_ROUTES,
+  runAsRequest,
+  VERIFIER_LIMITS,
+  type RequestContext,
+  type VerifierLimits,
+} from "./gate.ts";
 import type { AuthVerifier } from "./service.ts";
 
 /**
@@ -10,8 +20,6 @@ import type { AuthVerifier } from "./service.ts";
  * browser: only the web application's server talks to it, and it forwards the WebAuthn payloads
  * unchanged. The verifier takes nothing about identity from the request body.
  */
-const MAX_BODY_BYTES = 64 * 1024;
-
 type Handler = (service: AuthVerifier, body: Record<string, unknown>) => Promise<unknown>;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -33,82 +41,142 @@ const ROUTES: Record<string, Handler> = {
   "/recovery-codes/replace": (s, b) => s.replaceRecoveryCodes(b.session),
 };
 
-/** Reads the body, keeping at most MAX_BODY_BYTES; a longer one is drained (not stored) and refused. */
-function readBody(request: IncomingMessage): Promise<Buffer | null> {
+/** Collects a body whose declared length was already checked; null when it did not arrive whole. */
+function readBody(request: IncomingMessage, limit: number): Promise<Buffer | null> {
   return new Promise((resolve) => {
     const chunks: Buffer[] = [];
     let size = 0;
-    let tooLarge = false;
     request.on("data", (chunk: Buffer) => {
       size += chunk.length;
-      if (size > MAX_BODY_BYTES) {
-        tooLarge = true;
-        chunks.length = 0;
-        return;
-      }
-      chunks.push(chunk);
+      if (size <= limit) chunks.push(chunk);
     });
-    request.on("end", () => resolve(tooLarge ? null : Buffer.concat(chunks)));
+    request.on("end", () => resolve(size <= limit ? Buffer.concat(chunks) : null));
     request.on("error", () => resolve(null));
+    request.on("close", () => {
+      if (!request.complete) resolve(null);
+    });
   });
 }
 
+/** The status that refuses a request from its headers alone, or null when the body may be read. */
+function framingRefusal(request: IncomingMessage, limit: number): number | null {
+  if (request.headers["transfer-encoding"] !== undefined) return 400;
+  const length = request.headers["content-length"];
+  if (length === undefined) return 411;
+  if (!/^[0-9]+$/.test(length)) return 400;
+  return Number(length) > limit ? 413 : null;
+}
+
+/** One request per connection; a second answer to the same request is silently dropped. */
 function send(response: ServerResponse, status: number, body: unknown): void {
+  if (response.headersSent || response.destroyed) return;
   const text = JSON.stringify(body);
   response.writeHead(status, {
     "content-type": "application/json",
     "content-length": Buffer.byteLength(text),
     "cache-control": "no-store",
+    connection: "close",
   });
   response.end(text);
 }
 
+/** Error class or database code only: never a message, which could carry a value. */
+function errorCode(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof code === "string" && /^[A-Z0-9_]{1,40}$/.test(code)) return code;
+  return error instanceof Error ? error.name : "unknown";
+}
+
+/**
+ * Status codes after the signature is accepted (docs/STAGE-5-S5-VERIFIER-HARDENING.md, 3.1.1):
+ * 503: no database command was sent; 500 or 504: at least one was, so the outcome is UNKNOWN and the
+ * caller must not repeat the operation by itself. A timeout cancels nothing.
+ */
 export function createVerifierServer(options: {
   service: AuthVerifier;
   channelSecret: Buffer;
   nonces?: NonceCache;
+  /** Test hook; production uses VERIFIER_LIMITS. */
+  limits?: Partial<VerifierLimits>;
+  /** Test hook: monotonic clock, the same one the gated database uses. */
+  now?: () => number;
+  report?: (event: string) => void;
 }): Server {
   const nonces = options.nonces ?? new NonceCache();
-  const server = createServer(async (request, response) => {
+  const limits: VerifierLimits = { ...VERIFIER_LIMITS, ...options.limits };
+  const now = options.now ?? (() => performance.now());
+  const report = options.report ?? ((event: string) => console.error(`verifier: ${event}`));
+  const gate = createSlotGate(limits);
+
+  async function answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const startedAt = now();
+    const path = (request.url ?? "").split("?")[0] ?? "";
+    const handler = Object.hasOwn(ROUTES, path) ? ROUTES[path] : undefined;
+    if (request.method !== "POST" || !handler) return send(response, 404, { ok: false });
+    const refusal = framingRefusal(request, limits.maxBodyBytes);
+    if (refusal !== null) return send(response, refusal, { ok: false });
+    const raw = await readBody(request, limits.maxBodyBytes);
+    if (!raw) return send(response, 400, { ok: false });
+    // The signature is checked BEFORE the body is parsed, a slot is taken or any database work.
+    const channel = verifyRequest({
+      secret: options.channelSecret,
+      method: "POST",
+      path,
+      body: raw,
+      headers: request.headers,
+      nonces,
+    });
+    if (!channel.ok) return send(response, 403, { ok: false });
+    let body: Record<string, unknown>;
     try {
-      const path = (request.url ?? "").split("?")[0] ?? "";
-      const handler = ROUTES[path];
-      if (request.method !== "POST" || !handler) return send(response, 404, { ok: false });
-      const raw = await readBody(request);
-      if (!raw) return send(response, 413, { ok: false });
-      // The signature is checked BEFORE the body is parsed or any database work is done.
-      const channel = verifyRequest({
-        secret: options.channelSecret,
-        method: "POST",
-        path,
-        body: raw,
-        headers: request.headers,
-        nonces,
-      });
-      if (!channel.ok) return send(response, 403, { ok: false });
-      let body: Record<string, unknown>;
-      try {
-        const parsed = JSON.parse(raw.toString("utf8")) as unknown;
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
-          throw new Error("shape");
-        body = parsed as Record<string, unknown>;
-      } catch {
-        return send(response, 400, { ok: false });
-      }
-      const result = (await handler(options.service, body)) as { ok?: boolean };
-      return send(
-        response,
-        result?.ok === true ? 200 : 401,
-        result?.ok === true ? result : { ok: false },
-      );
+      const parsed = JSON.parse(raw.toString("utf8")) as unknown;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("shape");
+      body = parsed as Record<string, unknown>;
     } catch {
-      // Never reveal what failed.
-      return send(response, 500, { ok: false });
+      return send(response, 400, { ok: false });
     }
-  });
-  // A slow or stalled client cannot hold a connection open.
-  server.requestTimeout = 10_000;
-  server.headersTimeout = 5_000;
+    const release = await gate.acquire(RESTRICTED_ROUTES.has(path));
+    if (!release) return send(response, 503, { ok: false });
+    // A caller that left while queued gets no work done on its behalf.
+    if (response.destroyed) return release();
+    const context: RequestContext = { startedAt, sent: 0 };
+    const unknownOr503 = (status: number) => (context.sent > 0 ? status : 503);
+    const ceiling = setTimeout(
+      () => send(response, unknownOr503(504), { ok: false }),
+      Math.max(0, startedAt + limits.responseCeilingMs - now()),
+    );
+    try {
+      const result = (await runAsRequest(context, () => handler(options.service, body))) as {
+        ok?: boolean;
+      };
+      send(response, result?.ok === true ? 200 : 401, result?.ok === true ? result : { ok: false });
+    } catch (error) {
+      // Never reveals what failed to the caller.
+      report(`request failed route=${path} code=${errorCode(error)}`);
+      const late = error instanceof DeadlineExceededError;
+      send(response, unknownOr503(late ? 504 : 500), { ok: false });
+    } finally {
+      // Only here: a slot stays taken while its work is still running, answered or not.
+      clearTimeout(ceiling);
+      release();
+    }
+  }
+
+  const server = createServer(
+    {
+      headersTimeout: limits.headersTimeoutMs,
+      requestTimeout: limits.requestTimeoutMs,
+      connectionsCheckingInterval: limits.connectionsCheckingIntervalMs,
+    },
+    (request, response) => {
+      answer(request, response).catch((error: unknown) => {
+        report(`unexpected failure code=${errorCode(error)}`);
+        send(response, 500, { ok: false });
+      });
+    },
+  );
+  server.maxConnections = limits.maxConnections;
+  server.maxRequestsPerSocket = 1;
   return server;
 }
 

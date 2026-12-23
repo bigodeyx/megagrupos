@@ -310,3 +310,10 @@ Decisões técnicas tomadas na implementação:
 - **Pendentes de aprovação definitiva:** D44 (instância única e atomicidade em processo), D45 (rotação do `AUTH_CHANNEL_SECRET` por janela de manutenção), D46 (valores de orçamentos, tetos e quarentena), D47 (falha fechada e contadores não persistidos), D48 (nenhuma confiança em IP), D49 (acesso ao socket e sistema alvo), D50 (crescimento de desafios e eventos, sem expurgo), D51 (emendas à seção 13.4). Nenhuma está aprovada.
 - **Os critérios da seção 13.4 da proposta S5 continuam em vigor** até autorização expressa. D35 e D37 a D41 continuam pendentes; `@simplewebauthn/browser` não está autorizado.
 - **Risco aberto, não aceito:** falhas de autenticação que não puderam ser gravadas deixam de contar depois de um reinício do verificador (D47).
+
+## S5: T1 integrado e T2 autorizado (D46 aprovada apenas em parte)
+
+- **T1 integrado** (PR #33, merge `8dda39b`): o verificador recusa variáveis do operador, do painel, das âncoras e do site público, e segredos iguais.
+- **D46, aprovação parcial do proprietário, só os valores do T2** (`docs/STAGE-5-S5-VERIFIER-HARDENING.md`, seção 3.1): corpo de 64 KiB, 64 conexões, cabeçalhos 3 s, requisição 5 s, 8 vagas e fila de 32 com espera de 2 s, 2 vagas e 4 posições para rotas de segredo e de `totp_rejected`, envio de comandos até 8 s e resposta até 9 s, pool de 5 (3 s / 5 s / 7 s) e conexão reservada com limites de tempo (20 s / 15 s / 17 s).
+- **Não aprovados:** o restante da D46, a D47 (inclusive a perda de falhas não gravadas, que segue como **risco aberto**) e D44, D45, D48 a D51. D35 e D37 a D41 continuam pendentes.
+- Condição registrada para o T2: se preservar a segurança exigisse degradação da classe S ou outro mecanismo do T6, a implementação deveria parar. Nenhum mecanismo desses foi introduzido.

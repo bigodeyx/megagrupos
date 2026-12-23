@@ -6,7 +6,7 @@ import {
   type AuthenticationResponseJSON,
   type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
-import type { Pool } from "pg";
+import type { QueryResult, QueryResultRow } from "pg";
 import { openSecret, sealSecret } from "../auth/secret-box.ts";
 import {
   generateRecoveryCodes,
@@ -29,9 +29,24 @@ import { generateTotpSecret, otpauthUri, base32Encode, verifyTotp } from "../aut
  * Rejections are uniform ({ ok: false }): the caller (and an attacker behind it) cannot tell an
  * unknown account from a wrong code or a bad signature.
  */
+/** The only thing the verifier does with a database: one command at a time, no transactions. */
+export interface Queryable {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  query<R extends QueryResultRow = any>(text: string, values?: unknown[]): Promise<QueryResult<R>>;
+}
+
+/** A failure that counts towards the lockout could not be written. Never answered as a rejection. */
+export class FailureNotRecordedError extends Error {
+  override readonly name = "FailureNotRecordedError";
+}
+
 export interface VerifierConfig {
   /** A pool that authenticates as megagrupos_auth_verifier. */
-  pool: Pool;
+  pool: Queryable;
+  /** Reserved connection for the failures that count towards the lockout; defaults to `pool`. */
+  failureLog?: Queryable;
+  /** Told the kind and the error code of a log write that failed; never any value. */
+  onLogFailure?: (kind: string, code: string) => void;
   rpId: string;
   rpName: string;
   /** Exact origins accepted for WebAuthn (https://..., or http://localhost in development). */
@@ -83,10 +98,16 @@ export function createAuthVerifier(config: VerifierConfig) {
   const now = config.now ?? Date.now;
 
   async function logRejection(kind: string, userId: number | null, reason: string): Promise<void> {
+    // auth_is_locked counts these events (recovery codes are recorded inside their own function).
+    const countsTowardsLockout = kind === "totp_rejected";
+    const target = countsTowardsLockout ? (config.failureLog ?? pool) : pool;
     try {
-      await pool.query("SELECT auth_verifier_log_rejection($1, $2, $3)", [kind, userId, reason]);
-    } catch {
-      // The log is best effort; a failure to log must never turn a rejection into an acceptance.
+      await target.query("SELECT auth_verifier_log_rejection($1, $2, $3)", [kind, userId, reason]);
+    } catch (error) {
+      const code = (error as { code?: unknown }).code;
+      config.onLogFailure?.(kind, typeof code === "string" ? code : "unknown");
+      // Never an acceptance. A lost lockout failure is not reported as an ordinary rejection either.
+      if (countsTowardsLockout) throw new FailureNotRecordedError("the failure was not recorded");
     }
   }
 
