@@ -64,6 +64,7 @@ Preferir **sem senha** (passkey). Se houver senha: comprimento mínimo longo e v
 - **CSRF:** `SameSite` mais verificação de `Origin`/`Host` em toda mutação, mais token por sessão nos formulários. Nenhuma mutação por `GET`.
 - **Cabeçalhos da área restrita:** `Cache-Control: no-store`, `X-Robots-Tag: noindex`, CSP restritiva (a CSP geral foi adiada para esta etapa: iniciar em `Report-Only`, depois endurecer), `frame-ancestors 'none'`. A área restrita fica fora do sitemap e do `robots` público e **separada** de `/adultos/`.
 - **Limites de uso** no login e na recuperação (por conta e por origem), respostas uniformes, atraso progressivo, alerta ao proprietário em picos.
+  - *Nota (critério inalterado):* o limite por origem depende de uma garantia verificável do provedor sobre o endereço do cliente, que ainda não existe. A proposta pendente (D48 e D51) está em `docs/STAGE-5-S5-VERIFIER-HARDENING.md`.
 - **Eventos de autenticação** (login, falha, MFA, revogação, mudança de papel) em tabela de auditoria própria, sem segredos.
 
 ### 4.5 Recuperação de conta e emergência

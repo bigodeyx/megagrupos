@@ -93,6 +93,8 @@ Distinção explícita, porque o texto da revisão 1 podia sugerir que o painel 
 4. **Leitura única e tipada:** um único módulo `server-only` (`admin/lib/config`) lê as variáveis, valida o formato (64 hexadecimais para o canal e o CSRF; falha na partida se faltar ou for curto) e entrega `Buffer`. Nenhuma outra parte do código lê `process.env` para segredos (regra de ESLint e teste).
 5. **Nunca** em: repositório, `.env.example` (só nomes e instruções, como hoje), logs, mensagens de erro, cabeçalhos, cookies, *bundle* do cliente, mapas de código-fonte públicos, relatórios de teste ou artefatos de CI. Testes: procura de nomes de variáveis e de valores sintéticos no *build* do cliente e nos artefatos; teste de que erros e logs do canal não contêm o segredo, a assinatura nem o corpo.
 6. **Rotação:** o canal aceita rotação em duas etapas (o verificador passa a aceitar a chave nova e a antiga por uma janela curta; depois remove a antiga). Rotação programada e **imediata** em suspeita de vazamento ou saída de pessoa com acesso. A mudança do verificador para aceitar duas chaves é critério da fase S5.1 e exigiria PR próprio (a `src/auth/channel.ts` atual aceita uma); até lá, a rotação é com janela de manutenção. **[a confirmar na implementação]**
+
+> **Errata e proposta pendente (não altera o critério).** A primeira frase do item 6 descreve um objetivo: **hoje o canal aceita uma única chave**. A proposta de adotar a janela de manutenção como mecanismo inicial está em D45 (pendente); ver `docs/STAGE-5-S5-VERIFIER-HARDENING.md`.
 7. **Teste de separação** (S5.1, bloqueante): o processo do painel, iniciado só com as suas variáveis, **não** consegue abrir conexão como `megagrupos_auth_verifier`, e o verificador não recebe `ADMIN_CSRF_SECRET` nem a credencial `app_admin`.
 
 ### 3.5 Indexação e site público
@@ -139,6 +141,8 @@ Um conjunto pequeno de Server Actions repassa ao verificador **apenas** o que o 
 ### 4.6 Limites de uso
 
 Limites por origem e por conta nos endpoints de login, convite e recuperação ficam **no verificador** (que já recebe a dica de IP); o painel só repassa a dica a partir de `X-Forwarded-For` **confiável** (lista de proxies configurada) e nunca a grava. Detalhe dos limites e do bloqueio progressivo: **[A VERIFICAR → 13.4: a implementação atual do verificador]**; se faltar, é critério da fase S5.1.
+
+> **Errata de fato (não altera o critério).** O verificador **não** recebe nem lê dica de IP, e não implementa limites por origem nem limites gerais por conta; existe apenas o bloqueio de 5 falhas de TOTP ou código de recuperação em 15 minutos (`auth_is_locked`). A proposta de endurecimento está em `docs/STAGE-5-S5-VERIFIER-HARDENING.md` (D44 a D51, pendentes).
 
 ### 4.7 RBAC na interface
 
@@ -390,6 +394,17 @@ Cada item que a revisão 1 marcava **[A VERIFICAR → teste bloqueante, 13.4]** 
 
 **Critério geral de liberação por falha de verificação:** se qualquer teste desta tabela não puder ser executado (ferramenta ausente, navegador indisponível), a fase é tratada como **reprovada**, não como "verde por omissão".
 
+### 13.5 Emendas propostas à 13.4 (pendentes, D51)
+
+**Nenhuma emenda está aprovada.** A tabela da 13.4 continua em vigor por inteiro, **inclusive os limites por origem e o teste de rotação em duas chaves**, até decisão expressa do proprietário. Detalhes em `docs/STAGE-5-S5-VERIFIER-HARDENING.md`.
+
+| Item da 13.4 | Emenda proposta | Efeito se aprovada |
+|---|---|---|
+| Limites de uso do verificador (por origem e por conta; bloqueio progressivo; dica de IP) | Limites por identidade (contagem durável e atômica, TOTP e recuperação com a mesma serialização), por sessão e por classe; orçamento de passkey separado, sem promessa de isolamento completo; nenhum bloqueio por conta que impeça passkey; IP ignorado; falha fechada; testes de concorrência que distinguem recebidas, admitidas, avaliadas e rejeitadas | Retira o limite por origem, o teste de `X-Forwarded-For` por lista de proxies e o bloqueio progressivo da S5.1. O requisito de limites verdes antes do login permanece |
+| Rotação do `AUTH_CHANNEL_SECRET` (duas chaves) | Teste de rotação por janela de manutenção; duas chaves passa a item posterior | **Rebaixa** um teste hoje bloqueante |
+| Proxy reverso | Acrescentar: o verificador ignora qualquer campo ou cabeçalho de IP | Acrescenta rigor |
+| Itens novos | Corpo e conexões; socket; variáveis de ambiente; instância única; nonces e quarentena; desafios abertos; limites de memória; tratamento de contadores não persistidos | Acrescenta critérios bloqueantes à S5.1 |
+
 ## 14. Riscos
 
 | Risco | Impacto | Mitigação |
@@ -406,7 +421,7 @@ Cada item que a revisão 1 marcava **[A VERIFICAR → teste bloqueante, 13.4]** 
 
 ## 15. Decisões que dependem do proprietário (recomendações **pendentes de aprovação**)
 
-**D35 a D43 são recomendações desta proposta. Nenhuma está aprovada, e nenhuma fase, migration, permissão ou dependência que dependa delas pode ser implementada, nem tratada como aprovada, até o proprietário decidir cada uma de forma expressa e o ChatGPT auditar o PR correspondente.** A coluna de estado abaixo só muda por decisão registrada em `docs/DECISIONS.md`.
+**D36, D42 e D43 já foram aprovadas pelo proprietário e estão registradas em `docs/DECISIONS.md`. D35 e D37 a D41 continuam pendentes, assim como D44 a D51: nenhuma fase, migration, permissão ou dependência que dependa de uma decisão pendente pode ser implementada, nem tratada como aprovada, até o proprietário decidir cada uma de forma expressa e o ChatGPT auditar o PR correspondente.** Para D36, D42 e D43, a indicação “Pendente” na tabela abaixo está desatualizada e prevalece o registro em `docs/DECISIONS.md`. A coluna de estado só muda por decisão registrada nesse arquivo.
 
 | Decisão | Recomendação | Estado |
 |---|---|---|
@@ -419,6 +434,16 @@ Cada item que a revisão 1 marcava **[A VERIFICAR → teste bloqueante, 13.4]** 
 | D41 | Módulo WebAuthn próprio, sem dependência; matriz de navegadores a definir | **Pendente** |
 | D42 | CSP e cabeçalhos da 8.1; HSTS sem *preload* no início | **Pendente** |
 | D43 | Convenção de nomes de hosts e variáveis | **Pendente** |
+| D44 | Verificador em instância única, com atomicidade em processo | **Pendente** |
+| D45 | Rotação do segredo do canal por janela de manutenção como mecanismo inicial | **Pendente** |
+| D46 | Valores dos orçamentos, tetos, prazos e quarentena | **Pendente** |
+| D47 | Falha fechada, modo degradado e contadores não persistidos | **Pendente** |
+| D48 | Nenhuma confiança em IP; limite por origem adiado | **Pendente** |
+| D49 | Acesso ao socket e sistema operacional alvo | **Pendente** |
+| D50 | Crescimento de desafios e eventos, sem expurgo de eventos | **Pendente** |
+| D51 | Emendas à 13.4 propostas na 13.5 | **Pendente** |
+
+As decisões D44 a D51 são detalhadas em `docs/STAGE-5-S5-VERIFIER-HARDENING.md`, seção 9.
 
 Detalhe de cada decisão:
 
