@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { Pool } from "pg";
 import { parseKey } from "../src/auth/secret-box.ts";
+import { assertDistinctSecrets, forbiddenForVerifier } from "../src/auth-verifier/environment.ts";
 import { createAuthVerifier } from "../src/auth-verifier/service.ts";
 import { createVerifierServer, listenInternal } from "../src/auth-verifier/server.ts";
 
@@ -11,14 +12,14 @@ import { createVerifierServer, listenInternal } from "../src/auth-verifier/serve
 const FILE = ".env.auth-verifier.local";
 if (existsSync(FILE)) process.loadEnvFile(FILE);
 
-// The verifier must not hold the web application's or the owner's credentials.
-for (const forbidden of ["DATABASE_URL", "DATABASE_URL_APP", "DATABASE_ADMIN_URL"]) {
-  if (process.env[forbidden]) {
-    console.error(
-      `Refusing to start: ${forbidden} is set. The verifier only uses DATABASE_URL_AUTH_VERIFIER.`,
-    );
-    process.exit(1);
-  }
+// The verifier must not hold anything of the operator, the administrative application, the anchor
+// processes or the public site. Only names are printed, never values.
+const forbidden = forbiddenForVerifier(process.env);
+if (forbidden.length > 0) {
+  console.error(
+    `Refusing to start: these variables belong to other processes and must be unset: ${forbidden.join(", ")}`,
+  );
+  process.exit(1);
 }
 
 function required(name: string): string {
@@ -30,6 +31,10 @@ function required(name: string): string {
   return value;
 }
 
+const totpKey = parseKey(process.env.AUTH_TOTP_KEY, "AUTH_TOTP_KEY");
+const channelSecret = parseKey(process.env.AUTH_CHANNEL_SECRET, "AUTH_CHANNEL_SECRET");
+assertDistinctSecrets(totpKey, channelSecret);
+
 const pool = new Pool({ connectionString: required("DATABASE_URL_AUTH_VERIFIER"), max: 5 });
 pool.on("error", (error) => console.error("Unexpected PostgreSQL pool error:", error.message));
 
@@ -40,13 +45,10 @@ const service = createAuthVerifier({
   origins: required("WEBAUTHN_ORIGINS")
     .split(",")
     .map((origin) => origin.trim()),
-  totpKey: parseKey(process.env.AUTH_TOTP_KEY, "AUTH_TOTP_KEY"),
+  totpKey,
   issuer: "MegaGrupos",
 });
-const server = createVerifierServer({
-  service,
-  channelSecret: parseKey(process.env.AUTH_CHANNEL_SECRET, "AUTH_CHANNEL_SECRET"),
-});
+const server = createVerifierServer({ service, channelSecret });
 await listenInternal(server, required("AUTH_VERIFIER_LISTEN"));
 console.log("auth verifier listening (internal channel only)");
 const stop = async () => {
