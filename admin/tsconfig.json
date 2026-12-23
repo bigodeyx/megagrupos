@@ -10,7 +10,8 @@
     ".next-admin/types/**/*.ts",
     ".next-admin/dev/types/**/*.ts",
     ".next-e2e-admin-off/types/**/*.ts",
-    ".next-e2e-admin-on/types/**/*.ts"
+    ".next-e2e-admin-on/types/**/*.ts",
+    ".next-e2e-admin-production/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

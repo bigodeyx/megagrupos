@@ -1,7 +1,8 @@
 // Builds and serves the ADMINISTRATIVE app for E2E tests, in one process (so the test runner can stop
-// it on every OS). Usage: node scripts/e2e-admin-server.mjs <off|on> <port>
-// "off" = ADMIN_AREA_ENABLED unset (fail closed). "on" = enabled with SYNTHETIC, throwaway settings
-// generated here at run time: nothing real, nothing committed.
+// it on every OS). Usage: node scripts/e2e-admin-server.mjs <off|on|production> <port>
+// "off" = ADMIN_AREA_ENABLED unset (fail closed). "on" = enabled for the local environment and
+// "production" = enabled for the production environment (host admin.megagrupos.com, https), both with
+// SYNTHETIC, throwaway settings generated here at run time: nothing real, nothing committed.
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
@@ -9,8 +10,8 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 
 const [mode, portArg] = process.argv.slice(2);
-if ((mode !== "on" && mode !== "off") || !portArg) {
-  console.error("Usage: node scripts/e2e-admin-server.mjs <on|off> <port>");
+if (!["on", "off", "production"].includes(mode) || !portArg) {
+  console.error("Usage: node scripts/e2e-admin-server.mjs <off|on|production> <port>");
   process.exit(1);
 }
 const port = Number(portArg);
@@ -27,11 +28,11 @@ const env = {
   NEXT_TELEMETRY_DISABLED: "1",
   NEXT_DIST_DIR: `.next-e2e-admin-${mode}`,
 };
-if (mode === "on") {
+if (mode !== "off") {
   Object.assign(env, {
     ADMIN_AREA_ENABLED: "true",
-    ADMIN_ENVIRONMENT: "local",
-    ADMIN_HOST: `localhost:${port}`,
+    ADMIN_ENVIRONMENT: mode === "production" ? "production" : "local",
+    ADMIN_HOST: mode === "production" ? "admin.megagrupos.com" : `localhost:${port}`,
     AUTH_CHANNEL_SECRET: randomBytes(32).toString("hex"),
     ADMIN_CSRF_SECRET: randomBytes(32).toString("hex"),
     DATABASE_URL_APP_ADMIN: "postgres://megagrupos_app_admin:CHANGE_ME@localhost:5432/synthetic",

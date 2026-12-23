@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readAdminConfig } from "./lib/config";
-import { applyStaticHeaders, buildCsp, newNonce } from "./lib/headers";
+import { allowsUnsafeEval, applyStaticHeaders, buildCsp, newNonce } from "./lib/headers";
 import { guardRequest } from "./lib/request-guard";
 import { routeGate } from "./lib/route-gate";
 
@@ -28,10 +28,14 @@ function plain(status: number, csp: string): NextResponse {
 
 export function proxy(request: NextRequest): NextResponse {
   const nonce = newNonce();
-  const csp = buildCsp(nonce, process.env.NODE_ENV === "development");
   const { pathname } = request.nextUrl;
 
   const result = readAdminConfig(process.env);
+  // Strict unless the area is enabled for local development (disabled or invalid: always strict).
+  const csp = buildCsp(
+    nonce,
+    result.state === "enabled" && allowsUnsafeEval(process.env.NODE_ENV, result.config.environment),
+  );
   if (result.state !== "enabled") {
     // The one deliberate exception to "everything is 404 when disabled": a crawler that asks for
     // robots.txt is told to stay away (it is also noindex everywhere else).

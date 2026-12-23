@@ -1,5 +1,12 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { applyStaticHeaders, buildCsp, newNonce, STATIC_HEADERS } from "../../admin/lib/headers";
+import {
+  allowsUnsafeEval,
+  applyStaticHeaders,
+  buildCsp,
+  newNonce,
+  STATIC_HEADERS,
+} from "../../admin/lib/headers";
 
 describe("admin headers (owner decision D42, proposal 8.1)", () => {
   const headers = Object.fromEntries(STATIC_HEADERS.map(([k, v]) => [k.toLowerCase(), v]));
@@ -66,5 +73,24 @@ describe("admin headers (owner decision D42, proposal 8.1)", () => {
     for (const nonce of seen) {
       expect(nonce).toMatch(/^[A-Za-z0-9+/]{22}==$/);
     }
+  });
+
+  it("allows unsafe-eval only for NODE_ENV=development AND ADMIN_ENVIRONMENT=local", () => {
+    expect(allowsUnsafeEval("development", "local")).toBe(true);
+    for (const nodeEnv of ["development", "production", "test", "", undefined]) {
+      for (const environment of ["staging", "production", "Local", "", undefined]) {
+        expect(allowsUnsafeEval(nodeEnv, environment), `${nodeEnv} / ${environment}`).toBe(false);
+      }
+    }
+    for (const nodeEnv of ["production", "test", "", undefined, "Development"]) {
+      expect(allowsUnsafeEval(nodeEnv, "local"), String(nodeEnv)).toBe(false);
+    }
+  });
+
+  it("the proxy decides unsafe-eval only through allowsUnsafeEval, never from NODE_ENV alone", () => {
+    const proxy = readFileSync(new URL("../../admin/proxy.ts", import.meta.url), "utf8");
+    expect(proxy).toContain("allowsUnsafeEval(process.env.NODE_ENV, result.config.environment)");
+    expect(proxy).not.toMatch(/NODE_ENV\s*===/);
+    expect(proxy).toMatch(/result\.state === "enabled" &&/);
   });
 });

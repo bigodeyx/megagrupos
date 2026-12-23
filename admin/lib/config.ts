@@ -39,6 +39,8 @@ export type ConfigResult =
 type Env = Readonly<Record<string, string | undefined>>;
 
 const HEX_64 = /^[0-9a-f]{64}$/;
+/** Loopback hosts, the only ones the local environment may use (with an optional port). */
+const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\])(:[0-9]{1,5})?$/;
 const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:[0-9]{1,5})?$/;
 
 /** Names of the forbidden variables that are set (to anything, even empty). Never their values. */
@@ -81,8 +83,15 @@ export function readAdminConfig(env: Env): ConfigResult {
   if (!environment) problems.push("ADMIN_ENVIRONMENT must be local, staging or production");
 
   const host = env.ADMIN_HOST;
-  if (!host || host !== host.toLowerCase() || !HOST.test(host) || host.length > 255) {
+  if (
+    !host ||
+    host !== host.toLowerCase() ||
+    !(LOOPBACK.test(host) || HOST.test(host)) ||
+    host.length > 255
+  ) {
     problems.push("ADMIN_HOST is missing or malformed");
+  } else if (environment === "local" && !LOOPBACK.test(host)) {
+    problems.push("ADMIN_HOST must be localhost, 127.0.0.1 or [::1] in the local environment");
   } else if (environment && environment !== "local" && host.includes(":")) {
     problems.push("ADMIN_HOST must not carry a port outside the local environment");
   } else if (environment === "production" && !host.startsWith("admin.")) {

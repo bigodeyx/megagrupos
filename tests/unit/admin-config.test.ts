@@ -112,6 +112,50 @@ describe("admin config: enabled needs every setting, well formed", () => {
   });
 });
 
+describe("admin config: the local environment is loopback only", () => {
+  const local = (host: string) =>
+    readAdminConfig({ ...valid, ADMIN_ENVIRONMENT: "local", ADMIN_HOST: host }).state;
+
+  it.each(["localhost", "localhost:3200", "127.0.0.1", "127.0.0.1:3200", "[::1]", "[::1]:3200"])(
+    "accepts %s",
+    (host) => {
+      expect(local(host)).toBe("enabled");
+    },
+  );
+
+  it.each([
+    "admin.megagrupos.com",
+    "admin.megagrupos.com:3200",
+    "megagrupos.com",
+    "www.megagrupos.com",
+    "admin.staging.example",
+    "example.com",
+    "192.168.0.10",
+    "10.0.0.1:3200",
+    "0.0.0.0",
+    "127.0.0.2",
+    "localhost.evil.example",
+    "xlocalhost",
+    "localhost:",
+    "[::2]",
+    "[::1]x",
+    "[2001:db8::1]",
+  ])("refuses %s as a local host", (host) => {
+    expect(local(host)).toBe("invalid");
+  });
+
+  it("gives the same answer for production hosts with the local environment name", () => {
+    const result = readAdminConfig({
+      ...valid,
+      ADMIN_ENVIRONMENT: "local",
+      ADMIN_HOST: "admin.megagrupos.com",
+    });
+    expect(result.state === "invalid" && result.problems.join()).toMatch(
+      /localhost, 127\.0\.0\.1 or \[::1\]/,
+    );
+  });
+});
+
 describe("admin config: variables of other processes must be absent", () => {
   it.each(FORBIDDEN_VARIABLES)("refuses %s, even empty, enabled or not", (name) => {
     for (const value of ["", "x", "postgres://u:p@h/d"]) {

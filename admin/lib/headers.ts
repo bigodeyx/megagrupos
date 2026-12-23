@@ -21,6 +21,18 @@ export const STATIC_HEADERS: ReadonlyArray<readonly [string, string]> = [
   ["X-Robots-Tag", "noindex, nofollow, noarchive"], // unconditional: ignores SITE_INDEXING_ENABLED
 ];
 
+/**
+ * `'unsafe-eval'` is for the Next.js development server only (React refresh), and ONLY on a developer's
+ * machine: NODE_ENV=development AND ADMIN_ENVIRONMENT=local. Staging and production are strict whatever
+ * NODE_ENV says; a missing or unknown environment is strict too.
+ */
+export function allowsUnsafeEval(
+  nodeEnv: string | undefined,
+  adminEnvironment: string | undefined,
+): boolean {
+  return nodeEnv === "development" && adminEnvironment === "local";
+}
+
 /** Strict CSP with a nonce. `'unsafe-eval'` exists only for the development server (React refresh). */
 export function buildCsp(nonce: string, development = false): string {
   return [

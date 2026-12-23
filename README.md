@@ -17,6 +17,8 @@ Requisitos: Node.js 22 (use a versão 22.x mais recente com correções de segur
 ### Windows (PowerShell)
 A área administrativa (S5.0, **apenas fundação, sem funcionalidade**) é um segundo app em `admin/`, com build e processo próprios (`corepack pnpm admin:build`, `admin:dev`, `admin:start`); desligada por padrão (`ADMIN_AREA_ENABLED=false`), veja `admin/.env.example` e `docs/STAGE-5-S5-PROPOSAL.md`.
 
+`pnpm validate` roda lint, tipos, formato, testes, os dois builds e o E2E; o passo de integração só roda se `DATABASE_URL` estiver definida (e o banco precisa dos papéis do cluster, `db:roles`). No CI a integração é obrigatória, em job próprio.
+
 Não é preciso instalar o pnpm nem rodar `corepack enable` (que pode exigir PowerShell como administrador). Prefixe os comandos com `corepack pnpm`:
 
 ```powershell
