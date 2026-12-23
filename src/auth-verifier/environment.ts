@@ -2,7 +2,8 @@
  * Environment isolation of the verifier process (docs/STAGE-5-S5-VERIFIER-HARDENING.md, 3.2).
  *
  * The verifier holds the authentication secrets, so it refuses to start next to anything that
- * belongs to another process: the operator, the administrative application or the public site.
+ * belongs to another process: the operator, the administrative application, the anchor processes or
+ * the public site.
  * Pure: it reads only what it is given, and its results and messages carry variable NAMES only,
  * never a value.
  */
@@ -16,6 +17,8 @@ export const VERIFIER_FORBIDDEN_VARIABLES = [
   "DATABASE_URL_APP",
   "DATABASE_ADMIN_URL",
   "DATABASE_URL_APP_ADMIN",
+  // Database login of the chain anchor exporter.
+  "DATABASE_URL_ANCHOR",
   // Proof tokens of the operator.
   "AUTH_OPERATOR_TOKEN",
   "AUTH_COUNTERSIGN_TOKEN",
@@ -26,8 +29,9 @@ export const VERIFIER_FORBIDDEN_VARIABLES = [
   "ADULT_INDEXING_ENABLED",
 ] as const;
 
-/** Whole families: the administrative application and everything published to the browser. */
-export const VERIFIER_FORBIDDEN_PREFIXES = ["ADMIN_", "NEXT_PUBLIC_"] as const;
+/** Whole families: the administrative application, the anchor processes (sinks and signing keys) and
+ * everything published to the browser. */
+export const VERIFIER_FORBIDDEN_PREFIXES = ["ADMIN_", "ANCHOR_", "NEXT_PUBLIC_"] as const;
 
 const EXACT: ReadonlySet<string> = new Set(VERIFIER_FORBIDDEN_VARIABLES);
 

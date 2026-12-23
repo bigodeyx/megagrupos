@@ -22,6 +22,12 @@ const FORBIDDEN = [
   "ADMIN_PORT",
   "NEXT_PUBLIC_SITE_URL",
   "NEXT_PUBLIC_ANYTHING",
+  "ANCHOR_SINK_DIR",
+  "ANCHOR_WITNESS_DIR",
+  "ANCHOR_PUBLIC_KEYS_FILE",
+  "ANCHOR_SIGNING_KEY_FILE",
+  "ANCHOR_KEY_ID",
+  "ANCHOR_ANYTHING",
 ];
 const MARKER = "marker-value-that-must-never-be-printed";
 
@@ -90,6 +96,9 @@ describe("forbiddenForVerifier", () => {
       "DATABASE_URL_APP",
       "DATABASE_ADMIN_URL",
       "DATABASE_URL_APP_ADMIN",
+      "DATABASE_URL_ANCHOR",
+      "ANCHOR_SIGNING_KEY_FILE",
+      "ANCHOR_KEY_ID",
       "ADMIN_CSRF_SECRET",
       "ADMIN_AREA_ENABLED",
       "ADMIN_HOST",
@@ -117,7 +126,14 @@ describe("forbiddenForVerifier", () => {
   });
 
   it("treats an empty or undefined value as unset", () => {
-    expect(forbiddenForVerifier({ DATABASE_URL: "", ADMIN_HOST: undefined })).toEqual([]);
+    expect(
+      forbiddenForVerifier({
+        DATABASE_URL: "",
+        DATABASE_URL_ANCHOR: "",
+        ANCHOR_SIGNING_KEY_FILE: "",
+        ADMIN_HOST: undefined,
+      }),
+    ).toEqual([]);
   });
 
   it("ignores letter case and returns every name, sorted", () => {
@@ -145,6 +161,22 @@ describe("the verifier process environment", () => {
     expect(status).toBe(1);
     expect(output).toContain("Refusing to start");
     expect(output).toContain(name);
+    expectNoValues(output, env);
+  });
+
+  it("refuses every anchor variable at once without printing any of their values", () => {
+    const anchors = {
+      DATABASE_URL_ANCHOR: `postgres://megagrupos_chain_exporter:${MARKER}-db@localhost:1/none`,
+      ANCHOR_SIGNING_KEY_FILE: `/keys/${MARKER}-key`,
+      ANCHOR_KEY_ID: `${MARKER}-id`,
+    };
+    const env = { ...legitimate(), ...anchors };
+    const { status, output } = run(env);
+    expect(status).toBe(1);
+    for (const [name, value] of Object.entries(anchors)) {
+      expect(output).toContain(name);
+      expect(output).not.toContain(value);
+    }
     expectNoValues(output, env);
   });
 
@@ -185,7 +217,12 @@ describe("the verifier process environment", () => {
     const env = legitimate(`127.0.0.1:${await freePort()}`);
     const child = spawn(process.execPath, ["--no-warnings", "--experimental-strip-types", SCRIPT], {
       cwd: directory,
-      env: environment({ ...env, DATABASE_URL: "" }),
+      env: environment({
+        ...env,
+        DATABASE_URL: "",
+        DATABASE_URL_ANCHOR: "",
+        ANCHOR_SIGNING_KEY_FILE: "",
+      }),
     });
     let output = "";
     child.stdout.on("data", (chunk) => (output += String(chunk)));
@@ -206,7 +243,7 @@ describe(".env.example, verifier instructions", () => {
 
   it("documents every refused name and both refused families", () => {
     for (const name of VERIFIER_FORBIDDEN_VARIABLES) expect(content, name).toContain(name);
-    expect(content).toContain("ADMIN_ or NEXT_PUBLIC_");
+    expect(content).toContain("ADMIN_, ANCHOR_ or NEXT_PUBLIC_");
     expect(content).toContain("must differ");
   });
 

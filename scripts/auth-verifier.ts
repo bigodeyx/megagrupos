@@ -12,8 +12,8 @@ import { createVerifierServer, listenInternal } from "../src/auth-verifier/serve
 const FILE = ".env.auth-verifier.local";
 if (existsSync(FILE)) process.loadEnvFile(FILE);
 
-// The verifier must not hold anything of the operator, the administrative application or the public
-// site. Only names are printed, never values.
+// The verifier must not hold anything of the operator, the administrative application, the anchor
+// processes or the public site. Only names are printed, never values.
 const forbidden = forbiddenForVerifier(process.env);
 if (forbidden.length > 0) {
   console.error(
