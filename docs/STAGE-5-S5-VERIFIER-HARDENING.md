@@ -41,7 +41,8 @@ Uma única instância, sem Redis e sem dependência nova; rotação do segredo d
 - Concorrência: 8 execuções e fila de 32, espera máxima de 2 s, somente depois de validada a assinatura. `/totp/login`, `/recovery-code/login`, `/invitation/redeem` e `/totp/confirm` dividem **2 execuções e 4 posições da fila**. A vaga só é liberada quando o trabalho termina, mesmo que a resposta já tenha sido enviada.
 - Prazo, por relógio monotônico, contado da chegada dos cabeçalhos: nenhum comando é enviado a partir de **8 s** (conferido depois de obtida a conexão); resposta até **9 s**. O cliente desiste em cerca de 10 s.
 - Pool normal: 5 conexões; aquisição 3 s, `statement_timeout` 5 s, transação ociosa 5 s, `query_timeout` 7 s.
-- Conexão reservada, só para `totp_rejected`: 1 conexão; aquisição 20 s, `statement_timeout` 15 s, `query_timeout` 17 s, transação ociosa 5 s. É a única escrita permitida depois do prazo.
+- Conexão reservada (1), para as duas instruções que encerram um login por TOTP: gravar `totp_rejected` e `accept_totp`. **Sem limite de aquisição, de comando ou de leitura** (`statement_timeout` e `lock_timeout` forçados a 0), com *keepalive* TCP. A exceção autorizada para o T2 cobre **somente o registro da falha**. A retirada dos limites de aquisição (3 s), execução (5 s) e resposta (7 s) do `accept_totp`, consequência de usar a mesma conexão, está **pendente de aprovação específica** do proprietário. O prazo de 8 s para envio continua obrigatório, inclusive depois de obtida a conexão. Não é solução definitiva nem aprovação da D47. A gravação da falha é a única escrita permitida depois do prazo; o aceite não é enviado a partir de 8 s. As duas esperam do mesmo modo, para a resposta não revelar se o código estava certo.
+- Desligamento: o primeiro sinal para de aceitar conexões, **espera** as requisições pendentes (avisando que o resultado ainda não é conhecido) e só então fecha os pools; o segundo sinal força a saída com código 1.
 - Nenhum tempo limite é cancelamento garantido: `query_timeout` só abandona a espera, e o comando pode ser gravado depois da resposta.
 
 #### 3.1.1 Respostas e resultado desconhecido (T2)
@@ -62,15 +63,21 @@ Perda de resposta do transporte também é resultado desconhecido. O cliente do 
 | `invitation/redeem` | convite gasto e sessão perdida | **sem função de reemissão** para usuário `invited`; resolver antes de convidar pessoas reais |
 | `totp/begin` | fator anterior revogado, inclusive confirmado, e novo criado | refazer o cadastro com sessão válida e reautenticada |
 | `totp/confirm` | fator confirmado, ou falha contada | a repetição é recusada se já confirmado |
-| `totp/login` | código gasto e sessão, ou falha contada | esperar o próximo código; repetir o mesmo conta como falha |
+| `totp/login` | código gasto e sessão, ou falha contada; sob bloqueio, **depois** do 504 | esperar o próximo código; repetir o mesmo conta como falha; a sessão sem dono expira em 15 min |
 | `recovery-code/login` | código gasto e sessão, ou falha contada | usar outro código; repetir o mesmo conta como falha |
 | `recovery-codes/replace` | antigos revogados e 10 novos criados | refazer a troca com sessão reautenticada e guardar os novos |
 
 #### 3.1.2 Limites do que o T2 garante
 
-- Se a gravação de `totp_rejected` falhar, a resposta é 500 (nunca 401 nem 200), o erro é registrado só com tipo e código, e **a tentativa não é contada**: a seguinte é avaliada. Isso inclui linha do usuário bloqueada por mais de 15 s, disco cheio, banco somente leitura e queda da conexão. **Risco aberto**, a fechar no T6/D47.
-- Se só o registro de falhas estiver indisponível e a criação de sessão funcionar, um palpite certo ainda entra.
-- Não há limite de taxa (T5) nem instância única imposta (T3). Com gravações funcionando e uma instância, as 2 vagas compartilhadas limitam a 6 os códigos TOTP avaliados antes do bloqueio; isso não é mutex.
+- **Recusa tardia no login TOTP:** depois de 8 s, uma recusa responde 504 e não 401. Sem isso, um bloqueio solto entre 8 e 9 s fazia o código errado responder 401 e o certo (não enviado) 504, o que revelava o código certo. O 200 continua para um aceite enviado a tempo.
+- **Hora do evento:** a falha gravada depois de um bloqueio leva a hora do **envio** (`now()` da transação). Se o bloqueio passar de 15 minutos, ela já nasce fora da janela e não conta para o bloqueio de login.
+- **Indisponibilidade de gravação** (disco cheio, somente leitura, conexão perdida, conexões esgotadas): a resposta é 500, o erro é registrado só com tipo e código e **a tentativa não é contada**; a seguinte é avaliada. **Risco aberto**, a fechar no T6/D47. Se só o registro falhar e a criação de sessão funcionar, um palpite certo entra.
+- **Espera indefinida:** uma linha de usuário bloqueada sem fim mantém a conexão reservada e as 2 vagas presas. Todas as rotas restritas, para qualquer usuário, respondem 503 até o bloqueio acabar ou o processo parar. Uma conexão de rede morta depende do *keepalive* do sistema operacional (**[N]**, não testado).
+- **Reinício com operação pendente:** a instrução já enviada ao banco pode ser gravada mesmo com o processo morto; a que ainda esperava a conexão é **perdida**.
+- **Resultado ambíguo:** o código certo enviado antes dos 8 s pode gerar uma sessão depois do 504. O *token* é descartado e ninguém consegue usá-la.
+- **Resposta uniforme, em que condições:** testada com bloqueio `FOR UPDATE` da linha do usuário. Falhas ou bloqueios que afetem só uma das duas instruções ainda podem produzir respostas diferentes.
+- **Isolamento não é completo:** com as 2 vagas presas, o passkey de **outro** usuário é atendido; o do próprio usuário bloqueado falha, porque espera a mesma linha.
+- **Não há limite de taxa** (T5) nem instância única imposta (T3). Com gravações funcionando e uma instância, as 2 vagas limitam a 6 os códigos TOTP avaliados antes do bloqueio; isso não é mutex.
 - **Nenhum operador real e nenhum login devem ser ativados antes do T6.**
 
 ### 3.2 Socket e variáveis de ambiente

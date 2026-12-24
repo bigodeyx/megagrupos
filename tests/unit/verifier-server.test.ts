@@ -458,7 +458,8 @@ describe("failures that count towards the lockout", () => {
       return client;
     };
     const { client } = await start(h.service, {}, () => time);
-    expect((await client.call("/totp/login", attempt())).status).toBe(401);
+    // 504, not 401: a late right code (never sent) must look the same.
+    expect((await client.call("/totp/login", attempt())).status).toBe(504);
     expect(h.log.sent).toHaveLength(1);
   });
 

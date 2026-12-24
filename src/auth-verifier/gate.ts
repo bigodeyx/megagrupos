@@ -55,11 +55,15 @@ export const RESTRICTED_ROUTES: ReadonlySet<string> = new Set([
 
 export interface VerifierPoolOptions {
   max: number;
-  connectionTimeoutMillis: number;
-  statement_timeout: number;
+  connectionTimeoutMillis?: number;
+  statement_timeout?: number;
   idle_in_transaction_session_timeout: number;
-  query_timeout: number;
+  query_timeout?: number;
   idleTimeoutMillis?: number;
+  keepAlive?: boolean;
+  keepAliveInitialDelayMillis?: number;
+  /** PostgreSQL startup options. */
+  options?: string;
 }
 
 /** The normal pool of the verifier. query_timeout only abandons the wait; it cancels nothing. */
@@ -72,17 +76,20 @@ export const DATABASE_POOL_OPTIONS: Readonly<VerifierPoolOptions> = Object.freez
 });
 
 /**
- * The reserved connection for the failures that count towards the lockout. It waits longer than the
- * normal pool, because a lost write is an uncounted guess, but it is bounded: one connection, at
- * most two waiting writers (the restricted slots), and the server cancels the statement.
+ * The reserved connection for the statements that end a TOTP login. It has NO limit on acquisition or
+ * execution, on purpose: a bounded wait cancelled the write of a failure under a locked user row, and
+ * the guess was never counted (an exception authorised for T2 only, not a final solution). What
+ * bounds it: one connection, at most two waiting statements (the restricted slots) and TCP keepalive
+ * for a dead peer. A statement stuck here keeps its slot until it ends or the process stops.
  */
 export const FAILURE_POOL_OPTIONS: Readonly<VerifierPoolOptions> = Object.freeze({
   max: 1,
-  connectionTimeoutMillis: 20_000,
-  statement_timeout: 15_000,
   idle_in_transaction_session_timeout: 5_000,
-  query_timeout: 17_000,
   idleTimeoutMillis: 0,
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10_000,
+  // Overrides any default set on the server, the database or the role.
+  options: "-c statement_timeout=0 -c lock_timeout=0",
 });
 
 export interface SlotGate {

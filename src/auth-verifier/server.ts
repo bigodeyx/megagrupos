@@ -87,6 +87,11 @@ function errorCode(error: unknown): string {
   return error instanceof Error ? error.name : "unknown";
 }
 
+export type VerifierServer = Server & {
+  /** Requests whose work has not ended (running or queued), answered or not. */
+  pendingRequests(): number;
+};
+
 /**
  * Status codes after the signature is accepted (docs/STAGE-5-S5-VERIFIER-HARDENING.md, 3.1.1):
  * 503: no database command was sent; 500 or 504: at least one was, so the outcome is UNKNOWN and the
@@ -101,7 +106,7 @@ export function createVerifierServer(options: {
   /** Test hook: monotonic clock, the same one the gated database uses. */
   now?: () => number;
   report?: (event: string) => void;
-}): Server {
+}): VerifierServer {
   const nonces = options.nonces ?? new NonceCache();
   const limits: VerifierLimits = { ...VERIFIER_LIMITS, ...options.limits };
   const now = options.now ?? (() => performance.now());
@@ -149,7 +154,12 @@ export function createVerifierServer(options: {
       const result = (await runAsRequest(context, () => handler(options.service, body))) as {
         ok?: boolean;
       };
-      send(response, result?.ok === true ? 200 : 401, result?.ok === true ? result : { ok: false });
+      if (result?.ok === true) send(response, 200, result);
+      // A TOTP login refused after the send deadline answers like a code that was never sent:
+      // otherwise "401" would mean a wrong code and "504" a right one. The failure is already written.
+      else if (path === "/totp/login" && now() - startedAt >= limits.commandDeadlineMs) {
+        send(response, unknownOr503(504), { ok: false });
+      } else send(response, 401, { ok: false });
     } catch (error) {
       // Never reveals what failed to the caller.
       report(`request failed route=${path} code=${errorCode(error)}`);
@@ -177,7 +187,9 @@ export function createVerifierServer(options: {
   );
   server.maxConnections = limits.maxConnections;
   server.maxRequestsPerSocket = 1;
-  return server;
+  return Object.assign(server, {
+    pendingRequests: () => gate.usage().running + gate.usage().queued,
+  });
 }
 
 /** `listen` is a socket path / pipe name, or "127.0.0.1:port". Public addresses are refused. */

@@ -1,15 +1,10 @@
 import { existsSync } from "node:fs";
-import { Pool } from "pg";
 import { parseKey } from "../src/auth/secret-box.ts";
 import { assertDistinctSecrets, forbiddenForVerifier } from "../src/auth-verifier/environment.ts";
-import {
-  createGatedDatabase,
-  DATABASE_POOL_OPTIONS,
-  FAILURE_POOL_OPTIONS,
-  VERIFIER_LIMITS,
-} from "../src/auth-verifier/gate.ts";
+import { openVerifierDatabases } from "../src/auth-verifier/databases.ts";
 import { createAuthVerifier } from "../src/auth-verifier/service.ts";
 import { createVerifierServer, listenInternal } from "../src/auth-verifier/server.ts";
+import { createShutdown } from "../src/auth-verifier/shutdown.ts";
 
 // The verifier process. It reads ONLY .env.auth-verifier.local (git-ignored) and the real
 // environment, never .env.local: its secrets (database login of megagrupos_auth_verifier, TOTP key,
@@ -41,17 +36,12 @@ const totpKey = parseKey(process.env.AUTH_TOTP_KEY, "AUTH_TOTP_KEY");
 const channelSecret = parseKey(process.env.AUTH_CHANNEL_SECRET, "AUTH_CHANNEL_SECRET");
 assertDistinctSecrets(totpKey, channelSecret);
 
-const connectionString = required("DATABASE_URL_AUTH_VERIFIER");
-const pool = new Pool({ connectionString, ...DATABASE_POOL_OPTIONS });
-// Reserved for the failures that count towards the lockout, so that a busy pool cannot lose them.
-const failurePool = new Pool({ connectionString, ...FAILURE_POOL_OPTIONS });
-for (const each of [pool, failurePool]) {
-  each.on("error", (error) => console.error("Unexpected PostgreSQL pool error:", error.message));
-}
+const databases = openVerifierDatabases(required("DATABASE_URL_AUTH_VERIFIER"), (error) =>
+  console.error("Unexpected PostgreSQL pool error:", error.message),
+);
 
 const service = createAuthVerifier({
-  pool: createGatedDatabase(pool, { deadlineMs: VERIFIER_LIMITS.commandDeadlineMs }),
-  failureLog: createGatedDatabase(failurePool, { deadlineMs: null }),
+  ...databases.service,
   onLogFailure: (kind, code) =>
     console.error(`verifier: log write failed kind=${kind} code=${code}`),
   rpId: required("WEBAUTHN_RP_ID"),
@@ -65,10 +55,11 @@ const service = createAuthVerifier({
 const server = createVerifierServer({ service, channelSecret });
 await listenInternal(server, required("AUTH_VERIFIER_LISTEN"));
 console.log("auth verifier listening (internal channel only)");
-const stop = async () => {
-  server.close();
-  await Promise.all([pool.end(), failurePool.end()]);
-  process.exit(0);
-};
+const stop = createShutdown({
+  server,
+  pools: [databases.main, databases.reserved],
+  log: (line) => console.error(line),
+  exit: (code) => process.exit(code),
+});
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);

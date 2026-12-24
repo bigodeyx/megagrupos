@@ -43,8 +43,11 @@ afterAll(async () => {
 });
 
 type Overrides = Partial<VerifierPoolOptions>;
-function verifierPool(options: object, overrides: Overrides = {}) {
-  const pool = new Pool({ connectionString: login.url, ...options, ...overrides });
+function verifierPool(base: VerifierPoolOptions, overrides: Overrides = {}) {
+  const config: Partial<VerifierPoolOptions> = { ...base, ...overrides };
+  // A test that bounds the reserved connection must not also send "statement_timeout=0".
+  if (overrides.statement_timeout !== undefined) delete config.options;
+  const pool = new Pool({ connectionString: login.url, ...config });
   pool.on("error", () => undefined);
   pools.push(pool);
   return pool;
@@ -99,14 +102,15 @@ describe("the verifier's database pools", () => {
     const { userId } = await invited();
     const unlock = await lockUser(userId);
     const write = writer(failurePool()).query(LOG, [userId]);
-    await sleep(DATABASE_POOL_OPTIONS.statement_timeout + 1_000);
+    await sleep(DATABASE_POOL_OPTIONS.statement_timeout! + 1_000);
     expect(await failures(userId)).toBe(0);
     await unlock();
     await write;
     expect(await failures(userId)).toBe(1);
   }, 30_000);
 
-  it("gives up at its own bound, records nothing and keeps working", async (context) => {
+  // Production has no bound here; this shows what a bound would do (the reason it was removed).
+  it("with a bound set, gives up, records nothing and keeps working", async (context) => {
     if (!enabled) return context.skip();
     const { userId } = await invited();
     const pool = failurePool({ statement_timeout: 500, query_timeout: 2_000 });
@@ -142,12 +146,13 @@ describe("the verifier's database pools", () => {
     if (!enabled) return context.skip();
     const pool = mainPool({
       max: 1,
-      statement_timeout: 500,
-      query_timeout: 2_000,
-      connectionTimeoutMillis: 200,
+      // Wide margins: opening a connection on a loaded machine can take hundreds of milliseconds.
+      statement_timeout: 4_000,
+      query_timeout: 6_000,
+      connectionTimeoutMillis: 2_000,
     });
     const database = createGatedDatabase(pool, { deadlineMs: null });
-    const slow = expect(database.query("SELECT pg_sleep(5)")).rejects.toMatchObject({
+    const slow = expect(database.query("SELECT pg_sleep(10)")).rejects.toMatchObject({
       code: "57014",
     });
     await sleep(100);

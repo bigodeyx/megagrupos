@@ -39,16 +39,17 @@ describe("the T2 values", () => {
     });
   });
 
-  it("bounds the reserved connection, and lets the server cancel before the client gives up", () => {
-    expect(FAILURE_POOL_OPTIONS.max).toBe(1);
-    expect(FAILURE_POOL_OPTIONS.statement_timeout).toBeGreaterThan(
-      DATABASE_POOL_OPTIONS.statement_timeout,
-    );
-    for (const options of [DATABASE_POOL_OPTIONS, FAILURE_POOL_OPTIONS]) {
-      expect(options.query_timeout).toBeGreaterThan(options.statement_timeout);
-    }
-    expect(FAILURE_POOL_OPTIONS.connectionTimeoutMillis).toBeGreaterThan(
-      FAILURE_POOL_OPTIONS.query_timeout,
+  it("leaves the reserved connection without acquisition or execution limits, one connection only", () => {
+    expect(FAILURE_POOL_OPTIONS).toEqual({
+      max: 1,
+      idle_in_transaction_session_timeout: 5_000,
+      idleTimeoutMillis: 0,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
+      options: "-c statement_timeout=0 -c lock_timeout=0",
+    });
+    expect(DATABASE_POOL_OPTIONS.query_timeout).toBeGreaterThan(
+      DATABASE_POOL_OPTIONS.statement_timeout!,
     );
   });
 

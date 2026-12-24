@@ -45,6 +45,8 @@ export interface VerifierConfig {
   pool: Queryable;
   /** Reserved connection for the failures that count towards the lockout; defaults to `pool`. */
   failureLog?: Queryable;
+  /** Where an accepted TOTP code is written; the same waiting as `failureLog`. Defaults to `pool`. */
+  totpAcceptance?: Queryable;
   /** Told the kind and the error code of a log write that failed; never any value. */
   onLogFailure?: (kind: string, code: string) => void;
   rpId: string;
@@ -462,7 +464,7 @@ export function createAuthVerifier(config: VerifierConfig) {
         return REJECTED;
       }
       const token = generateToken();
-      const result = await pool.query<{ out_status: string }>(
+      const result = await (config.totpAcceptance ?? pool).query<{ out_status: string }>(
         "SELECT * FROM auth_verifier_accept_totp($1, $2, $3)",
         [userId, step, hashToken(token)],
       );
