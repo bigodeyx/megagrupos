@@ -92,6 +92,13 @@
       "when": 1798030000000,
       "tag": "0012_s4_two_person_decisions",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798400000000,
+      "tag": "0013_s5_durable_attempts",
+      "breakpoints": true
     }
   ]
 }

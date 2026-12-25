@@ -112,6 +112,8 @@ export function createVerifierServer(options: {
   const now = options.now ?? (() => performance.now());
   const report = options.report ?? ((event: string) => console.error(`verifier: ${event}`));
   const gate = createSlotGate(limits);
+  // /totp/login requests admitted and not yet answered (the answer waits for its fixed instant).
+  let totpPending = 0;
 
   async function answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const startedAt = now();
@@ -140,11 +142,18 @@ export function createVerifierServer(options: {
     } catch {
       return send(response, 400, { ok: false });
     }
+    const fixedTime = path === "/totp/login";
+    if (fixedTime) {
+      if (totpPending >= limits.maxPendingTotpResponses) return send(response, 503, { ok: false });
+      totpPending += 1;
+      response.once("close", () => (totpPending -= 1));
+    }
     const release = await gate.acquire(RESTRICTED_ROUTES.has(path));
     if (!release) return send(response, 503, { ok: false });
     // A caller that left while queued gets no work done on its behalf.
     if (response.destroyed) return release();
-    const context: RequestContext = { startedAt, sent: 0 };
+    const context: RequestContext = { startedAt, sent: 0, now };
+    if (fixedTime) return answerAtFixedTime(response, context, handler, body, release);
     const unknownOr503 = (status: number) => (context.sent > 0 ? status : 503);
     const ceiling = setTimeout(
       () => send(response, unknownOr503(504), { ok: false }),
@@ -154,12 +163,7 @@ export function createVerifierServer(options: {
       const result = (await runAsRequest(context, () => handler(options.service, body))) as {
         ok?: boolean;
       };
-      if (result?.ok === true) send(response, 200, result);
-      // A TOTP login refused after the send deadline answers like a code that was never sent:
-      // otherwise "401" would mean a wrong code and "504" a right one. The failure is already written.
-      else if (path === "/totp/login" && now() - startedAt >= limits.commandDeadlineMs) {
-        send(response, unknownOr503(504), { ok: false });
-      } else send(response, 401, { ok: false });
+      send(response, result?.ok === true ? 200 : 401, result?.ok === true ? result : { ok: false });
     } catch (error) {
       // Never reveals what failed to the caller.
       report(`request failed route=${path} code=${errorCode(error)}`);
@@ -168,6 +172,43 @@ export function createVerifierServer(options: {
     } finally {
       // Only here: a slot stays taken while its work is still running, answered or not.
       clearTimeout(ceiling);
+      release();
+    }
+  }
+
+  /**
+   * After the reservation the answer depends on ONE fact, whether the database confirmed success, and
+   * leaves at one instant: 200 or 401. Before it (nothing compared yet) a failure is an immediate 503.
+   */
+  async function answerAtFixedTime(
+    response: ServerResponse,
+    context: RequestContext,
+    handler: Handler,
+    body: Record<string, unknown>,
+    release: () => void,
+  ): Promise<void> {
+    let success: unknown = null;
+    const timer = setTimeout(
+      () => {
+        if (success) send(response, 200, success);
+        else send(response, context.reserved ? 401 : 503, { ok: false });
+      },
+      Math.max(0, context.startedAt + limits.totpResponseMs - now()),
+    );
+    response.once("close", () => clearTimeout(timer));
+    try {
+      const result = (await runAsRequest(context, () => handler(options.service, body))) as {
+        ok?: boolean;
+      };
+      // Held for the timer. A success that arrives after the answer left is never delivered.
+      if (result?.ok === true) success = result;
+    } catch (error) {
+      report(`request failed route=/totp/login code=${errorCode(error)}`);
+      if (!context.reserved) {
+        clearTimeout(timer);
+        send(response, 503, { ok: false });
+      }
+    } finally {
       release();
     }
   }
@@ -188,7 +229,8 @@ export function createVerifierServer(options: {
   server.maxConnections = limits.maxConnections;
   server.maxRequestsPerSocket = 1;
   return Object.assign(server, {
-    pendingRequests: () => gate.usage().running + gate.usage().queued,
+    // Work not ended, or a fixed-time answer not yet sent.
+    pendingRequests: () => Math.max(gate.usage().running + gate.usage().queued, totpPending),
   });
 }
 

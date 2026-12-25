@@ -21,6 +21,24 @@
         "megagrupos_definer:USAGE"
       ]
     },
+    "auth_attempts": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_definer:INSERT",
+        "megagrupos_definer:SELECT",
+        "megagrupos_definer:UPDATE"
+      ]
+    },
+    "auth_attempts_id_seq": {
+      "kind": "sequence",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": []
+    },
     "auth_config": {
       "kind": "table",
       "owner": "OWNER",
@@ -47,6 +65,17 @@
       "rowSecurity": false,
       "acl": [
         "megagrupos_definer:USAGE"
+      ]
+    },
+    "auth_throttle": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_definer:INSERT",
+        "megagrupos_definer:SELECT",
+        "megagrupos_definer:UPDATE"
       ]
     },
     "categories": {
@@ -845,13 +874,31 @@
         "megagrupos_app_admin:EXECUTE"
       ]
     },
+    "auth_close_attempt(p_attempt bigint, p_outcome text)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "fbc95869071c1dd4829f92670eaf2e29",
+      "acl": []
+    },
     "auth_is_locked(p_user bigint)": {
       "owner": "megagrupos_definer",
       "securityDefiner": true,
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
-      "bodyHash": "1e88833d0d381ccd3f6ada6a6da98c9b",
+      "bodyHash": "5f656da3ffbb4be31e34dbf2bae5d620",
+      "acl": []
+    },
+    "auth_lockout_count(p_user bigint)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "6836365a0b430b229cdea7e443b72d01",
       "acl": []
     },
     "auth_record_event(p_kind text, p_user bigint, p_session bigint, p_credential bigint, p_detail jsonb)": {
@@ -861,6 +908,15 @@
         "search_path=pg_catalog, public, pg_temp"
       ],
       "bodyHash": "108b8e5b18d574b501e49e55f4b101f7",
+      "acl": []
+    },
+    "auth_reserve_attempt(p_user bigint, p_kind text, p_ttl_ms integer, OUT out_attempt bigint, OUT out_locked boolean)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "4eac41d907941dda03a01649c5cb46e0",
       "acl": []
     },
     "auth_resolve_session(p_hash bytea, p_min_aal smallint, p_recent_seconds integer, p_write boolean, p_touch boolean)": {
@@ -914,6 +970,17 @@
         "megagrupos_auth_verifier:EXECUTE"
       ]
     },
+    "auth_verifier_begin_secret_login(p_email text, p_kind text, p_ttl_ms integer, OUT out_status text, OUT out_attempt bigint, OUT out_secret_enc bytea, OUT out_last_step bigint)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "5b7a30876a90374bbdeb85e9ac0a93a2",
+      "acl": [
+        "megagrupos_auth_verifier:EXECUTE"
+      ]
+    },
     "auth_verifier_begin_totp(p_session_hash bytea, p_secret_enc bytea)": {
       "owner": "megagrupos_definer",
       "securityDefiner": true,
@@ -921,6 +988,17 @@
         "search_path=pg_catalog, public, pg_temp"
       ],
       "bodyHash": "c76dc783b3ae03c4063ec4800aa8e9ae",
+      "acl": [
+        "megagrupos_auth_verifier:EXECUTE"
+      ]
+    },
+    "auth_verifier_begin_totp_confirm(p_session_hash bytea, p_ttl_ms integer, OUT out_status text, OUT out_attempt bigint, OUT out_secret_enc bytea, OUT out_last_step bigint)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "8c02ddaca9231608c2f07f9f46f19058",
       "acl": [
         "megagrupos_auth_verifier:EXECUTE"
       ]
@@ -987,6 +1065,39 @@
         "search_path=pg_catalog, public, pg_temp"
       ],
       "bodyHash": "68891396b03a40edd106f241674c65cf",
+      "acl": [
+        "megagrupos_auth_verifier:EXECUTE"
+      ]
+    },
+    "auth_verifier_finish_recovery_login(p_attempt bigint, p_code_hash bytea, p_token_hash bytea, OUT out_status text)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "0e3664307f2ff67de192d810d06539c2",
+      "acl": [
+        "megagrupos_auth_verifier:EXECUTE"
+      ]
+    },
+    "auth_verifier_finish_totp_confirm(p_attempt bigint, p_session_hash bytea, p_step bigint, OUT out_status text)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "baa29dfec330b2d67437ab67c7055539",
+      "acl": [
+        "megagrupos_auth_verifier:EXECUTE"
+      ]
+    },
+    "auth_verifier_finish_totp_login(p_attempt bigint, p_step bigint, p_token_hash bytea, OUT out_status text)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "33021c663dd632508eb9e8ac70f34557",
       "acl": [
         "megagrupos_auth_verifier:EXECUTE"
       ]
@@ -1306,6 +1417,15 @@
         "search_path=pg_catalog, public"
       ],
       "bodyHash": "088698ecdcba9ea01c235fb01144f17b",
+      "acl": []
+    },
+    "forbid_auth_attempts_change()": {
+      "owner": "OWNER",
+      "securityDefiner": false,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "8532dc4b9d195edda26f0d5ef11c4f53",
       "acl": []
     },
     "forbid_auth_events_change()": {
@@ -2265,6 +2385,8 @@
     "age_confirmation_pending.age_confirmation_pending_guard | O | CREATE TRIGGER age_confirmation_pending_guard BEFORE INSERT OR DELETE OR UPDATE ON public.age_confirmation_pending FOR EACH ROW EXECUTE FUNCTION age_confirmation_pending_guard()",
     "age_confirmation_pending.age_confirmation_pending_no_truncate | O | CREATE TRIGGER age_confirmation_pending_no_truncate BEFORE TRUNCATE ON public.age_confirmation_pending FOR EACH STATEMENT EXECUTE FUNCTION forbid_modification()",
     "age_confirmation_pending.age_confirmation_pending_settle | O | CREATE CONSTRAINT TRIGGER age_confirmation_pending_settle AFTER INSERT ON public.age_confirmation_pending DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION age_confirmation_pending_settle()",
+    "auth_attempts.auth_attempts_decided_once | O | CREATE TRIGGER auth_attempts_decided_once BEFORE DELETE OR UPDATE ON public.auth_attempts FOR EACH ROW EXECUTE FUNCTION forbid_auth_attempts_change()",
+    "auth_attempts.auth_attempts_no_truncate | O | CREATE TRIGGER auth_attempts_no_truncate BEFORE TRUNCATE ON public.auth_attempts FOR EACH STATEMENT EXECUTE FUNCTION forbid_auth_attempts_change()",
     "auth_events.auth_events_append_only | O | CREATE TRIGGER auth_events_append_only BEFORE DELETE OR UPDATE ON public.auth_events FOR EACH ROW EXECUTE FUNCTION forbid_auth_events_change()",
     "auth_events.auth_events_no_truncate | O | CREATE TRIGGER auth_events_no_truncate BEFORE TRUNCATE ON public.auth_events FOR EACH STATEMENT EXECUTE FUNCTION forbid_auth_events_change()",
     "categories.categories_enforce_depth | O | CREATE TRIGGER categories_enforce_depth BEFORE INSERT OR UPDATE OF parent_id ON public.categories FOR EACH ROW EXECUTE FUNCTION enforce_category_depth()",
@@ -2361,6 +2483,9 @@
     "age_confirmation_pending.age_confirmation_pending_one_per_community | UNIQUE (community_id)",
     "age_confirmation_pending.age_confirmation_pending_pkey | PRIMARY KEY (id)",
     "age_confirmation_pending.age_confirmation_pending_settle | TRIGGER DEFERRABLE INITIALLY DEFERRED",
+    "auth_attempts.auth_attempts_kind_check | CHECK ((kind = ANY (ARRAY['totp_login'::text, 'totp_confirm'::text, 'recovery_login'::text])))",
+    "auth_attempts.auth_attempts_outcome_check | CHECK ((outcome = ANY (ARRAY['pending'::text, 'succeeded'::text, 'rejected'::text, 'expired'::text])))",
+    "auth_attempts.auth_attempts_pkey | PRIMARY KEY (id)",
     "auth_config.auth_config_origins_count | CHECK (((cardinality(origins) >= 1) AND (cardinality(origins) <= 10)))",
     "auth_config.auth_config_pkey | PRIMARY KEY (id)",
     "auth_config.auth_config_rp_id_length | CHECK (((length(rp_id) >= 1) AND (length(rp_id) <= 253)))",
@@ -2371,6 +2496,7 @@
     "auth_events.auth_events_pkey | PRIMARY KEY (id)",
     "auth_events.auth_events_session_id_fkey | FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE RESTRICT",
     "auth_events.auth_events_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT",
+    "auth_throttle.auth_throttle_pkey | PRIMARY KEY (user_id)",
     "categories.categories_age_scope_valid | CHECK ((age_scope = ANY (ARRAY['general'::text, 'adult'::text])))",
     "categories.categories_description_length | CHECK (((description IS NULL) OR (char_length(description) <= 1000)))",
     "categories.categories_id_age_scope_key | UNIQUE (id, age_scope)",

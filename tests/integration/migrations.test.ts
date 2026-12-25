@@ -89,8 +89,10 @@ describe("migrations on a disposable database", () => {
     );
     expect(result.rows.map((row) => row.table_name)).toEqual([
       "age_confirmation_pending",
+      "auth_attempts",
       "auth_config",
       "auth_events",
+      "auth_throttle",
       "categories",
       "communities",
       "community_categories",

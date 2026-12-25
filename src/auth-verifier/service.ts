@@ -17,6 +17,7 @@ import {
   newChallenge,
 } from "../auth/tokens.ts";
 import { generateTotpSecret, otpauthUri, base32Encode, verifyTotp } from "../auth/totp.ts";
+import { markReserved, reservationTtlMs } from "./gate.ts";
 
 /**
  * The verifier: the only code that checks WebAuthn signatures and TOTP codes and asks the database
@@ -35,18 +36,9 @@ export interface Queryable {
   query<R extends QueryResultRow = any>(text: string, values?: unknown[]): Promise<QueryResult<R>>;
 }
 
-/** A failure that counts towards the lockout could not be written. Never answered as a rejection. */
-export class FailureNotRecordedError extends Error {
-  override readonly name = "FailureNotRecordedError";
-}
-
 export interface VerifierConfig {
   /** A pool that authenticates as megagrupos_auth_verifier. */
   pool: Queryable;
-  /** Reserved connection for the failures that count towards the lockout; defaults to `pool`. */
-  failureLog?: Queryable;
-  /** Where an accepted TOTP code is written; the same waiting as `failureLog`. Defaults to `pool`. */
-  totpAcceptance?: Queryable;
   /** Told the kind and the error code of a log write that failed; never any value. */
   onLogFailure?: (kind: string, code: string) => void;
   rpId: string;
@@ -99,18 +91,42 @@ export function createAuthVerifier(config: VerifierConfig) {
   const { pool } = config;
   const now = config.now ?? Date.now;
 
+  /** A diagnostic record of a passkey failure. None of these counts towards any lockout. */
   async function logRejection(kind: string, userId: number | null, reason: string): Promise<void> {
-    // auth_is_locked counts these events (recovery codes are recorded inside their own function).
-    const countsTowardsLockout = kind === "totp_rejected";
-    const target = countsTowardsLockout ? (config.failureLog ?? pool) : pool;
     try {
-      await target.query("SELECT auth_verifier_log_rejection($1, $2, $3)", [kind, userId, reason]);
+      await pool.query("SELECT auth_verifier_log_rejection($1, $2, $3)", [kind, userId, reason]);
     } catch (error) {
       const code = (error as { code?: unknown }).code;
       config.onLogFailure?.(kind, typeof code === "string" ? code : "unknown");
-      // Never an acceptance. A lost lockout failure is not reported as an ordinary rejection either.
-      if (countsTowardsLockout) throw new FailureNotRecordedError("the failure was not recorded");
     }
+  }
+
+  interface Reservation {
+    out_status: string;
+    out_attempt: string | null;
+    out_secret_enc: Buffer | null;
+    out_last_step: string | null;
+  }
+
+  /**
+   * Commits the reservation BEFORE anything is compared. Its own autocommit statement: once it has
+   * answered, the guess is counted whatever happens next. Returns null when nothing may be compared.
+   */
+  async function reserve(sql: string, values: unknown[]): Promise<Reservation | null> {
+    const result = await pool.query<Reservation>(sql, [...values, reservationTtlMs()]);
+    markReserved();
+    const row = result.rows[0];
+    return row?.out_status === "ok" ? row : null;
+  }
+
+  /** The step of a right code, or null: the database decides both in the same function. */
+  function matchedStep(reservation: Reservation, code: string): number | null {
+    return verifyTotp(
+      openSecret(config.totpKey, reservation.out_secret_enc!),
+      code,
+      now(),
+      Number(reservation.out_last_step),
+    );
   }
 
   /** Spends the challenge in its own committed statement, before any verification is attempted. */
@@ -408,30 +424,17 @@ export function createAuthVerifier(config: VerifierConfig) {
     },
 
     async confirmTotp(sessionToken: unknown, code: unknown): Promise<Ok<object> | Rejected> {
-      const info = await sessionInfo(sessionToken);
-      if (!info || !isTokenShape(sessionToken) || typeof code !== "string") return REJECTED;
-      const factor = await pool.query<{
-        out_secret_enc: Buffer;
-        out_last_step: string;
-        out_confirmed: boolean;
-      }>("SELECT * FROM auth_verifier_session_totp($1)", [hashToken(sessionToken)]);
-      const row = factor.rows[0];
-      if (!row || row.out_confirmed) return REJECTED;
-      const step = verifyTotp(
-        openSecret(config.totpKey, row.out_secret_enc),
-        code,
-        now(),
-        Number(row.out_last_step),
+      if (!isTokenShape(sessionToken) || typeof code !== "string") return REJECTED;
+      const session = hashToken(sessionToken);
+      const reservation = await reserve("SELECT * FROM auth_verifier_begin_totp_confirm($1, $2)", [
+        session,
+      ]);
+      if (!reservation) return REJECTED;
+      const result = await pool.query<{ out_status: string }>(
+        "SELECT * FROM auth_verifier_finish_totp_confirm($1, $2, $3)",
+        [reservation.out_attempt, session, matchedStep(reservation, code)],
       );
-      if (step === null) {
-        await logRejection("totp_rejected", info.userId, "enrollment_code");
-        return REJECTED;
-      }
-      const result = await pool.query<{ status: string }>(
-        "SELECT auth_verifier_confirm_totp($1, $2) AS status",
-        [hashToken(sessionToken), step],
-      );
-      return result.rows[0]?.status === "ok" ? { ok: true } : REJECTED;
+      return result.rows[0]?.out_status === "ok" ? { ok: true } : REJECTED;
     },
 
     /**
@@ -440,33 +443,15 @@ export function createAuthVerifier(config: VerifierConfig) {
      */
     async loginWithTotp(email: unknown, code: unknown): Promise<Ok<{ token: string }> | Rejected> {
       if (typeof email !== "string" || typeof code !== "string") return REJECTED;
-      const user = await pool.query<{ out_id: string; out_state: string; out_locked: boolean }>(
-        "SELECT * FROM auth_verifier_find_user($1)",
-        [email],
+      const reservation = await reserve(
+        "SELECT * FROM auth_verifier_begin_secret_login($1, $2, $3)",
+        [email, "totp_login"],
       );
-      const found = user.rows[0];
-      if (!found || found.out_state !== "active" || found.out_locked) return REJECTED;
-      const userId = Number(found.out_id);
-      const factor = await pool.query<{ out_secret_enc: Buffer; out_last_step: string }>(
-        "SELECT * FROM auth_verifier_user_totp($1)",
-        [userId],
-      );
-      const row = factor.rows[0];
-      if (!row) return REJECTED;
-      const step = verifyTotp(
-        openSecret(config.totpKey, row.out_secret_enc),
-        code,
-        now(),
-        Number(row.out_last_step),
-      );
-      if (step === null) {
-        await logRejection("totp_rejected", userId, "code");
-        return REJECTED;
-      }
+      if (!reservation) return REJECTED;
       const token = generateToken();
-      const result = await (config.totpAcceptance ?? pool).query<{ out_status: string }>(
-        "SELECT * FROM auth_verifier_accept_totp($1, $2, $3)",
-        [userId, step, hashToken(token)],
+      const result = await pool.query<{ out_status: string }>(
+        "SELECT * FROM auth_verifier_finish_totp_login($1, $2, $3)",
+        [reservation.out_attempt, matchedStep(reservation, code), hashToken(token)],
       );
       return result.rows[0]?.out_status === "ok" ? { ok: true, token } : REJECTED;
     },
@@ -477,16 +462,15 @@ export function createAuthVerifier(config: VerifierConfig) {
     ): Promise<Ok<{ token: string }> | Rejected> {
       if (typeof email !== "string" || typeof code !== "string" || code.length > 64)
         return REJECTED;
-      const user = await pool.query<{ out_id: string; out_state: string; out_locked: boolean }>(
-        "SELECT * FROM auth_verifier_find_user($1)",
-        [email],
+      const reservation = await reserve(
+        "SELECT * FROM auth_verifier_begin_secret_login($1, $2, $3)",
+        [email, "recovery_login"],
       );
-      const found = user.rows[0];
-      if (!found || found.out_state !== "active" || found.out_locked) return REJECTED;
+      if (!reservation) return REJECTED;
       const token = generateToken();
       const result = await pool.query<{ out_status: string }>(
-        "SELECT * FROM auth_verifier_redeem_recovery_code($1, $2, $3)",
-        [Number(found.out_id), hashRecoveryCode(code), hashToken(token)],
+        "SELECT * FROM auth_verifier_finish_recovery_login($1, $2, $3)",
+        [reservation.out_attempt, hashRecoveryCode(code), hashToken(token)],
       );
       return result.rows[0]?.out_status === "ok" ? { ok: true, token } : REJECTED;
     },

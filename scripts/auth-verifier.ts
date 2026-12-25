@@ -57,7 +57,7 @@ await listenInternal(server, required("AUTH_VERIFIER_LISTEN"));
 console.log("auth verifier listening (internal channel only)");
 const stop = createShutdown({
   server,
-  pools: [databases.main, databases.reserved],
+  pools: [databases.main],
   log: (line) => console.error(line),
   exit: (code) => process.exit(code),
 });
