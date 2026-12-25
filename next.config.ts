@@ -1,16 +1,16 @@
 import type { NextConfig } from "next";
-import { isIndexingEnabled } from "./src/lib/site";
+// Explicit ".ts" extensions: on hosts without the native compiler this file is loaded as an ES module
+// by Node itself, which does not guess extensions. The same holds for everything it imports.
+import { securityHeaders } from "./src/lib/security-headers.ts";
+import { getSiteUrl, isIndexingEnabled } from "./src/lib/site.ts";
 
 const indexingEnabled = isIndexingEnabled();
 
-const securityHeaders = [
-  { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "X-Frame-Options", value: "DENY" },
-  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-  // Non-public environments are never indexable, even for non-HTML responses.
-  ...(indexingEnabled ? [] : [{ key: "X-Robots-Tag", value: "noindex, nofollow" }]),
-];
+const headers = securityHeaders({
+  indexing: indexingEnabled,
+  https: getSiteUrl().startsWith("https://"),
+  development: process.env.NODE_ENV === "development",
+});
 
 const nextConfig: NextConfig = {
   // Overridden only by the E2E runner to keep several builds side by side.
@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [{ source: "/:path*", headers }];
   },
 };
 

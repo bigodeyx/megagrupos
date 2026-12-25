@@ -9,12 +9,8 @@ const PUBLIC_ON = "http://localhost:3102";
 const ADMIN_ON = "http://localhost:3202";
 const ADMIN_OFF = "http://localhost:3201";
 
-const ADMIN_ONLY_HEADERS = [
-  "content-security-policy",
-  "strict-transport-security",
-  "cross-origin-opener-policy",
-  "cross-origin-resource-policy",
-];
+// The public site has its own, static CSP (and HSTS on https): see the next assertions.
+const ADMIN_ONLY_HEADERS = ["cross-origin-opener-policy", "cross-origin-resource-policy"];
 
 test.describe("isolation between the public site and the administrative area", () => {
   test("public responses carry no administrative header, no cookie, and keep their own headers", async ({
@@ -26,6 +22,8 @@ test.describe("isolation between the public site and the administrative area", (
         for (const name of ADMIN_ONLY_HEADERS)
           expect(headers[name], `${base}${path} ${name}`).toBeUndefined();
         expect(headers["set-cookie"], `${base}${path}`).toBeUndefined();
+        // Never the administrative policy, which uses a per-request nonce.
+        expect(headers["content-security-policy"], `${base}${path}`).not.toMatch(/nonce-/);
       }
     }
     expect((await request.get(PUBLIC_OFF + "/")).headers()["x-robots-tag"]).toBe(

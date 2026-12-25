@@ -87,3 +87,7 @@ O banco só é necessário para `pnpm db:*` e `pnpm test:integration`; `pnpm dev
 - `DATABASE_URL` só em `.env.local` (ignorado pelo git). Hosts que não sejam `localhost`, `127.0.0.1` ou `::1` são **recusados**, a menos que `DATABASE_ALLOW_REMOTE=true` (não use sem decisão do proprietário).
 - Os testes só criam e removem bancos cujo nome siga `megagrupos_test_` mais 16 dígitos hexadecimais. Nunca tocam `megagrupos_dev` nem qualquer outro banco.
 - Os scripts `db:*` usam `node --experimental-strip-types` (Node 22.6 ou superior) e o aviso é suprimido.
+
+## Site público
+
+Catálogo versionado em `data/catalog.json` (sem banco). Importação por planilha: `pnpm catalog:import <arquivo.csv>`. Publicação: `docs/DEPLOY-HOSTINGER.md`.
