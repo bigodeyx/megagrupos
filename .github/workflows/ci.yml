@@ -135,3 +135,4 @@ jobs:
           curl -sI http://localhost:3000/ | grep -i "x-robots-tag: noindex"
           curl -s http://localhost:3000/robots.txt | grep "Disallow: /"
           curl -s http://localhost:3000/ | grep -o '<link rel="canonical" href="https://megagrupos.com[^>]*>'
+          cat server.log

@@ -20,7 +20,7 @@ process.env.NEXT_TELEMETRY_DISABLED = "1";
 process.env.CATALOG_FILE = "tests/fixtures/catalog.synthetic.json";
 
 const require = createRequire(import.meta.url);
-execFileSync(process.execPath, [require.resolve("next/dist/bin/next"), "build"], {
+execFileSync(process.execPath, [require.resolve("next/dist/bin/next"), "build", "--webpack"], {
   stdio: "inherit",
   env: process.env,
 });

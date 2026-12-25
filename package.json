@@ -34,7 +34,7 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
     "admin:dev": "node scripts/admin-next.mjs dev",
     "admin:build": "node scripts/admin-next.mjs build",

@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
-import { securityHeaders } from "./src/lib/security-headers";
-import { getSiteUrl, isIndexingEnabled } from "./src/lib/site";
+// Explicit ".ts" extensions: on hosts without the native compiler this file is loaded as an ES module
+// by Node itself, which does not guess extensions. The same holds for everything it imports.
+import { securityHeaders } from "./src/lib/security-headers.ts";
+import { getSiteUrl, isIndexingEnabled } from "./src/lib/site.ts";
 
 const indexingEnabled = isIndexingEnabled();
 

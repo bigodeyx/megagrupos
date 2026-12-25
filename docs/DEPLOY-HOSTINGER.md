@@ -59,6 +59,13 @@ Não criar `DATABASE_URL`, `CATALOG_FILE`, `AUTH_*`, `ADMIN_*` nem `ADULT_*`. N�
    `https://megagrupos.com/sitemap.xml`.
 7. Rodar o PageSpeed Insights (mobile) na home, numa lista e numa ficha.
 
+## Compilação na Hostinger
+
+O ambiente de build tem glibc anterior à 2.29, e o compilador nativo do Next não carrega. O Next usa
+então a versão WebAssembly, que ele baixa do registro npm durante o build. O aviso `GLIBC_2.29 not
+found` é **esperado** e não é erro. O Turbopack não funciona assim: por isso `pnpm build` executa
+`next build --webpack`. O job `hostinger-build` do CI repete essa condição (AlmaLinux 8, Node 22).
+
 ## Se algo falhar
 
 - **Build falha no pnpm:** o projeto fixa `pnpm@11.29.1`, que exige Node 22.13 ou mais novo. Veja no

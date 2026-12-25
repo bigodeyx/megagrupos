@@ -102,6 +102,19 @@ describe("queries", () => {
   });
 });
 
+describe("production build", () => {
+  // The host cannot run Turbopack or load an extensionless import of the config (see ci.yml).
+  it("uses webpack, and everything next.config.ts loads has an explicit extension", () => {
+    const manifest = JSON.parse(readFileSync("package.json", "utf8"));
+    expect(manifest.scripts.build).toBe("next build --webpack");
+    for (const file of ["next.config.ts", "src/lib/site.ts", "src/lib/security-headers.ts"]) {
+      for (const [, specifier] of readFileSync(file, "utf8").matchAll(/from "(\.[^"]+)"/g)) {
+        expect(specifier, file).toMatch(/\.ts$/);
+      }
+    }
+  });
+});
+
 describe("JSON-LD", () => {
   it("cannot close its script element", () => {
     expect(serializeJsonLd({ name: "</script><script>" })).not.toContain("<");
