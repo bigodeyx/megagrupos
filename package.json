@@ -47,6 +47,7 @@
     "test:e2e": "playwright test",
     "validate": "node scripts/validate.mjs",
     "catalog:import": "node --no-warnings --experimental-strip-types scripts/catalog-import.ts",
+    "catalog:import:tgb": "node --no-warnings --experimental-strip-types scripts/import/telegrupos.ts",
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check",
     "db:migrate": "node --no-warnings --experimental-strip-types scripts/db-migrate.ts",

@@ -29,6 +29,7 @@ const PATHS = {
   culinaria: "M6 3v7a2 2 0 0 0 4 0V3M8 3v18m10-9V3c-2.500 1-4 3.500-4 7v2h4Zm0 0v9",
   "saude-e-bem-estar":
     "M12 20C6 16 3 12.500 3 9a4.500 4.500 0 0 1 9-1.500A4.500 4.500 0 0 1 21 9c0 3.500-3 7-9 11Z",
+  religiao: "M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1Zm0 0v13",
   other: "M5 5h5v5H5V5Zm9 0h5v5h-5V5ZM5 14h5v5H5v-5Zm9 0h5v5h-5v-5Z",
 } as const;
 
