@@ -3,9 +3,11 @@ type Env = Record<string, string | undefined>;
 export const siteConfig = {
   name: "MegaGrupos",
   locale: "pt-BR",
+  domain: "megagrupos.com",
+  email: "drumondeduart@gmail.com",
   homeTitle: "Grupos Telegram | Encontre Grupos e Canais — MegaGrupos",
   description:
-    "MegaGrupos é um buscador independente de grupos e canais públicos do Telegram para o Brasil. Em construção.",
+    "Encontre grupos e canais públicos do Telegram por categoria no MegaGrupos, um diretório independente feito para o Brasil.",
 } as const;
 
 const DEFAULT_SITE_URL = "http://localhost:3000";

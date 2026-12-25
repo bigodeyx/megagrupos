@@ -19,6 +19,11 @@ export default defineConfig({
       use: { baseURL: `http://localhost:${OFF_PORT}` },
     },
     {
+      name: "catalog",
+      testMatch: "catalog.spec.ts",
+      use: { baseURL: `http://localhost:${OFF_PORT}` },
+    },
+    {
       name: "indexing-on",
       testMatch: "indexing-on.spec.ts",
       use: { baseURL: `http://localhost:${ON_PORT}` },

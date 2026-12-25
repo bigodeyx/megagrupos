@@ -10,9 +10,9 @@ describe("indexing disabled (default)", () => {
     expect(robots()).toEqual({ rules: { userAgent: "*", disallow: "/" } });
   });
 
-  it("sitemap is empty", () => {
+  it("sitemap is empty", async () => {
     vi.stubEnv("SITE_INDEXING_ENABLED", "false");
-    expect(sitemap()).toEqual([]);
+    expect(await sitemap()).toEqual([]);
   });
 });
 
@@ -26,9 +26,20 @@ describe("indexing enabled", () => {
     });
   });
 
-  it("sitemap lists only the home page with an absolute URL", () => {
+  it("sitemap of an empty catalogue lists only pages with content, absolute", async () => {
     vi.stubEnv("SITE_INDEXING_ENABLED", "true");
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://megagrupos.example");
-    expect(sitemap()).toEqual([{ url: "https://megagrupos.example/" }]);
+    const paths = (await sitemap()).map((entry) =>
+      entry.url.replace("https://megagrupos.example", ""),
+    );
+    expect(paths).toEqual([
+      "/",
+      "/categorias",
+      "/sobre",
+      "/contato",
+      "/adicionar",
+      "/termos",
+      "/politica-de-privacidade",
+    ]);
   });
 });

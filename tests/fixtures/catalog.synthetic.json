@@ -1,0 +1,352 @@
+{
+  "categories": [
+    {
+      "slug": "tecnologia",
+      "name": "Tecnologia",
+      "description": "Categoria de teste."
+    },
+    {
+      "slug": "noticias",
+      "name": "Notícias",
+      "description": "Categoria de teste."
+    },
+    {
+      "slug": "viagens",
+      "name": "Viagens",
+      "description": "Categoria vazia de teste."
+    }
+  ],
+  "communities": [
+    {
+      "slug": "grupo-sintetico-01",
+      "type": "group",
+      "title": "Programação em Júpiter <script>alert(1)</script>",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_01",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-01",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-02",
+      "type": "group",
+      "title": "Grupo sintético 02",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_02",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-02",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-03",
+      "type": "group",
+      "title": "Grupo sintético 03",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_03",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-03",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-04",
+      "type": "group",
+      "title": "Grupo sintético 04",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_04",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-04",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-05",
+      "type": "group",
+      "title": "Grupo sintético 05",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_05",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-05",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-06",
+      "type": "group",
+      "title": "Grupo sintético 06",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_06",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-06",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-07",
+      "type": "group",
+      "title": "Grupo sintético 07",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_07",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-07",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-08",
+      "type": "group",
+      "title": "Grupo sintético 08",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_08",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-08",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-09",
+      "type": "group",
+      "title": "Grupo sintético 09",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_09",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-09",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-10",
+      "type": "group",
+      "title": "Grupo sintético 10",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_10",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-10",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-11",
+      "type": "group",
+      "title": "Grupo sintético 11",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_11",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-11",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-12",
+      "type": "group",
+      "title": "Grupo sintético 12",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_12",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-12",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-13",
+      "type": "group",
+      "title": "Grupo sintético 13",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_13",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-13",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-14",
+      "type": "group",
+      "title": "Grupo sintético 14",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_14",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-14",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-15",
+      "type": "group",
+      "title": "Grupo sintético 15",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_15",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-15",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-16",
+      "type": "group",
+      "title": "Grupo sintético 16",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_16",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-16",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-17",
+      "type": "group",
+      "title": "Grupo sintético 17",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_17",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-17",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-18",
+      "type": "group",
+      "title": "Grupo sintético 18",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_18",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-18",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-19",
+      "type": "group",
+      "title": "Grupo sintético 19",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_19",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-19",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-20",
+      "type": "group",
+      "title": "Grupo sintético 20",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_20",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-20",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-21",
+      "type": "group",
+      "title": "Grupo sintético 21",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_21",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-21",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-22",
+      "type": "group",
+      "title": "Grupo sintético 22",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_22",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-22",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-23",
+      "type": "group",
+      "title": "Grupo sintético 23",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_23",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-23",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-24",
+      "type": "group",
+      "title": "Grupo sintético 24",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_24",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-24",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-25",
+      "type": "group",
+      "title": "Grupo sintético 25",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_25",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-25",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-26",
+      "type": "group",
+      "title": "Grupo sintético 26",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_26",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-26",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "grupo-sintetico-27",
+      "type": "group",
+      "title": "Grupo sintético 27",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "grupo_sintetico_27",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-01-27",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "canal-sintetico-01",
+      "type": "channel",
+      "title": "Canal sintético 01",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "canal_sintetico_01",
+      "categories": ["noticias"],
+      "publishedAt": "2026-01-01",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "canal-sintetico-02",
+      "type": "channel",
+      "title": "Canal sintético 02",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "canal_sintetico_02",
+      "categories": ["noticias"],
+      "publishedAt": "2026-01-02",
+      "updatedAt": "2026-02-01",
+      "synthetic": true
+    },
+    {
+      "slug": "canal-sintetico-03",
+      "type": "channel",
+      "title": "Canal sintético 03",
+      "description": "Registro sintético usado apenas em testes. Não é uma comunidade real.",
+      "telegramUsername": "canal_sintetico_03",
+      "categories": ["noticias"],
+      "publishedAt": "2026-01-03",
+      "updatedAt": "2026-02-01",
+      "synthetic": true,
+      "indexPolicy": "noindex"
+    }
+  ]
+}

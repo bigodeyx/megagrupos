@@ -16,6 +16,8 @@ process.env.SITE_INDEXING_ENABLED = mode === "on" ? "true" : "false";
 process.env.NEXT_PUBLIC_SITE_URL =
   mode === "on" ? "https://megagrupos.example" : `http://localhost:${port}`;
 process.env.NEXT_TELEMETRY_DISABLED = "1";
+// Synthetic catalogue: the published one (data/catalog.json) is never used by the tests.
+process.env.CATALOG_FILE = "tests/fixtures/catalog.synthetic.json";
 
 const require = createRequire(import.meta.url);
 execFileSync(process.execPath, [require.resolve("next/dist/bin/next"), "build"], {
