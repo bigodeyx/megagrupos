@@ -11,7 +11,8 @@ export function Pagination({
   href: (page: number) => string;
 }) {
   if (totalPages <= 1) return null;
-  const link = "rounded-lg border border-neutral-300 px-4 py-2 hover:bg-neutral-100";
+  const link =
+    "border-line text-ink hover:border-brand-500 hover:text-brand-700 rounded-full border bg-white px-5 py-2.5 font-semibold";
   return (
     <nav aria-label="Paginação" className="flex items-center justify-between gap-3 text-sm">
       {page > 1 ? (
@@ -21,7 +22,7 @@ export function Pagination({
       ) : (
         <span />
       )}
-      <span>
+      <span className="text-muted">
         Página {page} de {totalPages}
       </span>
       {page < totalPages ? (
