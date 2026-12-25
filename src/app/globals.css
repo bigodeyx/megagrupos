@@ -1,1 +1,47 @@
 @import "tailwindcss";
+
+/* MegaGrupos identity: one blue, a deep navy ink and cool neutrals. */
+@theme {
+  --color-brand-50: #eef5ff;
+  --color-brand-100: #d9e8ff;
+  --color-brand-200: #bcd6ff;
+  --color-brand-300: #8dbbff;
+  --color-brand-500: #2b72f5;
+  --color-brand-600: #1459e6;
+  --color-brand-700: #0f47c2;
+  --color-brand-800: #123b96;
+  --color-ink: #0b1733;
+  --color-muted: #52607a;
+  --color-line: #e4e9f2;
+  --color-surface: #f6f8fc;
+  /* System fonts: nothing to download, no layout shift. */
+  --font-sans:
+    "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-display:
+    "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Display",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+  --shadow-card: 0 1px 2px rgb(11 23 51 / 0.05), 0 1px 3px rgb(11 23 51 / 0.04);
+  --shadow-lift: 0 12px 32px -12px rgb(15 71 194 / 0.28);
+}
+
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+}
+
+/* The soft light behind the headers: gradients only, no image to download. */
+.bg-aurora {
+  background-image:
+    radial-gradient(60rem 28rem at 15% -10%, rgb(43 114 245 / 0.16), transparent 60%),
+    radial-gradient(48rem 24rem at 90% 0%, rgb(141 187 255 / 0.22), transparent 60%),
+    linear-gradient(180deg, #f6f9ff, #ffffff);
+}

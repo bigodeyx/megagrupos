@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   robots: isIndexingEnabled() ? { index: true, follow: true } : { index: false, follow: false },
 };
 
-export const viewport: Viewport = { themeColor: "#065f46" };
+export const viewport: Viewport = { themeColor: "#ffffff" };
 
 // Static pages are cached for one hour, so that a new deployment reaches visitors soon even behind
 // the host's CDN.
@@ -20,9 +20,9 @@ export const revalidate = 3600;
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang={siteConfig.locale}>
-      <body className="flex min-h-screen flex-col bg-white text-neutral-900 antialiased">
+      <body className="text-ink flex min-h-screen flex-col bg-white font-sans antialiased">
         <SiteHeader />
-        <main id="conteudo" className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+        <main id="conteudo" className="w-full flex-1">
           {children}
         </main>
         <SiteFooter />

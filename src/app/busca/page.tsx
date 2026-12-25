@@ -1,5 +1,7 @@
+import { CategoryGrid } from "@/components/category-grid";
 import { CommunityGrid } from "@/components/community-card";
 import { EmptyState } from "@/components/empty-state";
+import { Container, PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { SearchForm } from "@/components/search-form";
 import { getCatalog, paginate } from "@/lib/catalog";
@@ -24,28 +26,37 @@ export default async function Page({ searchParams }: Props) {
   const page = Number.isInteger(asked) && asked > 1 ? Math.min(asked, result.totalPages) : 1;
   const shown = paginate(found, page);
   return (
-    <div className="space-y-6">
-      <h1 className="text-3xl font-bold tracking-tight">Buscar grupos e canais</h1>
-      <SearchForm id="busca" defaultValue={query} />
-      {query && (
-        <p role="status" className="text-neutral-700">
-          {found.length === 1 ? "1 resultado" : `${found.length} resultados`} para “{query}”
-        </p>
-      )}
-      {query && found.length === 0 && (
-        <EmptyState>Nada encontrado. Tente outra palavra.</EmptyState>
-      )}
-      {shown.items.length > 0 && (
-        <section>
-          <h2 className="sr-only">Resultados</h2>
-          <CommunityGrid items={shown.items} />
-        </section>
-      )}
-      <Pagination
-        page={page}
-        totalPages={shown.totalPages}
-        href={(n) => `/busca?${new URLSearchParams({ q: query, pagina: String(n) })}`}
-      />
-    </div>
+    <>
+      <PageHeader>
+        <h1 className="text-ink text-3xl font-extrabold tracking-tight sm:text-4xl">
+          Buscar grupos e canais
+        </h1>
+        <div className="max-w-2xl">
+          <SearchForm id="busca" defaultValue={query} />
+        </div>
+        {query && (
+          <p role="status" className="text-muted">
+            {found.length === 1 ? "1 resultado" : `${found.length} resultados`} para “{query}”
+          </p>
+        )}
+      </PageHeader>
+      <Container>
+        {!query && <CategoryGrid categories={await getCatalog().categories()} heading="h2" />}
+        {query && found.length === 0 && (
+          <EmptyState>Nada encontrado. Tente outra palavra.</EmptyState>
+        )}
+        {shown.items.length > 0 && (
+          <section>
+            <h2 className="sr-only">Resultados</h2>
+            <CommunityGrid items={shown.items} />
+          </section>
+        )}
+        <Pagination
+          page={page}
+          totalPages={shown.totalPages}
+          href={(n) => `/busca?${new URLSearchParams({ q: query, pagina: String(n) })}`}
+        />
+      </Container>
+    </>
   );
 }

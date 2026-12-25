@@ -13,12 +13,14 @@ export function GET() {
         flexDirection: "column",
         justifyContent: "center",
         padding: 96,
-        background: "#065f46",
+        background: "linear-gradient(135deg, #0b1733, #0f47c2)",
         color: "#ffffff",
       }}
     >
       <div style={{ fontSize: 110 }}>MegaGrupos</div>
-      <div style={{ fontSize: 44, marginTop: 24 }}>Grupos e canais do Telegram</div>
+      <div style={{ fontSize: 44, marginTop: 24, color: "#bcd6ff" }}>
+        Grupos e canais do Telegram
+      </div>
     </div>,
     { width: 1200, height: 630 },
   );

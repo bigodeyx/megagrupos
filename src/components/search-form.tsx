@@ -1,6 +1,14 @@
+import { Icon } from "./icons";
+
 export function SearchForm({ defaultValue = "", id }: { defaultValue?: string; id: string }) {
   return (
-    <form action="/busca" method="get" role="search" className="flex w-full gap-2">
+    <form
+      action="/busca"
+      method="get"
+      role="search"
+      className="border-line shadow-card focus-within:border-brand-500 focus-within:ring-brand-100 flex w-full items-center gap-2 rounded-2xl border bg-white p-1.5 pl-4 focus-within:ring-4"
+    >
+      <Icon name="search" className="text-muted size-5" />
       <label htmlFor={id} className="sr-only">
         Buscar grupos e canais
       </label>
@@ -11,12 +19,12 @@ export function SearchForm({ defaultValue = "", id }: { defaultValue?: string; i
         defaultValue={defaultValue}
         maxLength={80}
         required
-        placeholder="Buscar por assunto ou nome"
-        className="min-w-0 flex-1 rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-base focus-visible:outline-2 focus-visible:outline-emerald-700"
+        placeholder="Assunto ou nome"
+        className="text-ink min-w-0 flex-1 bg-transparent py-2.5 text-base outline-none placeholder:text-slate-500"
       />
       <button
         type="submit"
-        className="rounded-lg bg-emerald-800 px-4 py-2.5 font-semibold text-white hover:bg-emerald-900"
+        className="bg-brand-600 hover:bg-brand-700 rounded-xl px-5 py-2.5 font-semibold text-white"
       >
         Buscar
       </button>
