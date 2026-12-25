@@ -103,3 +103,35 @@ jobs:
 
       - name: Integration tests
         run: pnpm test:integration
+
+  # The hosting provider builds on a Linux with glibc older than 2.29, where Next.js cannot load its
+  # native compiler. This job builds exactly there: no database, only the two public variables.
+  hostinger-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: almalinux:8
+    env:
+      NEXT_PUBLIC_SITE_URL: https://megagrupos.com
+      SITE_INDEXING_ENABLED: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - run: dnf install -y -q git tar xz gzip findutils && ldd --version | head -1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: node -v && corepack enable && pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm build
+      - name: Start and check the pages
+        run: |
+          pnpm start -p 3000 > server.log 2>&1 &
+          for attempt in $(seq 1 30); do curl -sf -o /dev/null http://localhost:3000/ && break; sleep 1; done
+          for path in / /grupos /canais /categorias /sobre /contato /robots.txt /sitemap.xml /og.png; do
+            curl -sf -o /dev/null -w "%{http_code} $path\n" "http://localhost:3000$path"
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/nao-existe)" = 404
+          curl -sI http://localhost:3000/ | grep -i "x-robots-tag: noindex"
+          curl -s http://localhost:3000/robots.txt | grep "Disallow: /"
+          curl -s http://localhost:3000/ | grep -o '<link rel="canonical" href="https://megagrupos.com[^>]*>'
