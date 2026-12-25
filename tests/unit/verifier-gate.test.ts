@@ -4,7 +4,7 @@ import {
   createSlotGate,
   DATABASE_POOL_OPTIONS,
   DeadlineExceededError,
-  FAILURE_POOL_OPTIONS,
+  RESERVATION,
   RESTRICTED_ROUTES,
   runAsRequest,
   VERIFIER_LIMITS,
@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 describe("the T2 values", () => {
-  it("are the approved ones", () => {
+  it("keeps the approved T2 limits and adds the experimental ones of the fixed-time answer", () => {
     expect(VERIFIER_LIMITS).toEqual({
       maxBodyBytes: 65_536,
       maxConnections: 64,
@@ -30,26 +30,26 @@ describe("the T2 values", () => {
       maxQueueWaitMs: 2_000,
       commandDeadlineMs: 8_000,
       responseCeilingMs: 9_000,
+      totpResponseMs: 4_000,
+      maxPendingTotpResponses: 16,
     });
-    expect(DATABASE_POOL_OPTIONS).toMatchObject({
-      max: 5,
-      connectionTimeoutMillis: 3_000,
-      statement_timeout: 5_000,
-      query_timeout: 7_000,
-    });
+    expect(RESERVATION).toEqual({ latestStartMs: 1_000, ttlMs: 3_000, horizonMs: 3_500 });
   });
 
-  it("leaves the reserved connection without acquisition or execution limits, one connection only", () => {
-    expect(FAILURE_POOL_OPTIONS).toEqual({
-      max: 1,
+  it("bounds every wait of the only pool, on the client and in the database", () => {
+    expect(DATABASE_POOL_OPTIONS).toEqual({
+      max: 5,
+      connectionTimeoutMillis: 1_000,
+      statement_timeout: 2_000,
+      lock_timeout: 1_000,
       idle_in_transaction_session_timeout: 5_000,
-      idleTimeoutMillis: 0,
+      query_timeout: 3_000,
       keepAlive: true,
-      keepAliveInitialDelayMillis: 10_000,
-      options: "-c statement_timeout=0 -c lock_timeout=0",
+      options: "-c default_transaction_isolation=read\\ committed",
     });
+    // The client gives up only after the server has already cancelled.
     expect(DATABASE_POOL_OPTIONS.query_timeout).toBeGreaterThan(
-      DATABASE_POOL_OPTIONS.statement_timeout!,
+      DATABASE_POOL_OPTIONS.statement_timeout,
     );
   });
 

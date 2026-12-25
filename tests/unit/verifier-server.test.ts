@@ -7,6 +7,7 @@ import { sealSecret } from "../../src/auth/secret-box.ts";
 import { stepAt, totpCodeAt } from "../../src/auth/totp.ts";
 import { createVerifierClient } from "../../src/auth/verifier-client.ts";
 import {
+  markReserved,
   createGatedDatabase,
   type GatedPool,
   type VerifierLimits,
@@ -405,93 +406,154 @@ describe("failures that count towards the lockout", () => {
     )!;
   };
 
-  function harness(logWrite: () => Promise<void>, clock: () => number = () => 0) {
+  function harness(
+    options: { begin?: () => Promise<void>; finish?: () => Promise<void> } = {},
+    clock: () => number = () => 0,
+  ) {
     const main = scriptedPool(async (sql) => {
-      if (sql.includes("find_user"))
-        return [{ out_id: "7", out_state: "active", out_locked: false }];
-      if (sql.includes("user_totp")) return [{ out_secret_enc: sealed, out_last_step: "0" }];
-      if (sql.includes("accept_totp")) return [{ out_status: "ok" }];
+      if (sql.includes("begin_secret_login")) {
+        await options.begin?.();
+        return [{ out_status: "ok", out_attempt: "1", out_secret_enc: sealed, out_last_step: "0" }];
+      }
+      if (sql.includes("finish_totp_login")) {
+        await options.finish?.();
+        return [{ out_status: "rejected_code" }];
+      }
       return [];
     });
-    const log = scriptedPool(async () => {
-      await logWrite();
-      return [];
-    });
-    const failures: string[] = [];
     const service = createAuthVerifier({
       pool: createGatedDatabase(main.pool, { deadlineMs: 8_000, now: clock }),
-      failureLog: createGatedDatabase(log.pool, { deadlineMs: null, now: clock }),
-      onLogFailure: (kind, code) => failures.push(`${kind} ${code}`),
       rpId: "localhost",
       rpName: "test",
       origins: ["http://localhost:3000"],
       totpKey,
       issuer: "test",
     });
-    return { main, log, service, failures };
+    return { main, service };
   }
   const attempt = () => ({ email: "a@example.test", code: wrongCode() });
+  const names = (sent: string[]) => sent.map((sql) => /auth_verifier_(\w+)/.exec(sql)![1]);
+  const quick = { totpResponseMs: 200 };
+  const failWith = (code: string) => () =>
+    Promise.reject(Object.assign(new Error("secret detail"), { code }));
 
-  it("writes them on the reserved connection and answers an ordinary rejection", async () => {
-    const h = harness(async () => undefined);
-    const { client } = await start(h.service);
+  it("reserves before comparing and answers an ordinary rejection", async () => {
+    const h = harness();
+    const { client } = await start(h.service, quick);
     expect((await client.call("/totp/login", attempt())).status).toBe(401);
-    expect(h.log.sent).toHaveLength(1);
-    expect(h.main.sent.some((sql) => sql.includes("log_rejection"))).toBe(false);
+    expect(names(h.main.sent)).toEqual(["begin_secret_login", "finish_totp_login"]);
   });
 
-  it("writes them even after the command deadline", async () => {
+  it("stays counted when the deadline passes after the reservation", async () => {
     let time = 0;
-    const h = harness(
-      async () => undefined,
-      () => time,
-    );
-    const find = h.main.pool.connect.bind(h.main.pool);
-    h.main.pool.connect = async () => {
-      const client = await find();
-      const query = client.query.bind(client);
-      client.query = async (sql, values) => {
-        const result = await query(sql, values);
-        if (sql.includes("user_totp")) time = 8_500;
-        return result;
-      };
-      return client;
-    };
-    const { client } = await start(h.service, {}, () => time);
-    // 504, not 401: a late right code (never sent) must look the same.
-    expect((await client.call("/totp/login", attempt())).status).toBe(504);
-    expect(h.log.sent).toHaveLength(1);
+    const h = harness({ begin: async () => void (time = 8_500) }, () => time);
+    const { client } = await start(h.service, quick, () => time);
+    expect((await client.call("/totp/login", attempt())).status).toBe(401);
+    expect(names(h.main.sent)).toEqual(["begin_secret_login"]); // reserved; nothing decided
   });
 
-  it("never answers 401 or 200 for a wrong code when the write fails, and reports it", async () => {
-    const h = harness(async () => {
-      throw Object.assign(new Error("disk full"), { code: "53100" });
-    });
-    const { client, reports } = await start(h.service);
-    const reply = await client.call("/totp/login", attempt());
-    expect(reply.status).toBe(500);
-    expect(reply.body).toEqual({ ok: false });
-    expect(h.failures).toEqual(["totp_rejected 53100"]);
-    expect(reports).toEqual(["request failed route=/totp/login code=FailureNotRecordedError"]);
-  });
-
-  // KNOWN GAP, not accepted: nothing remembers a failure that could not be written, so the next
-  // attempt is evaluated again. Closing it belongs to T6 / D47; this test must change with it.
-  it("documents that an unrecorded failure does not stop the next attempt", async () => {
-    const h = harness(() => Promise.reject(new Error("read only")));
-    const { client } = await start(h.service);
+  it("never compares a code whose reservation failed, however often it is retried", async () => {
+    const h = harness({ begin: failWith("25006") });
+    const { client, reports } = await start(h.service, quick);
     for (let index = 0; index < 7; index += 1) {
-      expect((await client.call("/totp/login", attempt())).status).toBe(500);
+      const reply = await client.call("/totp/login", attempt());
+      expect([reply.status, reply.body]).toEqual([503, { ok: false }]);
     }
-    expect(h.main.sent.filter((sql) => sql.includes("user_totp"))).toHaveLength(7);
+    expect(names(h.main.sent)).toEqual(Array(7).fill("begin_secret_login"));
+    expect(reports[0]).toBe("request failed route=/totp/login code=25006");
+    expect(reports.join()).not.toContain("secret detail");
+  });
+
+  it("answers 401, never 200 or 500, when the decision fails, and reports it", async () => {
+    const h = harness({ finish: failWith("53100") });
+    const { client, reports } = await start(h.service, quick);
+    const reply = await client.call("/totp/login", attempt());
+    expect([reply.status, reply.body]).toEqual([401, { ok: false }]);
+    expect(reports).toEqual(["request failed route=/totp/login code=53100"]);
   });
 
   it("evaluates nothing and issues nothing when the database is unreachable", async () => {
-    const h = harness(async () => undefined);
+    const h = harness();
     h.main.state.reachable = false;
-    const { client } = await start(h.service);
+    const { client } = await start(h.service, quick);
     expect((await client.call("/totp/login", attempt())).status).toBe(503);
     expect(h.main.sent).toEqual([]);
-    expect(h.log.sent).toEqual([]);
+  });
+
+  it("reserves nothing when the request is already too old", async () => {
+    let time = 0;
+    const h = harness({}, () => time);
+    const connect = h.main.pool.connect.bind(h.main.pool);
+    const service = {
+      loginWithTotp: (email: unknown, code: unknown) => {
+        time = 1_001;
+        return h.service.loginWithTotp(email, code);
+      },
+    } as unknown as AuthVerifier;
+    h.main.pool.connect = connect;
+    const { client } = await start(service, quick, () => time);
+    expect((await client.call("/totp/login", attempt())).status).toBe(503);
+    expect(h.main.sent).toEqual([]);
+  });
+});
+
+describe("the fixed-time answer of /totp/login", () => {
+  const call = async (client: Awaited<ReturnType<typeof start>>["client"]) => {
+    const startedAt = performance.now();
+    const reply = await client.call("/totp/login", {});
+    return { ...reply, ms: performance.now() - startedAt };
+  };
+  const loginService = (work: () => Promise<unknown>) =>
+    ({
+      loginWithTotp: () => {
+        markReserved();
+        return work();
+      },
+    }) as unknown as AuthVerifier;
+
+  it.each([
+    ["a success", () => Promise.resolve({ ok: true, token: "t" }), 200],
+    ["a rejection", () => Promise.resolve({ ok: false }), 401],
+    ["an error", () => Promise.reject(new Error("x")), 401],
+  ])("holds %s until the fixed instant", async (_label, work, status) => {
+    const { client } = await start(loginService(work), { totpResponseMs: 300 });
+    const reply = await call(client);
+    expect(reply.status).toBe(status);
+    expect(reply.ms).toBeGreaterThanOrEqual(295);
+  });
+
+  it("never delivers a token that arrives after the answer left", async () => {
+    let finish = () => {};
+    const late = new Promise<unknown>(
+      (resolve) => (finish = () => resolve({ ok: true, token: "late" })),
+    );
+    const { client, server } = await start(
+      loginService(() => late),
+      { totpResponseMs: 100 },
+    );
+    const reply = await call(client);
+    expect([reply.status, reply.body]).toEqual([401, { ok: false }]);
+    expect(server.pendingRequests()).toBe(1); // the slot is kept until the work ends
+    finish();
+    await until(() => server.pendingRequests() === 0);
+  });
+
+  it("refuses, before any work, more pending answers than the cap", async () => {
+    let calls = 0;
+    const service = loginService(() => {
+      calls += 1;
+      return Promise.resolve({ ok: false });
+    });
+    const { client, server } = await start(service, {
+      totpResponseMs: 400,
+      maxPendingTotpResponses: 2,
+    });
+    const first = [call(client), call(client)];
+    await until(() => calls === 2);
+    expect(server.pendingRequests()).toBe(2); // answers still waiting count for the shutdown
+    expect((await call(client)).status).toBe(503);
+    expect(calls).toBe(2);
+    expect((await Promise.all(first)).map((reply) => reply.status)).toEqual([401, 401]);
+    expect((await call(client)).status).toBe(401); // the places are given back
   });
 });

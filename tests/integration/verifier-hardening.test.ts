@@ -10,7 +10,6 @@ import { createVerifierClient } from "../../src/auth/verifier-client.ts";
 import {
   createGatedDatabase,
   DATABASE_POOL_OPTIONS,
-  FAILURE_POOL_OPTIONS,
   VERIFIER_LIMITS,
   type VerifierPoolOptions,
 } from "../../src/auth-verifier/gate.ts";
@@ -42,39 +41,48 @@ afterAll(async () => {
   await disposable.drop();
 });
 
-type Overrides = Partial<VerifierPoolOptions>;
-function verifierPool(base: VerifierPoolOptions, overrides: Overrides = {}) {
-  const config: Partial<VerifierPoolOptions> = { ...base, ...overrides };
-  // A test that bounds the reserved connection must not also send "statement_timeout=0".
-  if (overrides.statement_timeout !== undefined) delete config.options;
+function mainPool(overrides: Partial<VerifierPoolOptions> = {}) {
+  const config = { ...DATABASE_POOL_OPTIONS, ...overrides };
   const pool = new Pool({ connectionString: login.url, ...config });
   pool.on("error", () => undefined);
   pools.push(pool);
   return pool;
 }
-const mainPool = (overrides: Overrides = {}) => verifierPool(DATABASE_POOL_OPTIONS, overrides);
-const failurePool = (overrides: Overrides = {}) => verifierPool(FAILURE_POOL_OPTIONS, overrides);
 
 async function invited() {
   const email = `t2-${Date.now().toString(36)}-${seq++}@example.test`;
   const { userId } = await createInvitedUser(disposable.pool, { email, displayName: "Teste" });
   return { email, userId };
 }
-const failures = async (userId: number) =>
-  Number(
-    (
-      await disposable.pool.query(
-        "SELECT count(*) AS n FROM auth_events WHERE user_id = $1 AND kind = 'totp_rejected'",
-        [userId],
-      )
-    ).rows[0].n,
-  );
+const attempts = async (userId: number) =>
+  (
+    await disposable.pool.query(
+      "SELECT outcome FROM auth_attempts WHERE user_id = $1 ORDER BY id",
+      [userId],
+    )
+  ).rows.map((row) => row.outcome as string);
 
-const LOG = "SELECT auth_verifier_log_rejection('totp_rejected', $1, 'code')";
-const writer = (pool: Pool) => createGatedDatabase(pool, { deadlineMs: null });
+const RESERVE = "SELECT * FROM auth_verifier_begin_secret_login($1, 'totp_login', 3000)";
+const DECIDE = "SELECT * FROM auth_verifier_finish_totp_login($1, NULL, $2)";
+const database = (pool: Pool) => createGatedDatabase(pool, { deadlineMs: null });
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Holds FOR UPDATE on the user row, which the foreign key of auth_events has to wait for. */
+/** An active account with a confirmed TOTP factor. */
+async function enrolled() {
+  const person = await invited();
+  const secret = randomBytes(20);
+  await disposable.pool.query(
+    "UPDATE users SET state = 'active', activated_at = now() WHERE id = $1",
+    [person.userId],
+  );
+  await disposable.pool.query(
+    "INSERT INTO totp_factors (user_id, secret_enc, confirmed_at) VALUES ($1, $2, now())",
+    [person.userId, sealSecret(totpKey, secret)],
+  );
+  return { ...person, secret };
+}
+
+/** Holds FOR UPDATE on the user row. */
 async function lockUser(userId: number) {
   const client = await disposable.pool.connect();
   await client.query("BEGIN");
@@ -85,61 +93,50 @@ async function lockUser(userId: number) {
   };
 }
 
-describe("the verifier's database pools", () => {
-  it("records a failure while the normal pool is saturated", async (context) => {
+describe("the verifier's database pool", () => {
+  it("evaluates nothing when it is saturated: no reservation, no comparison", async (context) => {
     if (!enabled) return context.skip();
-    const { userId } = await invited();
-    const main = mainPool();
-    const busy = Array.from({ length: 5 }, () => main.query("SELECT pg_sleep(2)"));
+    const { email, userId } = await enrolled();
+    const pool = mainPool();
+    const busy = Array.from({ length: 5 }, () => pool.query("SELECT pg_sleep(1.5)"));
     await sleep(300);
-    await writer(failurePool()).query(LOG, [userId]);
-    expect(await failures(userId)).toBe(1);
+    await expect(database(pool).query(RESERVE, [email])).rejects.toThrow(/timeout/);
+    expect(await attempts(userId)).toEqual([]);
     await Promise.all(busy);
   });
 
-  it("waits for a locked user row longer than the normal statement timeout", async (context) => {
+  it("reserves under a locked user row; the decision gives up and the guess stays counted", async (context) => {
     if (!enabled) return context.skip();
-    const { userId } = await invited();
+    const { email, userId } = await enrolled();
+    const db = database(mainPool());
     const unlock = await lockUser(userId);
-    const write = writer(failurePool()).query(LOG, [userId]);
-    await sleep(DATABASE_POOL_OPTIONS.statement_timeout! + 1_000);
-    expect(await failures(userId)).toBe(0);
+    const { rows } = await db.query(RESERVE, [email]);
+    await expect(db.query(DECIDE, [rows[0].out_attempt, randomBytes(32)])).rejects.toMatchObject({
+      code: "55P03", // lock_timeout
+    });
     await unlock();
-    await write;
-    expect(await failures(userId)).toBe(1);
-  }, 30_000);
-
-  // Production has no bound here; this shows what a bound would do (the reason it was removed).
-  it("with a bound set, gives up, records nothing and keeps working", async (context) => {
-    if (!enabled) return context.skip();
-    const { userId } = await invited();
-    const pool = failurePool({ statement_timeout: 500, query_timeout: 2_000 });
-    const unlock = await lockUser(userId);
-    await expect(writer(pool).query(LOG, [userId])).rejects.toMatchObject({ code: "57014" });
-    await unlock();
-    expect(await failures(userId)).toBe(0);
-    await writer(pool).query(LOG, [userId]);
-    expect(await failures(userId)).toBe(1);
-    expect(pool.totalCount).toBeLessThanOrEqual(1);
+    expect(await attempts(userId)).toEqual(["pending"]);
+    expect((await db.query("SELECT 1 AS one")).rows).toEqual([{ one: 1 }]);
   });
 
-  it("survives a connection terminated in the middle of a write and frees it", async (context) => {
+  it("survives a connection terminated in the middle of a decision and keeps the count", async (context) => {
     if (!enabled) return context.skip();
-    const { userId } = await invited();
-    const pool = failurePool();
+    const { email, userId } = await enrolled();
+    const db = database(mainPool());
+    const { rows } = await db.query(RESERVE, [email]);
     const unlock = await lockUser(userId);
-    const write = writer(pool).query(LOG, [userId]);
-    const rejected = expect(write).rejects.toThrow();
-    await sleep(500);
+    const rejected = expect(
+      db.query(DECIDE, [rows[0].out_attempt, randomBytes(32)]),
+    ).rejects.toThrow();
+    await sleep(300);
     await disposable.pool.query(
       "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = $1 AND wait_event_type = 'Lock'",
       [login.name],
     );
     await rejected;
     await unlock();
-    expect(await failures(userId)).toBe(0);
-    await writer(pool).query(LOG, [userId]);
-    expect(await failures(userId)).toBe(1);
+    expect(await attempts(userId)).toEqual(["pending"]);
+    expect((await db.query("SELECT 1 AS one")).rows).toEqual([{ one: 1 }]);
   });
 
   it("bounds a slow command and the wait for a saturated pool", async (context) => {
@@ -163,22 +160,12 @@ describe("the verifier's database pools", () => {
 });
 
 describe("parallel TOTP guesses on the real database", () => {
-  it("evaluates at most six codes before the lockout", async (context) => {
+  it("evaluates exactly five codes before the lockout", async (context) => {
     if (!enabled) return context.skip();
-    const { email, userId } = await invited();
-    const secret = randomBytes(20);
-    await disposable.pool.query(
-      "UPDATE users SET state = 'active', activated_at = now() WHERE id = $1",
-      [userId],
-    );
-    await disposable.pool.query(
-      "INSERT INTO totp_factors (user_id, secret_enc, confirmed_at) VALUES ($1, $2, now())",
-      [userId, sealSecret(totpKey, secret)],
-    );
+    const { email, userId, secret } = await enrolled();
     const channelSecret = randomBytes(32);
     const service = createAuthVerifier({
       pool: createGatedDatabase(mainPool(), { deadlineMs: VERIFIER_LIMITS.commandDeadlineMs }),
-      failureLog: writer(failurePool()),
       rpId: "localhost",
       rpName: "test",
       origins: ["http://localhost:3000"],
@@ -190,7 +177,12 @@ describe("parallel TOTP guesses on the real database", () => {
     const server = createVerifierServer({
       service,
       channelSecret,
-      limits: { maxQueued: 100, maxRestrictedQueued: 100, maxQueueWaitMs: 20_000 },
+      limits: {
+        maxQueued: 100,
+        maxRestrictedQueued: 100,
+        maxQueueWaitMs: 20_000,
+        maxPendingTotpResponses: 100,
+      },
     });
     await new Promise<void>((resolve) => server.listen({ host: "127.0.0.1", port: 0 }, resolve));
     try {
@@ -209,9 +201,8 @@ describe("parallel TOTP guesses on the real database", () => {
         Array.from({ length: 25 }, () => client.call("/totp/login", { email, code: wrong })),
       );
       expect(replies.map((reply) => reply.status)).toEqual(Array(25).fill(401));
-      const evaluated = await failures(userId); // one event per code actually compared
-      expect(evaluated).toBeGreaterThanOrEqual(5);
-      expect(evaluated).toBeLessThanOrEqual(6);
+      // Five reservations, each decided once; the other twenty never got a secret to compare.
+      expect(await attempts(userId)).toEqual(Array(5).fill("rejected"));
       const right = await client.call("/totp/login", {
         email,
         code: totpCodeAt(secret, stepAt(Date.now())),

@@ -24,6 +24,10 @@ export interface VerifierLimits {
   commandDeadlineMs: number;
   /** The caller gets an answer by then, even if the work has not ended. */
   responseCeilingMs: number;
+  /** /totp/login answers 200 or 401 at exactly this long after the request arrived. */
+  totpResponseMs: number;
+  /** /totp/login requests admitted and not yet answered; more are refused before any reservation. */
+  maxPendingTotpResponses: number;
 }
 
 export const VERIFIER_LIMITS: Readonly<VerifierLimits> = Object.freeze({
@@ -39,6 +43,18 @@ export const VERIFIER_LIMITS: Readonly<VerifierLimits> = Object.freeze({
   maxQueueWaitMs: 2_000,
   commandDeadlineMs: 8_000,
   responseCeilingMs: 9_000,
+  totpResponseMs: 4_000,
+  maxPendingTotpResponses: 16,
+});
+
+/** The time budget of a reserved guess (docs/STAGE-5-S5-TOTP-ARCHITECTURE-PROPOSAL.md, 3.3). */
+export const RESERVATION = Object.freeze({
+  /** No reservation is made when more than this has passed since the request arrived. */
+  latestStartMs: 1_000,
+  /** The database refuses the decision this long after the reservation... */
+  ttlMs: 3_000,
+  /** ...and never later than this after the request arrived. */
+  horizonMs: 3_500,
 });
 
 /**
@@ -55,41 +71,29 @@ export const RESTRICTED_ROUTES: ReadonlySet<string> = new Set([
 
 export interface VerifierPoolOptions {
   max: number;
-  connectionTimeoutMillis?: number;
-  statement_timeout?: number;
+  connectionTimeoutMillis: number;
+  statement_timeout: number;
+  lock_timeout: number;
   idle_in_transaction_session_timeout: number;
-  query_timeout?: number;
-  idleTimeoutMillis?: number;
-  keepAlive?: boolean;
-  keepAliveInitialDelayMillis?: number;
+  query_timeout: number;
+  keepAlive: boolean;
   /** PostgreSQL startup options. */
-  options?: string;
+  options: string;
 }
 
-/** The normal pool of the verifier. query_timeout only abandons the wait; it cancels nothing. */
+/**
+ * The verifier's only pool. Every wait is bounded on the client AND in the database. query_timeout
+ * only abandons the wait (the connection is then destroyed); the server bounds are what cancel.
+ */
 export const DATABASE_POOL_OPTIONS: Readonly<VerifierPoolOptions> = Object.freeze({
   max: 5,
-  connectionTimeoutMillis: 3_000,
-  statement_timeout: 5_000,
+  connectionTimeoutMillis: 1_000,
+  statement_timeout: 2_000,
+  lock_timeout: 1_000,
   idle_in_transaction_session_timeout: 5_000,
-  query_timeout: 7_000,
-});
-
-/**
- * The reserved connection for the statements that end a TOTP login. It has NO limit on acquisition or
- * execution, on purpose: a bounded wait cancelled the write of a failure under a locked user row, and
- * the guess was never counted (an exception authorised for T2 only, not a final solution). What
- * bounds it: one connection, at most two waiting statements (the restricted slots) and TCP keepalive
- * for a dead peer. A statement stuck here keeps its slot until it ends or the process stops.
- */
-export const FAILURE_POOL_OPTIONS: Readonly<VerifierPoolOptions> = Object.freeze({
-  max: 1,
-  idle_in_transaction_session_timeout: 5_000,
-  idleTimeoutMillis: 0,
+  query_timeout: 3_000,
   keepAlive: true,
-  keepAliveInitialDelayMillis: 10_000,
-  // Overrides any default set on the server, the database or the role.
-  options: "-c statement_timeout=0 -c lock_timeout=0",
+  options: "-c default_transaction_isolation=read\\ committed",
 });
 
 export interface SlotGate {
@@ -164,6 +168,10 @@ export interface RequestContext {
   startedAt: number;
   /** Commands handed to the database. Above zero, the outcome of a failure is unknown. */
   sent: number;
+  /** The server's monotonic clock. */
+  now?: () => number;
+  /** The guess is past its reservation: from here on, no failure may look different from another. */
+  reserved?: boolean;
 }
 
 const requests = new AsyncLocalStorage<RequestContext>();
@@ -174,6 +182,22 @@ export function runAsRequest<T>(context: RequestContext, work: () => Promise<T>)
 
 export class DeadlineExceededError extends Error {
   override readonly name = "DeadlineExceededError";
+}
+
+/** The database time a reservation may ask for now; refused (nothing sent) when it is too late. */
+export function reservationTtlMs(): number {
+  const request = requests.getStore();
+  if (!request) return RESERVATION.ttlMs;
+  const elapsed = (request.now?.() ?? performance.now()) - request.startedAt;
+  if (elapsed > RESERVATION.latestStartMs) {
+    throw new DeadlineExceededError("too late to reserve an attempt");
+  }
+  return Math.max(1, Math.floor(Math.min(RESERVATION.ttlMs, RESERVATION.horizonMs - elapsed)));
+}
+
+export function markReserved(): void {
+  const request = requests.getStore();
+  if (request) request.reserved = true;
 }
 
 export interface GatedClient {
