@@ -30,6 +30,11 @@ export function CategoryGrid({
                 {category.name}
               </Link>
             </Heading>
+            {category.total > 0 && (
+              <p className="text-brand-700 mt-0.5 text-xs font-semibold">
+                {category.total === 1 ? "1 comunidade" : `${category.total} comunidades`}
+              </p>
+            )}
             <p className="text-muted mt-1 line-clamp-2 hidden text-xs leading-relaxed sm:[display:-webkit-box]">
               {category.description}
             </p>
