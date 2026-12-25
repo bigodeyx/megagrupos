@@ -74,6 +74,11 @@
       "slug": "saude-e-bem-estar",
       "name": "Saúde e bem-estar",
       "description": "Hábitos, exercícios e qualidade de vida."
+    },
+    {
+      "slug": "religiao",
+      "name": "Religião",
+      "description": "Fé, estudos e comunidades religiosas."
     }
   ],
   "communities": []
