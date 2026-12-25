@@ -145,6 +145,13 @@ describe("bulk import", () => {
     }
   });
 
+  it("blocks the sale of personal data and holds doubtful software", () => {
+    for (const title of ["Puxadas grátis", "Consulta de placas", "Consulta CPF", "Proibidinhos"]) {
+      expect(screen("canal_teste", title).blocked, title).not.toEqual([]);
+    }
+    expect(screen("canal_teste", "Os melhores APK").review).not.toEqual([]);
+  });
+
   it("reads the public preview of Telegram", () => {
     const page = (extra: string) =>
       `<div class="tgme_page_title" dir="auto">\n <span dir="auto">A &amp; B</span>\n</div><div class="tgme_page_extra">${extra}</div>`;

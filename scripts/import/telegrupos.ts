@@ -215,8 +215,8 @@ export async function importExport(options: {
       hold("não se sabe se é grupo ou canal");
       continue;
     }
-    if (!title || title.length > 120 || hasContactData(title)) {
-      hold("nome vazio, longo demais ou com dados de contato");
+    if (!title || title.length > 120 || hasContactData(title) || /https?:|t\.me\//i.test(title)) {
+      hold("nome vazio, longo demais, com endereço ou dados de contato");
       continue;
     }
     const categories =
