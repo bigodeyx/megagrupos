@@ -738,7 +738,12 @@ describe("the internal channel", () => {
         404,
       );
     }
-    expect((await client.call("/login/begin", { pad: "x".repeat(70_000) })).status).toBe(413);
+    // The body is refused without being read, so the caller may see the connection close first.
+    const tooLarge = await client.call("/login/begin", { pad: "x".repeat(70_000) }).then(
+      (reply) => reply.status,
+      (error: NodeJS.ErrnoException) => error.code,
+    );
+    expect([413, "ECONNRESET", "EPIPE"]).toContain(tooLarge);
     const after = await one("SELECT count(*)::int AS n FROM webauthn_challenges");
     expect(after.n - before.n).toBe(1); // only the one genuine, first replay-protected request did work
   });

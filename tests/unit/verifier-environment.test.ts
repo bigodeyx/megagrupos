@@ -154,7 +154,8 @@ describe("assertDistinctSecrets", () => {
   });
 });
 
-describe("the verifier process environment", () => {
+// Every case starts a real Node process, which can take several seconds on a busy machine.
+describe("the verifier process environment", { timeout: 30_000 }, () => {
   it.each(FORBIDDEN)("refuses to start with %s set, naming it and no value", (name) => {
     const env = { ...legitimate(), [name]: MARKER };
     const { status, output } = run(env);

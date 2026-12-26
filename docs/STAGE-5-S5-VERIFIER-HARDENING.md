@@ -1,6 +1,6 @@
 # S5: plano de endurecimento do verificador de autenticação
 
-**Estado: proposta, pendente de aprovação.** Este documento não altera nenhum critério vigente e não autoriza código, migration, dependência, credencial, deploy ou a S5.1. As decisões D44 a D51 estão **pendentes** (seção 9). Os critérios da seção 13.4 de `docs/STAGE-5-S5-PROPOSAL.md` continuam em vigor; as emendas propostas estão na seção 13.5 daquele documento.
+**Estado: T1 integrado; T2 implementado e em auditoria; o restante é proposta.** Este documento não altera nenhum critério vigente e não autoriza, por si, código, migration, dependência, credencial, deploy ou a S5.1. A D46 está **aprovada apenas nos valores do T2**; o restante dela e D44, D45 e D47 a D51 estão **pendentes** (seção 9). Os critérios da seção 13.4 de `docs/STAGE-5-S5-PROPOSAL.md` continuam em vigor; as emendas propostas estão na seção 13.5 daquele documento.
 
 Base analisada: `main` em `0ed6e6723a17610939213a31b79f1b6a021d9cc2`.
 
@@ -35,17 +35,56 @@ Uma única instância, sem Redis e sem dependência nova; rotação do segredo d
 
 ### 3.1 Requisições, corpo e conexões
 
-- **Política única: `Content-Length` obrigatório e `Transfer-Encoding` recusado.** O cliente do repositório já envia `content-length` (`src/auth/verifier-client.ts`). Ordem de avaliação: `Transfer-Encoding` presente ⇒ 400; `Content-Length` ausente ⇒ 411; inválido ⇒ 400; acima de 65.536 ⇒ 413, sem drenar, com `Connection: close`. O comportamento do Node para os dois cabeçalhos juntos é **[V]** (T2).
-- Corpo menor ou maior que o declarado, aborto, `close` ou `error` encerram a requisição como falha e liberam os recursos.
-- Conexões: `maxConnections` (64), `maxRequestsPerSocket`, `keepAliveTimeout` curto, `requestTimeout` e `headersTimeout`. Acima de `maxConnections` o Node destrói o socket **sem resposta HTTP**; o painel trata o erro de transporte como falha fechada. Nenhum 503 é prometido nesse caso. O 503 só existe para requisição HTTP já recebida.
-- Concorrência: 8 execuções simultâneas e fila de 32, com espera máxima de 2 s. A classe S (3.6) usa no máximo 2 execuções e 4 posições da fila.
-- Banco: `connectionTimeoutMillis` de 5 s, `statement_timeout` de 5 s, `idle_in_transaction_session_timeout` e **prazo absoluto por requisição** (proposto: 15 s), depois do qual nenhum novo comando é enviado.
+- **Política única: `Content-Length` obrigatório e `Transfer-Encoding` recusado.** Ordem: `Transfer-Encoding` presente ⇒ 400; `Content-Length` ausente ⇒ 411; inválido ⇒ 400; acima de 65.536 ⇒ 413, sem ler o corpo. Os dois cabeçalhos juntos, ou dois `Content-Length`, são recusados com 400 pelo próprio Node. Em TCP, um corpo muito grande pode ver o fechamento da conexão em vez do 413.
+- Corpo incompleto, aborto, `close` ou `error` encerram a requisição sem trabalho no banco.
+- Conexões: `maxConnections` 64; **uma requisição por conexão** (`Connection: close`); cabeçalhos 3 s, requisição 5 s, verificados a cada 1 s (sem isso o Node só os aplica a cada 30 s). Acima de 64 o Node destrói o socket **sem resposta HTTP**.
+- Concorrência: 8 execuções e fila de 32, espera máxima de 2 s, somente depois de validada a assinatura. `/totp/login`, `/recovery-code/login`, `/invitation/redeem` e `/totp/confirm` dividem **2 execuções e 4 posições da fila**. A vaga só é liberada quando o trabalho termina, mesmo que a resposta já tenha sido enviada.
+- Prazo, por relógio monotônico, contado da chegada dos cabeçalhos: nenhum comando é enviado a partir de **8 s** (conferido depois de obtida a conexão); resposta até **9 s**. O cliente desiste em cerca de 10 s.
+- Pool normal: 5 conexões; aquisição 3 s, `statement_timeout` 5 s, transação ociosa 5 s, `query_timeout` 7 s.
+- Conexão reservada (1), para as duas instruções que encerram um login por TOTP: gravar `totp_rejected` e `accept_totp`. **Sem limite de aquisição, de comando ou de leitura** (`statement_timeout` e `lock_timeout` forçados a 0), com *keepalive* TCP. A exceção autorizada para o T2 cobre **somente o registro da falha**. A retirada dos limites de aquisição (3 s), execução (5 s) e resposta (7 s) do `accept_totp`, consequência de usar a mesma conexão, está **pendente de aprovação específica** do proprietário. O prazo de 8 s para envio continua obrigatório, inclusive depois de obtida a conexão. Não é solução definitiva nem aprovação da D47. A gravação da falha é a única escrita permitida depois do prazo; o aceite não é enviado a partir de 8 s. As duas esperam do mesmo modo, para a resposta não revelar se o código estava certo.
+- Desligamento: o primeiro sinal para de aceitar conexões, **espera** as requisições pendentes (avisando que o resultado ainda não é conhecido) e só então fecha os pools; o segundo sinal força a saída com código 1.
+- Nenhum tempo limite é cancelamento garantido: `query_timeout` só abandona a espera, e o comando pode ser gravado depois da resposta.
+
+#### 3.1.1 Respostas e resultado desconhecido (T2)
+
+| Resposta | Significado | Quem chama |
+|---|---|---|
+| 503 | **nenhum** comando foi enviado ao banco | pode repetir |
+| 500 ou 504 | ao menos um comando foi enviado: **resultado desconhecido** (504: prazo) | **não repete automaticamente** |
+
+Perda de resposta do transporte também é resultado desconhecido. O cliente do repositório não repete nada.
+
+| Rota | O que pode ter sido gravado | Recuperação |
+|---|---|---|
+| `login/begin`, `register/begin`, `reauth/begin` | desafio | expira em 2 min; pode recomeçar |
+| `login/finish` | desafio gasto, contador, sessão; ou rejeição, ou passkey bloqueada | recomeçar o login; a sessão sem dono expira |
+| `register/finish` | passkey criada e talvez conta ativada | antes de repetir, verificar; a repetição pode falhar como duplicada (não há consulta antes da S5.2) |
+| `reauth/finish` | sessão marcada como reautenticada | janela de 10 min aberta; encerrar a sessão se houver dúvida |
+| `invitation/redeem` | convite gasto e sessão perdida | **sem função de reemissão** para usuário `invited`; resolver antes de convidar pessoas reais |
+| `totp/begin` | fator anterior revogado, inclusive confirmado, e novo criado | refazer o cadastro com sessão válida e reautenticada |
+| `totp/confirm` | fator confirmado, ou falha contada | a repetição é recusada se já confirmado |
+| `totp/login` | código gasto e sessão, ou falha contada; sob bloqueio, **depois** do 504 | esperar o próximo código; repetir o mesmo conta como falha; a sessão sem dono expira em 15 min |
+| `recovery-code/login` | código gasto e sessão, ou falha contada | usar outro código; repetir o mesmo conta como falha |
+| `recovery-codes/replace` | antigos revogados e 10 novos criados | refazer a troca com sessão reautenticada e guardar os novos |
+
+#### 3.1.2 Limites do que o T2 garante
+
+- **Recusa tardia no login TOTP:** depois de 8 s, uma recusa responde 504 e não 401. Sem isso, um bloqueio solto entre 8 e 9 s fazia o código errado responder 401 e o certo (não enviado) 504, o que revelava o código certo. O 200 continua para um aceite enviado a tempo.
+- **Hora do evento:** a falha gravada depois de um bloqueio leva a hora do **envio** (`now()` da transação). Se o bloqueio passar de 15 minutos, ela já nasce fora da janela e não conta para o bloqueio de login.
+- **Indisponibilidade de gravação** (disco cheio, somente leitura, conexão perdida, conexões esgotadas): a resposta é 500, o erro é registrado só com tipo e código e **a tentativa não é contada**; a seguinte é avaliada. **Risco aberto**, a fechar no T6/D47. Se só o registro falhar e a criação de sessão funcionar, um palpite certo entra.
+- **Espera indefinida:** uma linha de usuário bloqueada sem fim mantém a conexão reservada e as 2 vagas presas. Todas as rotas restritas, para qualquer usuário, respondem 503 até o bloqueio acabar ou o processo parar. Uma conexão de rede morta depende do *keepalive* do sistema operacional (**[N]**, não testado).
+- **Reinício com operação pendente:** a instrução já enviada ao banco pode ser gravada mesmo com o processo morto; a que ainda esperava a conexão é **perdida**.
+- **Resultado ambíguo:** o código certo enviado antes dos 8 s pode gerar uma sessão depois do 504. O *token* é descartado e ninguém consegue usá-la.
+- **Resposta uniforme, em que condições:** testada com bloqueio `FOR UPDATE` da linha do usuário. Falhas ou bloqueios que afetem só uma das duas instruções ainda podem produzir respostas diferentes.
+- **Isolamento não é completo:** com as 2 vagas presas, o passkey de **outro** usuário é atendido; o do próprio usuário bloqueado falha, porque espera a mesma linha.
+- **Não há limite de taxa** (T5) nem instância única imposta (T3). Com gravações funcionando e uma instância, as 2 vagas limitam a 6 os códigos TOTP avaliados antes do bloqueio; isso não é mutex.
+- **Nenhum operador real e nenhum login devem ser ativados antes do T6.**
 
 ### 3.2 Socket e variáveis de ambiente
 
 - Criar o socket com `umask` restritivo, validar dono e permissão do diretório, só remover um caminho que seja socket do mesmo dono (sem seguir link simbólico) e conferir o modo depois de criar.
 - Acesso por outro usuário do sistema operacional exige `0660`, grupo dedicado só com os dois usuários e diretório `0750` (D49). O ACL do pipe no Windows é **[N]**.
-- O verificador passa a recusar também `DATABASE_URL_APP_ADMIN`, `ADMIN_CSRF_SECRET`, `ADMIN_AREA_ENABLED`, `ADMIN_HOST`, `ADMIN_ENVIRONMENT` e as variáveis do operador, e a recusar `AUTH_CHANNEL_SECRET` igual a `AUTH_TOTP_KEY`. Mensagens só com nomes de variáveis.
+- **Integrado (T1, PR #33, merge `8dda39b`).** O verificador recusa `DATABASE_URL`, `DATABASE_URL_APP`, `DATABASE_ADMIN_URL`, `DATABASE_URL_APP_ADMIN`, `DATABASE_URL_ANCHOR`, os três tokens do operador, `SITE_INDEXING_ENABLED`, `ADULT_SECTION_ENABLED`, `ADULT_INDEXING_ENABLED` e todo nome iniciado por `ADMIN_`, `ANCHOR_` ou `NEXT_PUBLIC_` (valor vazio conta como ausente), e recusa `AUTH_CHANNEL_SECRET` igual a `AUTH_TOTP_KEY`. Mensagens só com nomes de variáveis. A parte de socket desta seção é do T3 e não foi iniciada.
 
 ### 3.3 Instância única
 
@@ -138,12 +177,12 @@ As sessões não dependem do segredo do canal (ficam no banco). Nenhum segredo �
 
 ## 5. PRs técnicos futuros
 
-Cada um depende de autorização própria e auditoria. Nenhum está iniciado. T2 a T6 alteram `server.ts` ou `service.ts` e entram em sequência.
+Cada um depende de autorização própria e auditoria. **T1 integrado; T2 em auditoria; T3 a T7 não iniciados.** T2 a T6 alteram `server.ts` ou `service.ts` e entram em sequência.
 
 | PR | Conteúdo | Arquivos previstos | Depende de |
 |---|---|---|---|
 | T1 | variáveis proibidas e segredos distintos | `scripts/auth-verifier.ts`, `.env.example`, testes | este PR |
-| T2 | corpo, conexões, concorrência, prazos e pool | `src/auth-verifier/server.ts`, novo `gate.ts`, `scripts/auth-verifier.ts` | T1 |
+| T2 | corpo, conexões, concorrência, prazos, pool e conexão reservada | `src/auth-verifier/server.ts`, `service.ts`, novo `gate.ts`, `scripts/auth-verifier.ts` | T1 |
 | T3 | socket e instância única | `server.ts`, novo `single-instance.ts`, `scripts/auth-verifier.ts` | T2 |
 | T4 | cache de nonces e quarentena | `src/auth/channel.ts`, `server.ts` | T3 |
 | T5 | orçamentos, limite por sessão, desafios, tetos de memória | novo `limits.ts`, `server.ts` | T4 |
@@ -201,7 +240,7 @@ Rotação em duas chaves; respostas autenticadas do verificador; limite por orig
 |---|---|---|
 | D44 | Instância única e atomicidade em processo, sem migration enquanto as garantias forem demonstradas | **Pendente** |
 | D45 | Rotação do `AUTH_CHANNEL_SECRET` por janela de manutenção como mecanismo inicial | **Pendente** |
-| D46 | Valores dos orçamentos, vagas, tetos, prazo por requisição e quarentena (135 s ou 315 s) | **Pendente** |
+| D46 | Valores dos orçamentos, vagas, tetos, prazo por requisição e quarentena (135 s ou 315 s) | **Aprovada em parte:** só os valores do T2 (seção 3.1); orçamentos, limite por sessão, desafios, tetos de memória e quarentena **pendentes** |
 | D47 | Falha fechada, modo degradado e tratamento dos contadores não persistidos (opções a, b ou c) | **Pendente** |
 | D48 | Nenhuma confiança em IP; limite por origem adiado até garantia do provedor | **Pendente** |
 | D49 | Acesso ao socket (mesmo usuário ou grupo dedicado) e sistema operacional alvo | **Pendente** |
