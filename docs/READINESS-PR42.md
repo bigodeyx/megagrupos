@@ -12,7 +12,10 @@ Classes: **A** impede integrar o código; **B** impede ligar o formulário; **C*
 | --- | --- | --- |
 | A | Autorização do proprietário e auditoria independente | proprietário |
 | A | Numeração combinada com o PR 35 (`MIGRATION-NUMBERING.md`) | decisão na integração |
-| B | Prazos de retenção aprovados (`DATA-RETENTION.md`) | proprietário |
+| B | Revisão final de privacidade dos prazos (adotados provisoriamente) | proprietário |
+| B | Decidir a anonimização dos demais campos das sugestões decididas | proprietário |
+| B | Proteção contra esgotamento global da fila (risco **não aceito** para produção) | desenvolvimento |
+| B | Demonstração em funcionamento: agendamento diário, TLS, backup, restauração, IP e Turnstile | ambiente |
 | B | PostgreSQL hospedado, TLS, backup com prazo e restauração testada | proprietário |
 | B | Testes reais de IP, CDN, TLS e Turnstile (`REAL-ENVIRONMENT-TESTS.md`) | ambiente e widget |
 | B | Agendamento diário de `db:retention` | ambiente |
@@ -60,8 +63,11 @@ PR 35 não alterado.
 
 Mantidos: 5 por hora por endereço, 30 por hora no total, 500 pendentes, Turnstile.
 
-**Residual aceito apenas se o proprietário concordar:** um atacante com muitos endereços e desafios
-resolvidos ainda esgota o teto ou enche a fila (cerca de 17 horas). Os envios são serializados, o que
+**Risco residual, não aceito para produção (decisão do proprietário em 26/12/2026):** um atacante com
+muitos endereços e desafios resolvidos ainda esgota o teto ou enche a fila (cerca de 17 horas).
+Caminhos a avaliar antes de ligar: regra de limite na CDN antes da aplicação, cota separada para
+endereços que já enviaram sugestões aprovadas, alerta de fila e interruptor para desligar o
+formulário. Nenhum foi implementado. Os envios são serializados, o que
 basta para o volume previsto; não houve teste de carga prolongada.
 
 ### 5. Testes que dependem do ambiente
