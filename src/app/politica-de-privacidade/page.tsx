@@ -1,6 +1,7 @@
 import { MailLink } from "@/components/mail-link";
 import { TextPage } from "@/components/text-page";
 import { pageMetadata } from "@/lib/seo";
+import { readSubmissionConfig } from "@/lib/submissions/config";
 
 export const metadata = pageMetadata({
   title: "Política de privacidade",
@@ -17,6 +18,18 @@ export default function Page() {
         O site não tem cadastro, não usa cookies próprios e não usa ferramentas de análise ou
         publicidade.
       </p>
+      {readSubmissionConfig() && (
+        <>
+          <h2>Sugestões pelo formulário</h2>
+          <p>
+            Guardamos o que você enviar para revisar a sugestão; o e-mail é opcional, não é
+            publicado e serve só para falar sobre o envio. Para limitar abusos, guardamos por um
+            período curto um código derivado do seu endereço IP, não o próprio endereço. O
+            formulário usa o Cloudflare Turnstile, que recebe dados do seu navegador para distinguir
+            pessoas de robôs. Você pode pedir a exclusão por e-mail.
+          </p>
+        </>
+      )}
       <h2>Registros técnicos</h2>
       <p>
         Como em qualquer site, o provedor de hospedagem pode registrar endereço IP, data, hora,

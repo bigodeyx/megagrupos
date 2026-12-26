@@ -23,11 +23,19 @@ SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
 AS $fn$
 BEGIN
+  -- The limits below need each statement to see what the previous lock holder committed.
+  IF current_setting('transaction_isolation') <> 'read committed' THEN
+    RAISE EXCEPTION 'read committed required' USING ERRCODE = '25001';
+  END IF;
   -- One submission at a time, so the limits below cannot be raced.
   PERFORM pg_advisory_xact_lock(hashtext('public_submit_community'));
   DELETE FROM submission_rate WHERE created_at < now() - interval '1 day';
   IF (SELECT count(*) FROM submission_rate
        WHERE ip_hash = p_ip_hash AND created_at > now() - interval '1 hour') >= 5 THEN
+    RETURN 'rate_limited';
+  END IF;
+  -- Holds even if the address is wrong or the database login leaks.
+  IF (SELECT count(*) FROM submission_rate WHERE created_at > now() - interval '1 hour') >= 30 THEN
     RETURN 'rate_limited';
   END IF;
   IF (SELECT count(*) FROM submissions WHERE status = 'received') >= 500 THEN
@@ -42,7 +50,8 @@ BEGIN
   INSERT INTO submissions (type, title, description, raw_telegram_url, telegram_username,
     normalized_telegram_url, language, proposed_age_rating, suggested_category_name, contact)
   VALUES (p_type, p_title, p_description, p_raw_url, p_username, p_url, 'pt-BR', 'general',
-    p_category, p_contact);
+    p_category, p_contact)
+  ON CONFLICT DO NOTHING;
   RETURN 'received';
 END
 $fn$;

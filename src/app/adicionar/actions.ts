@@ -4,7 +4,9 @@ import { headers } from "next/headers";
 import { getCatalog } from "@/lib/catalog";
 import { readSubmissionConfig } from "@/lib/submissions/config";
 import { parseSubmission } from "@/lib/submissions/input";
-import { hashAddress, saveSubmission, verifyTurnstile } from "@/lib/submissions/submit";
+import { clientAddress, hashAddress } from "@/lib/submissions/address";
+import { saveSubmission } from "@/lib/submissions/submit";
+import { verifyTurnstile } from "@/lib/submissions/turnstile";
 
 export interface FormState {
   ok: boolean;
@@ -25,16 +27,21 @@ export async function submitCommunity(_: FormState | null, data: FormData): Prom
   const categories = (await getCatalog().categories()).map((category) => category.slug);
   const parsed = parseSubmission((name) => data.get(name), categories);
   if (!parsed.ok) return failure(parsed.message);
+  const address = clientAddress((await headers()).get("x-forwarded-for"), config.proxyHops);
+  if (!address) return failure("Não foi possível enviar agora. Tente mais tarde.");
   const token = data.get("cf-turnstile-response");
-  if (!(await verifyTurnstile(config.secretKey, typeof token === "string" ? token : ""))) {
-    return failure("Não foi possível confirmar que você não é um robô. Tente de novo.");
-  }
+  const human = await verifyTurnstile({
+    secretKey: config.secretKey,
+    token: typeof token === "string" ? token : "",
+    hostname: config.hostname,
+    address,
+  });
+  if (!human) return failure("Não foi possível confirmar que você não é um robô. Tente de novo.");
   try {
-    const forwarded = (await headers()).get("x-forwarded-for");
     const outcome = await saveSubmission(
       config,
       parsed.value,
-      hashAddress(config.ipSecret, forwarded),
+      hashAddress(config.ipSecret, address),
     );
     if (outcome === "rate_limited") return failure("Muitos envios seguidos. Tente mais tarde.");
     if (outcome === "queue_full") return failure("A fila de revisão está cheia. Tente mais tarde.");

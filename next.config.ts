@@ -19,6 +19,8 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
   poweredByHeader: false,
   reactStrictMode: true,
+  // The only server action is the public form: nothing legitimate is larger than this.
+  experimental: { serverActions: { bodySizeLimit: "32kb" } },
   // One address per page: "www" moves permanently to the bare domain, keeping path and query.
   async redirects() {
     return [

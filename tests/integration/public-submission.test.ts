@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runMigrations } from "../../src/db/migrate.ts";
+import { isRestrictedRole, POOL_LIMITS } from "../../src/lib/submissions/submit.ts";
 import { createDisposableDatabase, type DisposableDatabase } from "./helpers.ts";
 import { canCreateRoles, createLoginRole, type LoginRole } from "./roles-kit.ts";
 
@@ -60,5 +61,70 @@ describe("public submission function", () => {
     ]) {
       await expect(visitor.pool.query(sql), sql).rejects.toMatchObject({ code: "42501" });
     }
+  });
+
+  it("counts simultaneous submissions correctly", async (context) => {
+    if (!visitor) return context.skip();
+    await disposable.pool.query("DELETE FROM submission_rate");
+    const ip = randomBytes(32);
+    const many = await Promise.all(
+      Array.from({ length: 12 }, (_, n) => submit(`junto_${n}xx`, ip)),
+    );
+    expect(many.filter((outcome) => outcome === "received")).toHaveLength(5);
+    const same = await Promise.all(
+      Array.from({ length: 6 }, () => submit("mesmo_link", randomBytes(32))),
+    );
+    expect(new Set(same)).toEqual(new Set(["received"]));
+    expect(await waiting("mesmo_link")).toBe(1);
+  });
+
+  it("caps all addresses together at thirty an hour", async (context) => {
+    if (!visitor) return context.skip();
+    await disposable.pool.query("DELETE FROM submission_rate");
+    for (let n = 1; n <= 30; n++) {
+      expect(await submit(`geral_${n}xx`, randomBytes(32))).toBe("received");
+    }
+    expect(await submit("geral_extra", randomBytes(32))).toBe("rate_limited");
+  });
+
+  it("leaves everything pending and publishes nothing", async (context) => {
+    if (!visitor) return context.skip();
+    const { rows } = await disposable.pool.query(
+      "SELECT DISTINCT status, proposed_age_rating AS age, community_id FROM submissions",
+    );
+    expect(rows).toEqual([{ status: "received", age: "general", community_id: null }]);
+    expect((await disposable.pool.query("SELECT 1 FROM communities")).rowCount).toBe(0);
+  });
+
+  it("refuses a stricter isolation level", async (context) => {
+    if (!visitor) return context.skip();
+    const client = await visitor.pool.connect();
+    try {
+      await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
+      await expect(
+        client.query(
+          "SELECT public_submit_community('group','G',NULL,'https://t.me/iso_teste','iso_teste','https://t.me/iso_teste','x',NULL,$1)",
+          [randomBytes(32)],
+        ),
+      ).rejects.toMatchObject({ code: "25001" });
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
+  });
+
+  it("accepts only a login limited to the public role", async (context) => {
+    if (!visitor) return context.skip();
+    expect(await isRestrictedRole(visitor.pool)).toBe(true);
+    expect(await isRestrictedRole(disposable.pool)).toBe(false);
+    for (const other of ["megagrupos_app_admin", "megagrupos_chain_exporter", null] as const) {
+      const login = await createLoginRole(disposable.pool, disposable.name, other);
+      try {
+        expect(await isRestrictedRole(login.pool), String(other)).toBe(false);
+      } finally {
+        await login.drop();
+      }
+    }
+    expect(POOL_LIMITS.statement_timeout).toBeGreaterThan(POOL_LIMITS.lock_timeout);
   });
 });

@@ -2034,7 +2034,7 @@
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
-      "bodyHash": "42bc322cbdeacb262d05ed0d5e99af20",
+      "bodyHash": "8a2b1ac6de0f74bea1c1720287729321",
       "acl": [
         "megagrupos_app_public:EXECUTE"
       ]

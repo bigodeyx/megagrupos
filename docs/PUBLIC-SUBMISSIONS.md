@@ -9,7 +9,7 @@ e-mail e nada é gravado. O painel de aprovação ainda **não existe**.
   banco, `public_submit_community` (migration `0013`).
 - O papel público só executa essa função: não lê nem escreve tabelas. O envio nasce `received`;
   nada vai ao ar sem revisão.
-- Limites: 5 envios por hora por endereço (guardado só como HMAC, por um dia), fila de 500, campo
+- Limites: 5 envios por hora por endereço (guardado só como HMAC) e 30 no total, fila de 500, campo
   isca. Repetidos e já listados recebem a mesma resposta, sem revelar o que existe.
 
 Exceção de arquitetura: o site público pode importar apenas `src/domain/telegram-url.ts` (puro).
@@ -28,5 +28,5 @@ Exceção de arquitetura: o site público pode importar apenas `src/domain/teleg
 
 - **Aprovação:** os serviços de moderação exigem operador autenticado; o login do painel
   (`STAGE-5-S5-PROPOSAL.md`) não foi feito. Até lá as pendências só ficam na fila.
-- A migration usa o número `0013`, o mesmo do experimento preservado no PR 34, que precisará ser
-  renumerado se um dia for integrado.
+- A migration usa o número `0013`, o mesmo do experimento do PR 35; quem for integrado depois
+  precisa ser renumerado. Riscos e condições para ligar: `AUDIT-PR42.md`.

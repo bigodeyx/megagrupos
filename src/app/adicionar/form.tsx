@@ -2,12 +2,13 @@
 
 import Script from "next/script";
 import { useActionState, useCallback, useEffect, useRef, useState } from "react";
+import { TURNSTILE_ACTION } from "@/lib/submissions/turnstile";
 import { submitCommunity } from "./actions";
 
 declare global {
   interface Window {
     turnstile?: {
-      render: (element: HTMLElement, options: { sitekey: string }) => string;
+      render: (element: HTMLElement, options: { sitekey: string; action: string }) => string;
       reset: (id: string) => void;
     };
   }
@@ -31,7 +32,10 @@ export function SubmissionForm({
 
   useEffect(() => {
     if (ready && holder.current && widget.current === null && window.turnstile) {
-      widget.current = window.turnstile.render(holder.current, { sitekey: siteKey });
+      widget.current = window.turnstile.render(holder.current, {
+        sitekey: siteKey,
+        action: TURNSTILE_ACTION,
+      });
     }
   }, [ready, siteKey, state?.ok]);
 
