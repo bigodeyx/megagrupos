@@ -10,17 +10,24 @@ const BLOCKED: [string, RegExp][] = [
   // "Puxada" is slang for selling other people's personal records.
   [
     "dados de terceiros",
-    /(^| )(puxad\w*|consultas? (de |do |da )?(cpfs?|placas?|dados|nomes?))( |$)/,
+    /(^| )(puxad\w*|consultas? (de |do |da )?(cpfs?|placas?|dados|nomes?)|bot de co?n?sulta)( |$)/,
   ],
+  ["falsificação", /(^| )(replicas?|camisas tailandesas)( |$)/],
   ["pirataria", /(^| )(iptv|pirat\w*|crackead\w*|cracked|mod apk|torrents?|filmes gratis)( |$)/],
-  ["fraude", /(^| )(clonad\w*|cartao clonado|nota falsa|notas falsas|hack\w*|carding)( |$)/],
+  ["fraude", /(^| )(clonad\w*|cartao clonado|nota falsa|notas falsas|hack\w*|carding|bins)( |$)/],
 ];
 // Usernames glue words together, so a few unambiguous stems are matched anywhere.
 const BLOCKED_STEMS = /porn|putaria|nudes|novinh|ninfet|onlyfans|hentai|xxx|vazad|puxad|proibid/;
 
 const REVIEW: [string, RegExp][] = [
-  ["apostas", /(^| )(apostas?|bet|bets|cassino|casino|tigrinho|fortune tiger|palpites?)( |$)/],
-  ["promessa de ganho", /(^| )(renda extra|dinheiro facil|ganhe dinheiro|sinais|lucro)( |$)/],
+  [
+    "apostas",
+    /(^| )(apostas?|bet|bets|cassino|casino|tigrinho\w*|fortune tiger|palpites?|slots|rifas?|premiacoes|cacheta\w*)( |$)/,
+  ],
+  [
+    "promessa de ganho",
+    /(^| )(renda extra|dinheiro facil|ganhe dinheiro|sinais|lucro|forex|day trade|copy trading|rentabilidade)( |$)/,
+  ],
   ["software ou serviço duvidoso", /(^| )(apks?|multicontas?|seguidores)( |$)/],
   ["possível pirataria", /(^| )(filmes?|series?|animes? online|cursos? gratis)( |$)/],
   ["conteúdo sensível", /(^| )(amador\w*|namoro|paquera|pack|packs|gostos\w*)( |$)/],

@@ -29,6 +29,7 @@ describe("indexing enabled", () => {
   it("sitemap of an empty catalogue lists only pages with content, absolute", async () => {
     vi.stubEnv("SITE_INDEXING_ENABLED", "true");
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://megagrupos.example");
+    vi.stubEnv("CATALOG_FILE", "tests/fixtures/catalog.empty.json");
     const paths = (await sitemap()).map((entry) =>
       entry.url.replace("https://megagrupos.example", ""),
     );
