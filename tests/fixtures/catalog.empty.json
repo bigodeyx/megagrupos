@@ -1,0 +1,85 @@
+{
+  "categories": [
+    {
+      "slug": "tecnologia",
+      "name": "Tecnologia",
+      "description": "Programação, gadgets, inteligência artificial e o mundo digital."
+    },
+    {
+      "slug": "noticias",
+      "name": "Notícias",
+      "description": "Informação do Brasil e do mundo."
+    },
+    {
+      "slug": "educacao",
+      "name": "Educação",
+      "description": "Estudos, idiomas, cursos e material de apoio."
+    },
+    {
+      "slug": "concursos",
+      "name": "Concursos",
+      "description": "Editais, questões e preparação para concursos públicos."
+    },
+    {
+      "slug": "vagas-de-emprego",
+      "name": "Vagas de emprego",
+      "description": "Oportunidades, estágios e carreira."
+    },
+    {
+      "slug": "ofertas-e-promocoes",
+      "name": "Ofertas e promoções",
+      "description": "Cupons e descontos."
+    },
+    {
+      "slug": "financas",
+      "name": "Finanças",
+      "description": "Educação financeira, economia e organização do dinheiro."
+    },
+    {
+      "slug": "negocios",
+      "name": "Negócios",
+      "description": "Empreendedorismo, marketing e vendas."
+    },
+    {
+      "slug": "esportes",
+      "name": "Esportes",
+      "description": "Futebol e outras modalidades."
+    },
+    {
+      "slug": "jogos",
+      "name": "Jogos",
+      "description": "Games, plataformas e comunidades de jogadores."
+    },
+    {
+      "slug": "entretenimento",
+      "name": "Entretenimento",
+      "description": "Humor, cultura pop e passatempos."
+    },
+    {
+      "slug": "musica",
+      "name": "Música",
+      "description": "Artistas, estilos e produção musical."
+    },
+    {
+      "slug": "viagens",
+      "name": "Viagens",
+      "description": "Destinos, passagens e roteiros."
+    },
+    {
+      "slug": "culinaria",
+      "name": "Culinária",
+      "description": "Receitas e gastronomia."
+    },
+    {
+      "slug": "saude-e-bem-estar",
+      "name": "Saúde e bem-estar",
+      "description": "Hábitos, exercícios e qualidade de vida."
+    },
+    {
+      "slug": "religiao",
+      "name": "Religião",
+      "description": "Fé, estudos e comunidades religiosas."
+    }
+  ],
+  "communities": []
+}

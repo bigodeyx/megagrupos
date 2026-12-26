@@ -81,5 +81,896 @@
       "description": "Fé, estudos e comunidades religiosas."
     }
   ],
-  "communities": []
+  "communities": [
+    {
+      "slug": "receitas-rapidas",
+      "type": "channel",
+      "title": "Receitas Rápidas",
+      "description": "Canal com receitas para ocasiões variadas, das preparações fáceis às mais sofisticadas, acompanhadas de dicas de cozinha para o dia a dia.",
+      "telegramUsername": "brasil_receitas",
+      "categories": ["culinaria"],
+      "publishedAt": "2026-11-18",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "conexia-mei-raio-x-gratis",
+      "type": "group",
+      "title": "CONEXIA MEI | RAIO-X GRÁTIS",
+      "description": "Grupo voltado a microempreendedores individuais que querem consultar a situação do próprio MEI e entender como fazer a regularização do registro.",
+      "telegramUsername": "conexiamei",
+      "categories": ["negocios"],
+      "publishedAt": "2026-12-15",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "caca-descontos-40",
+      "type": "channel",
+      "title": "Caça-Descontos 40%+",
+      "description": "Alertas de ofertas da Amazon Brasil com desconto a partir de 40%, coletados por um robô. Preços e estoque podem mudar; o canal usa links de afiliado.",
+      "telegramUsername": "cacadescontos40",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-09",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "bzl-3d-insider-stls-ofertas",
+      "type": "group",
+      "title": "BZL 3D INSIDER | STLs & Ofertas",
+      "description": "Comunidade para quem se interessa por impressão 3D, com arquivos STL gratuitos e promoções de filamentos, impressoras e acessórios relacionados.",
+      "telegramUsername": "bzl3dinsidercomunidade",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-11-23",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "acholevo-ofertas-black-friday",
+      "type": "channel",
+      "title": "AchôLevô - Ofertas Black Friday",
+      "description": "Canal de ofertas de temporada, com foco na Black Friday: links atualizados com frequência, cupons e produtos selecionados pelo custo-benefício.",
+      "telegramUsername": "acholevotech",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-04",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "ofertas-casa-home-decor",
+      "type": "channel",
+      "title": "Ofertas Casa - Home & Decor",
+      "description": "Ofertas da Shopee para casa, decoração e cozinha, publicadas diariamente. As postagens informam que usam links de afiliado nas compras.",
+      "telegramUsername": "ofertascasa_homedecor",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-07-07",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "cuponzo-esporte",
+      "type": "channel",
+      "title": "Cuponzo - Esporte",
+      "description": "Cupons e descontos em roupas esportivas, tênis, suplementos e equipamentos de treino, reunidos de lojas da internet pelo projeto Cuponzo.",
+      "telegramUsername": "cuponzo_esporte",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-15",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "luxury-car-rental-dubai",
+      "type": "channel",
+      "title": "Luxury Car Rental Dubai",
+      "description": "Canal de uma locadora de carros de luxo e superesportivos em Dubai, com anúncios de modelos disponíveis e de entrega dos veículos. Conteúdo em inglês.",
+      "telegramUsername": "luxecarrentaldubai",
+      "categories": ["negocios"],
+      "publishedAt": "2026-10-16",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "atlas-gamer-playstation",
+      "type": "channel",
+      "title": "💙 Atlas Gamer | PlayStation",
+      "description": "Comunidade para quem joga no PS4 e no PS5: jogos em alta, avisos de queda de preço na PSN e dicas sobre partidas e troféus, para todos os níveis.",
+      "telegramUsername": "atlasgamer_playstation",
+      "categories": ["jogos"],
+      "publishedAt": "2026-12-09",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "garimpanda-ofertas-de-natal",
+      "type": "channel",
+      "title": "🎄 GarimPanda | Ofertas de Natal",
+      "description": "Seleção de ofertas e cupons de Natal na Shopee e no Mercado Livre, com presentes, brinquedos, decoração e enfeites de luz. Faz parte do GarimPanda.",
+      "telegramUsername": "achadinhosnatall",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-24",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "tio-da-promo",
+      "type": "channel",
+      "title": "Tio da Promo 🏷️",
+      "description": "Grupo de promoções com publicações diárias de ofertas encontradas em lojas como Amazon e Mercado Livre, compartilhadas ao longo do dia.",
+      "telegramUsername": "tiodapromoo",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-08-07",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "tech-brasil",
+      "type": "channel",
+      "title": "Tech Brasil",
+      "description": "Canal de tecnologia com novidades sobre inteligência artificial, lançamentos e tutoriais, voltado a desenvolvedores e a quem gosta do assunto.",
+      "telegramUsername": "techbrasil",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-05-11",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "cooperacao-chinesas",
+      "type": "channel",
+      "title": "cooperação chinesas",
+      "description": "Canal que divulga lançamentos de origem chinesa. A descrição pública é breve, por isso vale conferir as publicações antes de decidir acompanhar.",
+      "telegramUsername": "centraldecooperacao",
+      "categories": ["financas"],
+      "publishedAt": "2026-11-21",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "garimpo-digital-achadinhos",
+      "type": "channel",
+      "title": "GARIMPO DIGITAL ACHADINHOS",
+      "description": "Canal de achadinhos que reúne promoções e descontos selecionados, com a proposta de ajudar quem quer economizar nas compras pela internet.",
+      "telegramUsername": "garimpodigitalachadinhos",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-27",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "cuponzo-gamer",
+      "type": "channel",
+      "title": "Cuponzo - Gamer",
+      "description": "Cupons e descontos em jogos, consoles, periféricos, cadeiras e itens de setup, selecionados diariamente pelo projeto Cuponzo para o público gamer.",
+      "telegramUsername": "cuponzo_gamer",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-15",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "grupo-da-amizade",
+      "type": "group",
+      "title": "Grupo da amizade 🔥",
+      "description": "Grupo de conversa em português para quem quer conhecer pessoas novas e fazer amizades. As interações acontecem entre os próprios participantes.",
+      "telegramUsername": "amizadesofc01",
+      "categories": ["entretenimento"],
+      "publishedAt": "2026-12-18",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "cuponzo-todas-categorias",
+      "type": "channel",
+      "title": "Cuponzo - Todas Categorias",
+      "description": "Canal geral do Cuponzo, que junta cupons e ofertas de várias categorias, como tecnologia, casa, games, beleza, produtos pet e esporte.",
+      "telegramUsername": "cuponzo_ofertas_todas_categorias",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-15",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "promo-car-ofertas-automotivas",
+      "type": "group",
+      "title": "PROMO CAR - Ofertas Automotivas",
+      "description": "Ofertas automotivas com alertas diários: multimídia, câmeras veiculares, iluminação LED, produtos de estética, compressores e aspiradores.",
+      "telegramUsername": "promocar99",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-27",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "achados-tech-br-ofertas-e-promocoes",
+      "type": "channel",
+      "title": "🛒 ACHADOS TECH BR | OFERTAS E PROMOÇÕES",
+      "description": "Canal de ofertas de tecnologia, com smartphones, acessórios, produtos para jogos, eletrônicos, periféricos e outros achados selecionados.",
+      "telegramUsername": "ofertastechb",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-10-15",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "dellas-promo",
+      "type": "group",
+      "title": "Dellas Promo",
+      "description": "Canal de achadinhos e descontos pensado para o público feminino, reunindo ofertas para quem quer economizar sem abrir mão do próprio estilo.",
+      "telegramUsername": "dellaspromo",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-24",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "achei-comprei-ofertas-e-cupons",
+      "type": "channel",
+      "title": "Achei Comprei - Ofertas e Cupons",
+      "description": "Ofertas, cupons e achadinhos de diversas lojas, com produtos em preço especial selecionados para quem quer comprar pagando menos.",
+      "telegramUsername": "acheicompreitop",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-10-08",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "garimpanda-pet-shop",
+      "type": "channel",
+      "title": "🐾 GarimPanda | Pet Shop",
+      "description": "Ofertas e cupons da Shopee e do Mercado Livre para cães e gatos: ração, petiscos, brinquedos e acessórios. Faz parte do projeto GarimPanda.",
+      "telegramUsername": "achadinhospetfree",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-24",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "radar-pet-ofertas-cupons",
+      "type": "channel",
+      "title": "🚨 Radar Pet | Ofertas & Cupons 🐾",
+      "description": "Monitoramento de ofertas e cupons para cães e gatos na Shopee e no Mercado Livre, incluindo ração, antipulgas, tapetes higiênicos, areia e acessórios.",
+      "telegramUsername": "radarpet_vip",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-25",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "videos-virais-da-shopee-gratis",
+      "type": "group",
+      "title": "Vídeos virais da shopee grátis",
+      "description": "Grupo com vídeos prontos para divulgar produtos da Shopee, voltado a quem quer compartilhar achadinhos e movimentar as próprias redes sociais.",
+      "telegramUsername": "videosshopeegratisgrupo",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-20",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "promosml",
+      "type": "channel",
+      "title": "PromosML",
+      "description": "Promoções do Mercado Livre em eletrônicos, casa e cozinha, publicadas com o preço anterior, o preço atual e as condições de pagamento de cada oferta.",
+      "telegramUsername": "promosdoml",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-10-03",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "achadinhos-da-dinny",
+      "type": "channel",
+      "title": "Achadinhos da Dinny",
+      "description": "Canal de achadinhos da Shopee com ofertas atualizadas diariamente, cupons de desconto e avisos de promoções relâmpago por tempo limitado.",
+      "telegramUsername": "achadinhosdadinny",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-07-10",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "dante-games",
+      "type": "channel",
+      "title": "Dante Games",
+      "description": "Comunidade sobre jogos, com lembranças de clássicos, descoberta de títulos e um acervo de arquivos de games mantido pelos próprios administradores.",
+      "telegramUsername": "dantegamess",
+      "categories": ["jogos"],
+      "publishedAt": "2026-11-08",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "cuponzo-casa",
+      "type": "channel",
+      "title": "Cuponzo - Casa",
+      "description": "Cupons e descontos em móveis, decoração e itens para a casa, garimpados diariamente em lojas da internet pelo projeto Cuponzo, para renovar a casa.",
+      "telegramUsername": "cuponzo_casa",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-15",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "achadinhos-shopee-i-ofertas-e-cupons",
+      "type": "channel",
+      "title": "Achadinhos Shopee I Ofertas e Cupons",
+      "description": "Ofertas e cupons da Shopee em casa, decoração, beleza, eletrônicos, cozinha e utilidades, reunidos em um só canal com atualizações diárias.",
+      "telegramUsername": "achadinhosshopeeofertasecupons",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-08-12",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "cuponzo-cozinha",
+      "type": "channel",
+      "title": "Cuponzo - Cozinha",
+      "description": "Cupons e descontos em panelas, utensílios e eletroportáteis, selecionados pelo Cuponzo para quem quer equipar a cozinha gastando menos.",
+      "telegramUsername": "cuponzo_cozinha",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-15",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "amizade",
+      "type": "group",
+      "title": "Amizade",
+      "description": "Grupo de amizade com base na fé cristã, onde os participantes conversam e compartilham mensagens sobre o amor de Cristo em um ambiente de convivência.",
+      "telegramUsername": "reinocemfronteira",
+      "categories": ["religiao"],
+      "publishedAt": "2026-11-21",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "cupons-e-ofertas-ferramentas",
+      "type": "channel",
+      "title": "Cupons e Ofertas - Ferramentas",
+      "description": "Cupons e descontos em furadeiras, parafusadeiras, jogos de ferramentas, equipamentos de proteção e materiais de obra, reunidos pelo Cuponzo.",
+      "telegramUsername": "cupons_ofertas_ferramentas",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-15",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "achei-barato-achadinhos",
+      "type": "channel",
+      "title": "Achei Barato – Achadinhos",
+      "description": "Ofertas do Mercado Livre, Shopee e Amazon em eletrônicos, utilidades e produtos do cotidiano, com conferência diária dos preços publicados.",
+      "telegramUsername": "acheibaratoachadinhos",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-12-23",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "moedas-cedulas",
+      "type": "group",
+      "title": "Moedas & Cédulas",
+      "description": "Grupo para colecionadores de moedas, cédulas e medalhas, com identificação de peças, compra, venda, trocas e conversas sobre história e curiosidades.",
+      "telegramUsername": "numistabr",
+      "categories": ["negocios"],
+      "publishedAt": "2026-11-07",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "grupo-de-clips-de-streamers-famosos-brasileiros",
+      "type": "group",
+      "title": "GRUPO DE CLIPS DE STREAMERS FAMOSOS BRASILEIROS!",
+      "description": "Grupo com cortes e clipes de streamers brasileiros da atualidade, para rever momentos de transmissões ao vivo e comentar com outros espectadores.",
+      "telegramUsername": "clipsstream",
+      "categories": ["entretenimento"],
+      "publishedAt": "2026-11-25",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "primeiropassodigitalbot",
+      "type": "group",
+      "title": "PrimeiroPassoDigitalBot",
+      "description": "Apresenta um e-book de introdução ao mercado digital, com noções de produtos digitais, programas de afiliados e tráfego orgânico e pago.",
+      "telegramUsername": "primeiropassodigitalbo",
+      "categories": ["negocios"],
+      "publishedAt": "2026-11-19",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "cuponzo-so-pet",
+      "type": "channel",
+      "title": "Cuponzo - Só PET",
+      "description": "Cupons e descontos para cães e gatos, com ração, petiscos, camas, brinquedos e acessórios, selecionados diariamente pelo projeto Cuponzo.",
+      "telegramUsername": "cuponzo_so_pet",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-15",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "ai-eu-vi-achados-ofertas-cupons-e-achadinhos",
+      "type": "channel",
+      "title": "Aí Eu Vi Achados 🛍️ | Ofertas, Cupons e Achadinhos",
+      "description": "Ofertas, cupons e achadinhos da Shopee, do Magalu e de outras lojas online, com oportunidades em tecnologia, moda, beleza e utilidades.",
+      "telegramUsername": "aieuviachados",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-12-02",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "ofertas-imperdiveis",
+      "type": "channel",
+      "title": "Ofertas Imperdíveis",
+      "description": "Canal que seleciona todos os dias cupons, descontos e ofertas relâmpago das principais lojas online, com foco em economia nas compras.",
+      "telegramUsername": "compreeaproveite",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-07-29",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "garimpanda-esportes-e-fitness",
+      "type": "channel",
+      "title": "🏋️ GarimPanda | Esportes e Fitness",
+      "description": "Achadinhos de esporte e academia na Shopee e no Mercado Livre: roupas, tênis, halteres e acessórios de treino. Faz parte do GarimPanda.",
+      "telegramUsername": "achadinhosacademiaa",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-24",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "canal-maquina-de-trafego-24-horas",
+      "type": "channel",
+      "title": "🔥Canal Máquina de Tráfego 24 Horas",
+      "description": "Canal ligado a uma ferramenta de divulgação automática de links, voltado a quem quer promover páginas, produtos ou canais de forma contínua.",
+      "telegramUsername": "canalmaquinadetrafego24horas",
+      "categories": ["negocios"],
+      "publishedAt": "2026-11-20",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "ofertasbr",
+      "type": "channel",
+      "title": "OfertasBR",
+      "description": "Comunidade gratuita com sistema automatizado que acompanha preços e cupons na Amazon, Mercado Livre e Shopee em eletrônicos, casa, beleza e moda.",
+      "telegramUsername": "ofertas_brazil",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-08-27",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "amizade-2",
+      "type": "group",
+      "title": "Amizade",
+      "description": "Espaço de amizade e boas conversas, com risadas e a proposta de convivência respeitosa entre os participantes que querem bater papo.",
+      "telegramUsername": "prosaamigos",
+      "categories": ["religiao"],
+      "publishedAt": "2026-11-21",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "garimpanda-beleza-e-cuidados",
+      "type": "channel",
+      "title": "💄 GarimPanda | Beleza e Cuidados",
+      "description": "Ofertas de beleza e cuidados pessoais na Shopee e no Mercado Livre: perfumes, maquiagem, skincare e produtos para cabelo. Parte do GarimPanda.",
+      "telegramUsername": "achadinhosbelezafree",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-24",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "clube-dos-achadinhos",
+      "type": "channel",
+      "title": "Clube dos Achadinhos",
+      "description": "Clube de achadinhos com ofertas dos principais canais de venda, reunindo produtos selecionados em preço especial para o dia a dia.",
+      "telegramUsername": "clubedosachadinhos10",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-20",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "radar-certo",
+      "type": "channel",
+      "title": "Radar Certo",
+      "description": "Ofertas e cupons de casa, cozinha e organização no Mercado Livre, Shopee e Amazon Brasil, em um canal gratuito com publicações identificadas como publicidade.",
+      "telegramUsername": "radarcerto",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-12-06",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "cuponzo-bebes-e-maternidade",
+      "type": "channel",
+      "title": "Cuponzo - Bebês e Maternidade",
+      "description": "Cupons e descontos para bebês e maternidade, incluindo fraldas, enxoval, carrinhos e brinquedos, garimpados diariamente pelo Cuponzo.",
+      "telegramUsername": "cuponzo_bebes",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-15",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "radar-de-ofertas",
+      "type": "channel",
+      "title": "RADAR DE OFERTAS!",
+      "description": "Radar de promoções da Shopee, Mercado Livre, Amazon, AliExpress e TikTok Shop, com ofertas de moda, beleza, eletrônicos, casa e itens automotivos.",
+      "telegramUsername": "ofestagb",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-06",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "vitrine-das-promocoes",
+      "type": "group",
+      "title": "Vitrine das Promoções",
+      "description": "Vitrine diária de promoções, cupons e achadinhos pesquisados em lojas da internet, voltada a quem quer economizar nas compras.",
+      "telegramUsername": "vitrinedaspromosgiane",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-26",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "achadinhos-do-dia",
+      "type": "channel",
+      "title": "Achadinhos do Dia 🔥",
+      "description": "Achadinhos, ofertas e cupons postados várias vezes ao longo do dia. Ativar as notificações ajuda a ver as promoções antes que acabem.",
+      "telegramUsername": "achadinhosdosdiaas",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-10-14",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "segredinhosdacozinha",
+      "type": "channel",
+      "title": "SegredinhosdaCozinha",
+      "description": "Canal de receitas fáceis, com doces, salgados e dicas de preparo para quem quer variar o cardápio sem complicação em casa.",
+      "telegramUsername": "segredinhosdacozinha",
+      "categories": ["culinaria"],
+      "publishedAt": "2026-08-31",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "achadinhos-do-potter",
+      "type": "channel",
+      "title": "Achadinhos do Potter",
+      "description": "Canal de ofertas, cupons e achadinhos em tecnologia, casa, games e moda, com a proposta de destacar preços que compensam a compra.",
+      "telegramUsername": "achadinhosdopotter",
+      "categories": ["negocios"],
+      "publishedAt": "2026-10-08",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "shein-ofertas-cupons-e-promocoes",
+      "type": "channel",
+      "title": "Shein Ofertas - Cupons e Promoções",
+      "description": "Achados da SHEIN Brasil em um só lugar, com cupons, descontos e oportunidades pontuais para economizar nas compras da loja.",
+      "telegramUsername": "sheinofertastop",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-10-08",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "achei-barato-suplementos",
+      "type": "channel",
+      "title": "Achei Barato – Suplementos",
+      "description": "Ofertas de whey, creatina, pré-treino e outros suplementos no Mercado Livre, Shopee e Amazon, com conferência diária dos preços.",
+      "telegramUsername": "acheibarato_suplementos",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-12-23",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "ofertas-do-vini",
+      "type": "channel",
+      "title": "Ofertas do Vini",
+      "description": "Ofertas e achadinhos do Mercado Livre publicados ao longo do dia, com descontos que variam conforme a disponibilidade dos produtos.",
+      "telegramUsername": "ofertasdovini",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-12-22",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "atlas-gamer-nintendo",
+      "type": "channel",
+      "title": "❤️ Atlas Gamer | Nintendo",
+      "description": "Comunidade para quem joga no Nintendo Switch: jogos em alta, avisos de promoções na eShop brasileira, dicas e novidades para todos os perfis.",
+      "telegramUsername": "atlasgamer_nintendo",
+      "categories": ["jogos"],
+      "publishedAt": "2026-12-09",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "cuponzo-beleza-e-cuidado-pessoal",
+      "type": "channel",
+      "title": "Cuponzo - Beleza e Cuidado Pessoal",
+      "description": "Cupons e descontos em maquiagem, perfumes, skincare e produtos para cabelo, selecionados diariamente pelo projeto Cuponzo.",
+      "telegramUsername": "cuponzo_beleza",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-15",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "achei-barato-casa",
+      "type": "channel",
+      "title": "Achei Barato – Casa",
+      "description": "Ofertas de casa, cozinha, limpeza e organização no Mercado Livre, Shopee e Amazon, com preços conferidos diariamente pelo canal.",
+      "telegramUsername": "acheibarato_casa",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-12-23",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "brasil-news-24h",
+      "type": "channel",
+      "title": "Brasil News 24h",
+      "description": "Canal de notícias do Brasil e do mundo com atualizações ao longo do dia, para acompanhar os principais acontecimentos direto no Telegram.",
+      "telegramUsername": "brasilnews24h",
+      "categories": ["noticias"],
+      "publishedAt": "2026-05-11",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "promo-do-dia-ofertas-shopee-amazon-e-mercado-livre",
+      "type": "channel",
+      "title": "🔥 PROMO DO DIA | Ofertas Shopee, Amazon e Mercado Livre",
+      "description": "Ofertas e cupons diários da Shopee, Amazon e Mercado Livre, com preços conferidos antes da publicação e avisos por notificação.",
+      "telegramUsername": "promosachado",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-12-22",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "bot-promocoes-tech",
+      "type": "channel",
+      "title": "BOT Promoções Tech",
+      "description": "Alertas de ofertas de tecnologia: hardware, peças de computador, periféricos e itens de setup, com avisos de queda de preço para upgrades.",
+      "telegramUsername": "promobot99",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-26",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "atlas-gamer-pc-steam",
+      "type": "channel",
+      "title": "💻 Atlas Gamer | PC & Steam",
+      "description": "Comunidade de jogos para PC e Steam, com títulos em alta, avisos de promoções na Steam, Nuuvem e GOG, dicas de jogatina e novidades.",
+      "telegramUsername": "atlasgamer_pc",
+      "categories": ["jogos"],
+      "publishedAt": "2026-12-09",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "promo-relampago",
+      "type": "channel",
+      "title": "Promo Relâmpago",
+      "description": "Canal de promoções relâmpago com cupons, ofertas e achadinhos da Amazon, do Mercado Livre e de outras lojas conhecidas na internet.",
+      "telegramUsername": "promorelampago",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-05-11",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "garimpanda-automotivo",
+      "type": "channel",
+      "title": "🚗 GarimPanda | Automotivo",
+      "description": "Achadinhos para carros e motos na Shopee e no Mercado Livre: acessórios, ferramentas, equipamentos e produtos de cuidado. Parte do GarimPanda.",
+      "telegramUsername": "achadinhosautomotivoss",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-24",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "ofertas-e-promocoes-do-dia",
+      "type": "channel",
+      "title": "Ofertas e Promoções do Dia",
+      "description": "Ofertas e produtos da Shopee reunidos em um só canal, com as promoções do dia disponíveis enquanto durarem os preços anunciados.",
+      "telegramUsername": "ofertaspromocoesdodia",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-09-20",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "promocoes-ofertas-br",
+      "type": "channel",
+      "title": "PROMOÇÕES OFERTAS BR",
+      "description": "Canal de super promoções com produtos em desconto e ofertas publicadas todos os dias, para quem acompanha oportunidades de compra.",
+      "telegramUsername": "seperpromoco",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-11",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "ofertas-24h-todos-os-grupos",
+      "type": "channel",
+      "title": "Ofertas 24H - Todos os grupos",
+      "description": "Ofertas e cupons de tecnologia, games e casa publicados com links de afiliado. Os preços podem mudar, então confira o valor na loja antes de comprar.",
+      "telegramUsername": "oferta24hrsall",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-10-29",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "garimpanda-eletronicos",
+      "type": "channel",
+      "title": "📱 GarimPanda | Eletrônicos",
+      "description": "Ofertas de eletrônicos na Shopee e no Mercado Livre: smartphones, notebooks, fones e acessórios selecionados pelo projeto GarimPanda.",
+      "telegramUsername": "achadinhoseletronicoss",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-24",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "achadinhos-e-ofertas-shopee-desconto-real",
+      "type": "group",
+      "title": "Achadinhos e Ofertas Shopee | Desconto Real",
+      "description": "Achadinhos da Shopee com cupons e promoções relâmpago em casa, moda, beleza, eletrônicos e produtos para animais, atualizados todos os dias.",
+      "telegramUsername": "achadinhosrelampagox",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-01",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "garimpanda-casa-e-cozinha",
+      "type": "channel",
+      "title": "🏠 GarimPanda | Casa e Cozinha",
+      "description": "Ofertas para casa, cozinha e decoração na Shopee e no Mercado Livre, com preços especiais garimpados pelo projeto GarimPanda.",
+      "telegramUsername": "achadinhoscasafree",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-24",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "saiu-em-conta-ofertas-promocoes-e-cupons",
+      "type": "channel",
+      "title": "Saiu em Conta | Ofertas, Promoções e Cupons",
+      "description": "Publica ofertas da Amazon, Shopee, Mercado Livre e Magalu somente quando ficam abaixo do preço habitual registrado, com itens de casa e compras do mês.",
+      "telegramUsername": "saiuemconta",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-13",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "enem-2026-estudos",
+      "type": "channel",
+      "title": "Enem 2026 — Estudos",
+      "description": "Canal de estudos para o Enem, com materiais de apoio, simulados e dicas para quem está se preparando para a prova e busca aprovação.",
+      "telegramUsername": "enem2026",
+      "categories": ["educacao"],
+      "publishedAt": "2026-05-11",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "open-chat-brasil-amizade-interacao-e-entretenimento",
+      "type": "group",
+      "title": "Open Chat Brasil - Amizade, Interação e Entretenimento",
+      "description": "Espaço brasileiro de conversa, resenha e amizade, com conversas leves e convivência baseada no respeito mútuo e nas diretrizes do grupo.",
+      "telegramUsername": "openchatbrasil",
+      "categories": ["entretenimento"],
+      "publishedAt": "2026-11-04",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "buzz-cripto-brasil",
+      "type": "channel",
+      "title": "Buzz Cripto Brasil",
+      "description": "Notícias sobre o mercado de criptomoedas e Bitcoin em português, para acompanhar os acontecimentos do setor. Não é recomendação de investimento.",
+      "telegramUsername": "buzzcripto",
+      "categories": ["financas"],
+      "publishedAt": "2026-06-26",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "musica-nova-br",
+      "type": "channel",
+      "title": "Música Nova BR",
+      "description": "Canal de lançamentos musicais nacionais e internacionais, com novidades publicadas semanalmente para quem gosta de descobrir músicas.",
+      "telegramUsername": "musicanova",
+      "categories": ["musica"],
+      "publishedAt": "2026-05-11",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "sr-gatinho-ofertas",
+      "type": "channel",
+      "title": "Sr. Gatinho Ofertas",
+      "description": "Canal só de ofertas e cupons da Shopee, com achadinhos de casa, cozinha, beleza e eletrônicos e link direto para cada produto.",
+      "telegramUsername": "srgatinhoofertas",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-12-11",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "resenha-amizade",
+      "type": "group",
+      "title": "🤪Resenha & Amizade🤝",
+      "description": "Grupo de resenha e amizade com humor, piadas e brincadeiras entre os participantes, respeitando o espaço de cada um nas conversas.",
+      "telegramUsername": "amizades90",
+      "categories": ["entretenimento"],
+      "publishedAt": "2026-11-23",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "escola-de-ministros-tekiah-louvor-adoracao-e-shofar",
+      "type": "channel",
+      "title": "Escola de Ministros Tekiah | Louvor, Adoração e Shofar",
+      "description": "Devocional diário e ensino sobre louvor, adoração e shofar, voltado a ministros de música e a quem serve em adoração na igreja.",
+      "telegramUsername": "escolaministrostekiah",
+      "categories": ["religiao"],
+      "publishedAt": "2026-12-22",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "infantil",
+      "type": "channel",
+      "title": "Infantil",
+      "description": "Devocional infantil cristão, com momentos de oração e ensino para que crianças aprendam a conversar com Deus, acompanhadas pela família.",
+      "telegramUsername": "devocionalkidsofcial",
+      "categories": ["religiao"],
+      "publishedAt": "2026-11-21",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "cuponzo-informatica",
+      "type": "channel",
+      "title": "Cuponzo - Informática",
+      "description": "Cupons e descontos em notebooks, computadores, monitores, acessórios e componentes, selecionados diariamente pelo projeto Cuponzo.",
+      "telegramUsername": "cuponzo_informatica",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-15",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "atlas-gamer-setup-hardware",
+      "type": "channel",
+      "title": "🎧 Atlas Gamer | Setup & Hardware",
+      "description": "Comunidade sobre setup e hardware para jogos, com periféricos, dicas de montagem e avisos quando itens acompanhados entram em promoção.",
+      "telegramUsername": "atlasgamer_hardware",
+      "categories": ["tecnologia"],
+      "publishedAt": "2026-12-09",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "felix-achados",
+      "type": "channel",
+      "title": "Felix Achados",
+      "description": "Achados de tecnologia, jogos e ferramentas, com ofertas e cupons reunidos para quem quer pesquisar antes de comprar equipamentos.",
+      "telegramUsername": "felixtechachados",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-08-04",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "caca-ofertas-brasil",
+      "type": "channel",
+      "title": "Caça Ofertas Brasil",
+      "description": "Ofertas e cupons de lojas como Amazon, Magalu e Shopee, em categorias variadas, com links diretos e publicações diárias no canal.",
+      "telegramUsername": "cacaofertas_brasil",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-15",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "divulgacoes-gratis",
+      "type": "group",
+      "title": "Divulgações grátis",
+      "description": "Grupo de divulgação gratuita onde participantes apresentam trabalhos, produtos, serviços e outros grupos para alcançar novas pessoas.",
+      "telegramUsername": "divulgacoesgratisnotelegran",
+      "categories": ["negocios"],
+      "publishedAt": "2026-11-20",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "garimpei-games",
+      "type": "channel",
+      "title": "Garimpei Games",
+      "description": "Promoções de jogos, consoles, hardware, computadores gamer, periféricos e acessórios em lojas como Amazon, Shopee e Nuuvem.",
+      "telegramUsername": "garimpeigames",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-12-21",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "garimpanda-infantil-e-brinquedos",
+      "type": "channel",
+      "title": "🧸 GarimPanda | Infantil e Brinquedos",
+      "description": "Achadinhos infantis na Shopee e no Mercado Livre: brinquedos, bonecas, carrinhos, jogos, mochilas e produtos para bebês. Parte do GarimPanda.",
+      "telegramUsername": "achadinhosinfantiss",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-24",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "fiscal-do-whey",
+      "type": "channel",
+      "title": "Fiscal do Whey",
+      "description": "Acompanha preços de whey, creatina e pré-treino e avisa somente quando o valor cai abaixo do histórico medido pelo próprio projeto.",
+      "telegramUsername": "fiscaldowhey",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-09",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "capycupons-somente-cupons",
+      "type": "channel",
+      "title": "CapyCupons - Somente Cupons",
+      "description": "Canal dedicado a cupons de desconto de várias lojas e categorias, reunidos para quem quer conferir um código antes de fechar a compra.",
+      "telegramUsername": "capycupons",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-07",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "slug": "garimpanda-ofertas-e-promocoes",
+      "type": "channel",
+      "title": "🐼 GarimPanda | Ofertas e Promoções",
+      "description": "Canal principal do GarimPanda, com ofertas, cupons e achadinhos variados da Shopee e do Mercado Livre pesquisados todos os dias.",
+      "telegramUsername": "achadinhosgarimpanda",
+      "categories": ["ofertas-e-promocoes"],
+      "publishedAt": "2026-11-24",
+      "updatedAt": "2026-12-26"
+    }
+  ]
 }

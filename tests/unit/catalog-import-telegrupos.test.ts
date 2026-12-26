@@ -152,6 +152,15 @@ describe("bulk import", () => {
     expect(screen("canal_teste", "Os melhores APK").review).not.toEqual([]);
   });
 
+  it("blocks card fraud, lookup bots and counterfeits, and holds gambling and returns", () => {
+    for (const title of ["Cards, bins e logins", "Bot de consulta", "Camisas Tailandesas 1:1"]) {
+      expect(screen("canal_teste", title).blocked, title).not.toEqual([]);
+    }
+    for (const title of ["Melhores slots", "Sorteios e premiações", "Operação no forex"]) {
+      expect(screen("canal_teste", title).review, title).not.toEqual([]);
+    }
+  });
+
   it("reads the public preview of Telegram", () => {
     const page = (extra: string) =>
       `<div class="tgme_page_title" dir="auto">\n <span dir="auto">A &amp; B</span>\n</div><div class="tgme_page_extra">${extra}</div>`;
