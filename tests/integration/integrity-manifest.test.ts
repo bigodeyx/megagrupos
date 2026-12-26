@@ -70,13 +70,15 @@ describe("schema manifest", () => {
           ? ["megagrupos_app_admin:EXECUTE"]
           : name.startsWith("auth_verifier_")
             ? ["megagrupos_auth_verifier:EXECUTE"]
-            : /^moderation_chain_(snapshot|proof)\(/.test(name)
-              ? ["megagrupos_chain_exporter:EXECUTE"]
-              : /^moderation_(list_submissions|get_submission|approve_submission|reject_submission|audit_events|publish_community|restore_community|suspend_community|archive_community|record_verification|list_reports|get_report|resolve_report|open_approval|cancel_approval|get_approval|list_approvals|confirm_age_rating|release_legal_hold|dismiss_grave_report|list_grave_reports|get_grave_report|resolve_grave_report)\(/.test(
-                    name,
-                  )
-                ? ["megagrupos_app_admin:EXECUTE"]
-                : [];
+            : /^public_(submit_community|submission_retention)\(/.test(name)
+              ? ["megagrupos_app_public:EXECUTE"]
+              : /^moderation_chain_(snapshot|proof)\(/.test(name)
+                ? ["megagrupos_chain_exporter:EXECUTE"]
+                : /^moderation_(list_submissions|get_submission|approve_submission|reject_submission|audit_events|publish_community|restore_community|suspend_community|archive_community|record_verification|list_reports|get_report|resolve_report|open_approval|cancel_approval|get_approval|list_approvals|confirm_age_rating|release_legal_hold|dismiss_grave_report|list_grave_reports|get_grave_report|resolve_grave_report)\(/.test(
+                      name,
+                    )
+                  ? ["megagrupos_app_admin:EXECUTE"]
+                  : [];
         expect(fn.acl, name).toEqual(expected);
       } else {
         expect(fn.owner, name).toBe("OWNER");
