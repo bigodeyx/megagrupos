@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 // Explicit ".ts" extensions: on hosts without the native compiler this file is loaded as an ES module
 // by Node itself, which does not guess extensions. The same holds for everything it imports.
 import { securityHeaders } from "./src/lib/security-headers.ts";
-import { getSiteUrl, isIndexingEnabled } from "./src/lib/site.ts";
+import { getSiteUrl, isIndexingEnabled, siteConfig } from "./src/lib/site.ts";
 
 const indexingEnabled = isIndexingEnabled();
 
@@ -17,6 +17,17 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
   poweredByHeader: false,
   reactStrictMode: true,
+  // One address per page: "www" moves permanently to the bare domain, keeping path and query.
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: `www.${siteConfig.domain}` }],
+        destination: `https://${siteConfig.domain}/:path*`,
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [{ source: "/:path*", headers }];
   },
