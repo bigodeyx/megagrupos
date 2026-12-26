@@ -56,6 +56,7 @@
     "db:verify-anchors": "node --no-warnings --experimental-strip-types scripts/db-verify-anchors.ts",
     "db:export-anchor": "node --no-warnings --experimental-strip-types scripts/db-export-anchor.ts",
     "db:manifest": "node scripts/db-manifest.mjs",
+    "db:retention": "node --no-warnings --experimental-strip-types scripts/db-retention.ts",
     "db:ping": "node --no-warnings --experimental-strip-types scripts/db-ping.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "auth:verifier": "node --no-warnings --experimental-strip-types scripts/auth-verifier.ts",

@@ -23,8 +23,9 @@ export default function Page() {
           <h2>Sugestões pelo formulário</h2>
           <p>
             Guardamos o que você enviar para revisar a sugestão; o e-mail é opcional, não é
-            publicado e serve só para falar sobre o envio. Para limitar abusos, guardamos por um
-            período curto um código derivado do seu endereço IP, não o próprio endereço. O
+            publicado e serve só para falar sobre o envio. Uma sugestão não analisada é apagada em
+            90 dias; o e-mail de uma analisada, em 30 dias após a decisão. Para limitar abusos,
+            guardamos por 24 horas um código derivado do seu endereço IP, não o próprio endereço. O
             formulário usa o Cloudflare Turnstile, que recebe dados do seu navegador para distinguir
             pessoas de robôs. Você pode pedir a exclusão por e-mail.
           </p>

@@ -70,7 +70,7 @@ describe("schema manifest", () => {
           ? ["megagrupos_app_admin:EXECUTE"]
           : name.startsWith("auth_verifier_")
             ? ["megagrupos_auth_verifier:EXECUTE"]
-            : /^public_submit_community\(/.test(name)
+            : /^public_(submit_community|submission_retention)\(/.test(name)
               ? ["megagrupos_app_public:EXECUTE"]
               : /^moderation_chain_(snapshot|proof)\(/.test(name)
                 ? ["megagrupos_chain_exporter:EXECUTE"]

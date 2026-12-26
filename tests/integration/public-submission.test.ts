@@ -127,4 +127,31 @@ describe("public submission function", () => {
     }
     expect(POOL_LIMITS.statement_timeout).toBeGreaterThan(POOL_LIMITS.lock_timeout);
   });
+
+  it("stops one address at ten a day even across hours", async (context) => {
+    if (!visitor) return context.skip();
+    await disposable.pool.query("DELETE FROM submission_rate");
+    const ip = randomBytes(32);
+    await disposable.pool.query(
+      "INSERT INTO submission_rate SELECT $1, now() - interval '2 hours' FROM generate_series(1, 10)",
+      [ip],
+    );
+    expect(await submit("dia_cheio", ip)).toBe("rate_limited");
+  });
+
+  it("cannot be held up by a login that takes advisory locks", async (context) => {
+    if (!visitor) return context.skip();
+    await disposable.pool.query("DELETE FROM submission_rate");
+    const client = await visitor.pool.connect();
+    try {
+      await client.query("SELECT pg_advisory_lock(hashtext('public_submit_community'))");
+      await expect(client.query("SELECT 1 FROM submission_gate FOR UPDATE")).rejects.toMatchObject({
+        code: "42501",
+      });
+      expect(await submit("sem_trava", randomBytes(32))).toBe("received");
+    } finally {
+      await client.query("SELECT pg_advisory_unlock_all()");
+      client.release();
+    }
+  });
 });

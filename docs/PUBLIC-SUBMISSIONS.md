@@ -21,8 +21,8 @@ Exceção de arquitetura: o site público pode importar apenas `src/domain/teleg
    `megagrupos_app_public`.
 3. Criar o widget no Cloudflare Turnstile.
 4. Definir na Hostinger as variáveis de `.env.example` e gerar novo build.
-5. Atualizar a política de privacidade (e-mail opcional, Turnstile, prazo de guarda).
-6. Definir a rotina que expurga o e-mail de contato e como as pendências serão revisadas.
+5. Aprovar os prazos de `DATA-RETENTION.md`, agendar `db:retention` e revisar a política.
+6. Fazer os testes de `REAL-ENVIRONMENT-TESTS.md` e definir como as pendências serão revisadas.
 
 ## Pendências
 

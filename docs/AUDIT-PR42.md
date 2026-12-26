@@ -1,6 +1,6 @@
 # Auditoria direcionada do PR 42 (formulário público)
 
-Data: 26/12/2026. Feita pelo mesmo autor da implementação: **não substitui auditoria independente**.
+Data: 26/12/2026. Os achados abertos foram retomados em `READINESS-PR42.md`. Feita pelo mesmo autor da implementação: **não substitui auditoria independente**.
 Formulário desligado; nada foi integrado, publicado ou aplicado a banco persistente; nenhuma
 credencial real usada.
 

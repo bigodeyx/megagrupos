@@ -641,6 +641,16 @@
       "rowSecurity": false,
       "acl": []
     },
+    "submission_gate": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_definer:SELECT",
+        "megagrupos_definer:UPDATE"
+      ]
+    },
     "submission_rate": {
       "kind": "table",
       "owner": "OWNER",
@@ -658,6 +668,7 @@
       "options": [],
       "rowSecurity": false,
       "acl": [
+        "megagrupos_definer:DELETE",
         "megagrupos_definer:INSERT(contact)",
         "megagrupos_definer:INSERT(description)",
         "megagrupos_definer:INSERT(language)",
@@ -669,18 +680,22 @@
         "megagrupos_definer:INSERT(title)",
         "megagrupos_definer:INSERT(type)",
         "megagrupos_definer:SELECT(community_id)",
+        "megagrupos_definer:SELECT(contact_purged_at)",
         "megagrupos_definer:SELECT(created_at)",
         "megagrupos_definer:SELECT(description)",
         "megagrupos_definer:SELECT(id)",
         "megagrupos_definer:SELECT(language)",
         "megagrupos_definer:SELECT(normalized_telegram_url)",
         "megagrupos_definer:SELECT(proposed_age_rating)",
+        "megagrupos_definer:SELECT(reviewed_at)",
         "megagrupos_definer:SELECT(status)",
         "megagrupos_definer:SELECT(suggested_category_name)",
         "megagrupos_definer:SELECT(telegram_username)",
         "megagrupos_definer:SELECT(title)",
         "megagrupos_definer:SELECT(type)",
         "megagrupos_definer:UPDATE(community_id)",
+        "megagrupos_definer:UPDATE(contact)",
+        "megagrupos_definer:UPDATE(contact_purged_at)",
         "megagrupos_definer:UPDATE(rejection_reason)",
         "megagrupos_definer:UPDATE(reviewed_at)",
         "megagrupos_definer:UPDATE(reviewed_by)",
@@ -2028,13 +2043,24 @@
         "megagrupos_app_admin:EXECUTE"
       ]
     },
+    "public_submission_retention()": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "b4ef396f0d61e01e9b74863595caa1f0",
+      "acl": [
+        "megagrupos_app_public:EXECUTE"
+      ]
+    },
     "public_submit_community(p_type text, p_title text, p_description text, p_raw_url text, p_username text, p_url text, p_category text, p_contact text, p_ip_hash bytea)": {
       "owner": "megagrupos_definer",
       "securityDefiner": true,
       "config": [
         "search_path=pg_catalog, public, pg_temp"
       ],
-      "bodyHash": "8a2b1ac6de0f74bea1c1720287729321",
+      "bodyHash": "06b55107475e99b8706ee70d53a118d7",
       "acl": [
         "megagrupos_app_public:EXECUTE"
       ]
@@ -2663,6 +2689,8 @@
     "submission_change_pending.submission_change_pending_pkey | PRIMARY KEY (id)",
     "submission_change_pending.submission_change_pending_settle | TRIGGER DEFERRABLE INITIALLY DEFERRED",
     "submission_change_pending.submission_change_pending_submission_id_fkey | FOREIGN KEY (submission_id) REFERENCES submissions(id) ON DELETE RESTRICT",
+    "submission_gate.submission_gate_only_row_check | CHECK (only_row)",
+    "submission_gate.submission_gate_pkey | PRIMARY KEY (only_row)",
     "submission_rate.submission_rate_ip_hash_check | CHECK ((octet_length(ip_hash) = 32))",
     "submissions.submissions_community_id_communities_id_fk | FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE RESTRICT",
     "submissions.submissions_community_only_when_approved | CHECK (((status = 'approved'::text) = (community_id IS NOT NULL)))",

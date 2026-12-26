@@ -31,7 +31,7 @@ export async function isRestrictedRole(pool: Pick<Pool, "query">): Promise<boole
                             OR has_any_column_privilege(c.oid, 'SELECT,INSERT,UPDATE')))
        AND NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                         WHERE n.nspname = 'public' AND p.prosecdef
-                          AND p.proname <> 'public_submit_community'
+                          AND p.proname NOT IN ('public_submit_community', 'public_submission_retention')
                           AND has_function_privilege(p.oid, 'EXECUTE'))
        AND NOT has_schema_privilege('public', 'CREATE') AS ok
       FROM pg_roles r WHERE r.rolname = current_user`);

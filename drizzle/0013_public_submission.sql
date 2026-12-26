@@ -10,9 +10,37 @@ CREATE INDEX submission_rate_ip_idx ON submission_rate (ip_hash, created_at);
 --> statement-breakpoint
 REVOKE ALL ON submission_rate FROM PUBLIC;
 --> statement-breakpoint
+-- Serialises submissions. A row lock, not an advisory lock: a login without rights on this table
+-- cannot hold it.
+CREATE TABLE submission_gate (only_row boolean PRIMARY KEY CHECK (only_row));
+--> statement-breakpoint
+INSERT INTO submission_gate VALUES (true);
+--> statement-breakpoint
+REVOKE ALL ON submission_gate FROM PUBLIC;
+--> statement-breakpoint
 GRANT CREATE ON SCHEMA public TO megagrupos_definer;
 --> statement-breakpoint
 SET ROLE megagrupos_definer;
+--> statement-breakpoint
+-- Retention (docs/DATA-RETENTION.md). No arguments: the periods cannot be chosen by the caller.
+CREATE FUNCTION public_submission_retention()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $fn$
+BEGIN
+  DELETE FROM submission_rate WHERE created_at < now() - interval '1 day';
+  DELETE FROM submissions WHERE status = 'received' AND created_at < now() - interval '90 days';
+  UPDATE submissions SET contact = NULL, contact_purged_at = now()
+   WHERE status <> 'received' AND contact_purged_at IS NULL
+     AND reviewed_at < now() - interval '30 days';
+END
+$fn$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public_submission_retention() FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public_submission_retention() TO megagrupos_app_public;
 --> statement-breakpoint
 CREATE FUNCTION public_submit_community(
   p_type text, p_title text, p_description text, p_raw_url text, p_username text, p_url text,
@@ -28,10 +56,12 @@ BEGIN
     RAISE EXCEPTION 'read committed required' USING ERRCODE = '25001';
   END IF;
   -- One submission at a time, so the limits below cannot be raced.
-  PERFORM pg_advisory_xact_lock(hashtext('public_submit_community'));
-  DELETE FROM submission_rate WHERE created_at < now() - interval '1 day';
+  PERFORM 1 FROM submission_gate FOR UPDATE;
+  PERFORM public_submission_retention();
   IF (SELECT count(*) FROM submission_rate
-       WHERE ip_hash = p_ip_hash AND created_at > now() - interval '1 hour') >= 5 THEN
+       WHERE ip_hash = p_ip_hash AND created_at > now() - interval '1 hour') >= 5
+     -- One address cannot keep the shared cap busy all day.
+     OR (SELECT count(*) FROM submission_rate WHERE ip_hash = p_ip_hash) >= 10 THEN
     RETURN 'rate_limited';
   END IF;
   -- Holds even if the address is wrong or the database login leaks.
@@ -68,6 +98,13 @@ RESET ROLE;
 REVOKE CREATE ON SCHEMA public FROM megagrupos_definer;
 --> statement-breakpoint
 GRANT SELECT, INSERT, DELETE ON submission_rate TO megagrupos_definer;
+--> statement-breakpoint
+-- UPDATE is what a row lock requires.
+GRANT SELECT, UPDATE ON submission_gate TO megagrupos_definer;
+--> statement-breakpoint
+-- Retention: delete expired pending rows and blank old contacts, still without reading them.
+GRANT DELETE, SELECT (reviewed_at, contact_purged_at), UPDATE (contact, contact_purged_at)
+  ON submissions TO megagrupos_definer;
 --> statement-breakpoint
 -- The definer may write these columns on insert; it still cannot read raw_telegram_url or contact.
 GRANT INSERT (type, title, description, raw_telegram_url, telegram_username, normalized_telegram_url,

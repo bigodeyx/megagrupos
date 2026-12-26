@@ -43,7 +43,9 @@ export async function submitCommunity(_: FormState | null, data: FormData): Prom
       parsed.value,
       hashAddress(config.ipSecret, address),
     );
-    if (outcome === "rate_limited") return failure("Muitos envios seguidos. Tente mais tarde.");
+    if (outcome === "rate_limited") {
+      return failure("Limite de envios atingido. Tente mais tarde ou envie por e-mail.");
+    }
     if (outcome === "queue_full") return failure("A fila de revisão está cheia. Tente mais tarde.");
     return RECEIVED;
   } catch {
