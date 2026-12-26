@@ -1,0 +1,47 @@
+"use server";
+
+import { headers } from "next/headers";
+import { getCatalog } from "@/lib/catalog";
+import { readSubmissionConfig } from "@/lib/submissions/config";
+import { parseSubmission } from "@/lib/submissions/input";
+import { hashAddress, saveSubmission, verifyTurnstile } from "@/lib/submissions/submit";
+
+export interface FormState {
+  ok: boolean;
+  message: string;
+}
+
+const RECEIVED: FormState = {
+  ok: true,
+  message: "Recebido. A sugestão passa por revisão antes de aparecer no site.",
+};
+
+export async function submitCommunity(_: FormState | null, data: FormData): Promise<FormState> {
+  const config = readSubmissionConfig();
+  const failure = (message: string) => ({ ok: false, message });
+  if (!config) return failure("O envio pelo site está desativado.");
+  // Honeypot: people do not see this field. Bots get the same answer as everyone.
+  if (data.get("website")) return RECEIVED;
+  const categories = (await getCatalog().categories()).map((category) => category.slug);
+  const parsed = parseSubmission((name) => data.get(name), categories);
+  if (!parsed.ok) return failure(parsed.message);
+  const token = data.get("cf-turnstile-response");
+  if (!(await verifyTurnstile(config.secretKey, typeof token === "string" ? token : ""))) {
+    return failure("Não foi possível confirmar que você não é um robô. Tente de novo.");
+  }
+  try {
+    const forwarded = (await headers()).get("x-forwarded-for");
+    const outcome = await saveSubmission(
+      config,
+      parsed.value,
+      hashAddress(config.ipSecret, forwarded),
+    );
+    if (outcome === "rate_limited") return failure("Muitos envios seguidos. Tente mais tarde.");
+    if (outcome === "queue_full") return failure("A fila de revisão está cheia. Tente mais tarde.");
+    return RECEIVED;
+  } catch {
+    // The error may carry connection details or what the visitor typed: log neither.
+    console.error("submission could not be saved");
+    return failure("Não foi possível enviar agora. Tente mais tarde.");
+  }
+}

@@ -120,6 +120,7 @@ describe("migrations on a disposable database", () => {
       "slug_redirects",
       "submission_categories",
       "submission_change_pending",
+      "submission_rate",
       "submissions",
       "totp_factors",
       "users",

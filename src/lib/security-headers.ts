@@ -6,10 +6,14 @@ export function securityHeaders(options: {
   indexing: boolean;
   https: boolean;
   development: boolean;
+  /** Only when the public form is on: its anti-bot widget comes from Cloudflare. */
+  turnstile?: boolean;
 }) {
+  const widget = options.turnstile ? " https://challenges.cloudflare.com" : "";
   const csp = [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline'${options.development ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'unsafe-inline'${options.development ? " 'unsafe-eval'" : ""}${widget}`,
+    ...(widget ? [`frame-src${widget}`] : []),
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     "connect-src 'self'",

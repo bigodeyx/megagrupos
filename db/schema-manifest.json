@@ -641,12 +641,33 @@
       "rowSecurity": false,
       "acl": []
     },
+    "submission_rate": {
+      "kind": "table",
+      "owner": "OWNER",
+      "options": [],
+      "rowSecurity": false,
+      "acl": [
+        "megagrupos_definer:DELETE",
+        "megagrupos_definer:INSERT",
+        "megagrupos_definer:SELECT"
+      ]
+    },
     "submissions": {
       "kind": "table",
       "owner": "OWNER",
       "options": [],
       "rowSecurity": false,
       "acl": [
+        "megagrupos_definer:INSERT(contact)",
+        "megagrupos_definer:INSERT(description)",
+        "megagrupos_definer:INSERT(language)",
+        "megagrupos_definer:INSERT(normalized_telegram_url)",
+        "megagrupos_definer:INSERT(proposed_age_rating)",
+        "megagrupos_definer:INSERT(raw_telegram_url)",
+        "megagrupos_definer:INSERT(suggested_category_name)",
+        "megagrupos_definer:INSERT(telegram_username)",
+        "megagrupos_definer:INSERT(title)",
+        "megagrupos_definer:INSERT(type)",
         "megagrupos_definer:SELECT(community_id)",
         "megagrupos_definer:SELECT(created_at)",
         "megagrupos_definer:SELECT(description)",
@@ -2007,6 +2028,17 @@
         "megagrupos_app_admin:EXECUTE"
       ]
     },
+    "public_submit_community(p_type text, p_title text, p_description text, p_raw_url text, p_username text, p_url text, p_category text, p_contact text, p_ip_hash bytea)": {
+      "owner": "megagrupos_definer",
+      "securityDefiner": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ],
+      "bodyHash": "42bc322cbdeacb262d05ed0d5e99af20",
+      "acl": [
+        "megagrupos_app_public:EXECUTE"
+      ]
+    },
     "purge_reporter_contacts(older_than interval)": {
       "owner": "OWNER",
       "securityDefiner": false,
@@ -2631,6 +2663,7 @@
     "submission_change_pending.submission_change_pending_pkey | PRIMARY KEY (id)",
     "submission_change_pending.submission_change_pending_settle | TRIGGER DEFERRABLE INITIALLY DEFERRED",
     "submission_change_pending.submission_change_pending_submission_id_fkey | FOREIGN KEY (submission_id) REFERENCES submissions(id) ON DELETE RESTRICT",
+    "submission_rate.submission_rate_ip_hash_check | CHECK ((octet_length(ip_hash) = 32))",
     "submissions.submissions_community_id_communities_id_fk | FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE RESTRICT",
     "submissions.submissions_community_only_when_approved | CHECK (((status = 'approved'::text) = (community_id IS NOT NULL)))",
     "submissions.submissions_contact_format | CHECK (((contact IS NULL) OR (((char_length(contact) >= 3) AND (char_length(contact) <= 254)) AND (contact ~ '^[^@[:space:]]+@[^@[:space:]]+$'::text))))",

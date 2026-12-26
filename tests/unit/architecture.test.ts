@@ -18,7 +18,9 @@ function isInternal(root: string) {
   const folders = ["src/domain", "src/services", "src/db", "src/auth", "src/auth-verifier"].map(
     (folder) => join(root, folder),
   );
-  return (file: string) => folders.some((folder) => isInside(file, folder));
+  // The only exception: the pure link normaliser (no I/O), used by the public submission form.
+  const pure = join(root, "src", "domain", "telegram-url.ts");
+  return (file: string) => file !== pure && folders.some((folder) => isInside(file, folder));
 }
 
 /** Server-side entry points: every file under src/app, middleware/proxy, instrumentation, "use server" files. */
