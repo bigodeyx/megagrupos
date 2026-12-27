@@ -39,25 +39,59 @@ toda rota `/adultos` responde 404 e o rodapé não a menciona.
 - Um teste barra código geral que importe qualquer coisa da área além do interruptor.
 - Fora do sitemap; `noindex` no cabeçalho e na página; meta `rating=adult`; sem imagens.
 
-## Acesso
+## Listas
 
-O único método é a autodeclaração, gravada em cookie de sessão restrito a `/adultos`. **Não é
-verificação de idade** (`acceptableForProduction: false`). Antes da declaração, nenhum registro vai no
-HTML. Um método aprovado juridicamente substitui o `AgeVerifier` em `gate.ts`.
+Nove registros por página, com filtros por categoria, tipo e texto no endereço
+(`?categoria=&tipo=&q=&pagina=`), sem JavaScript. Valores desconhecidos e categorias fechadas são
+ignorados; página inexistente responde 404.
 
-## Denúncias
+## Acesso e idade
 
-Menor de idade, imagem íntima sem consentimento e exploração suspendem a ficha na hora; a lista de
-fichas do formulário mostra só códigos. **Armazenamento apenas em memória**: some ao reiniciar, não
-notifica ninguém e não tem fila de moderação. Qualquer visitante pode suspender um registro, o que
-serve para demonstrar e precisa de proteção contra abuso antes de uso real.
+`age.ts` define a interface `AgeAssuranceProvider`: um método confere a resposta e diz se é
+`declared` ou `verified`. O cookie leva só o método, a validade (2 h) e uma assinatura, nunca
+documento ou data de nascimento. O único método é a autodeclaração, que **não é verificação de
+idade** e não pode abrir a seção ao público. `ADULT_AGE_PROVIDER` desconhecido é erro.
+
+## Denúncias, fila e proteção contra abuso
+
+| Motivo | Prioridade | Suspende na hora |
+| --- | --- | --- |
+| Menor de idade | 1 | sim, sempre |
+| Imagem íntima sem consentimento, exploração | 2 | sim |
+| Outro conteúdo ilegal | 3 | sim |
+| Classificação errada, direitos autorais, outro | 4 a 6 | não |
+
+Por endereço, em 24 h (guarda-se só um HMAC dele, apagado depois):
+
+- denúncia repetida devolve o mesmo protocolo;
+- após 5 fichas suspensas, novas denúncias graves são aceitas e priorizadas, mas não suspendem
+  (marcadas `limit`); denúncia de menor nunca entra no limite;
+- após 10 denúncias dos demais motivos, novas são recusadas;
+- três ou mais graves marcam as seguintes como `burst`.
+
+Passos do moderador: assumir, manter a retirada ou restaurar. Restaurar ficha com motivo grave exige
+duas pessoas diferentes. Cada passo fica num histórico que não aceita alteração. Não há tela: os nomes
+de moderador ainda não são autenticados.
+
+Limites conhecidos: quem troca de endereço contorna os limites, e uma única denúncia de menor derruba
+qualquer ficha (escolha deliberada). O cabeçalho de endereço da hospedagem ainda não foi conferido.
+Sem `ADULT_GATE_SECRET`, a chave muda a cada reinício e os limites recomeçam.
+
+## Onde as denúncias ficam
+
+- Padrão: memória do processo, perdida ao reiniciar.
+- Teste: tabela `reports` do projeto mais `db/experimental/adult-report-triage.sql`, em banco local
+  `megagrupos_test_<16 hex>` já migrado e preparado (`ADULT_TEST_DATABASE_URL`). Qualquer outro
+  banco é recusado. Testes: `pnpm test:integration adult-reports` (precisa dos papéis do banco).
+
+Nada notifica a equipe.
 
 ## Categorias
 
-Geral, casais, LGBT+ e fetiches. "Amadoras" e "vendas", que existem no site de referência, aparecem
-**fechadas**: são as de maior risco de material sem consentimento.
+Geral, casais, LGBT+ e fetiches. "Amadoras" e "vendas" ficam **fechadas**: são as de maior risco de
+material sem consentimento.
 
 ## Falta para uso real
 
-Banco de dados e migrations (o modelo já prevê `age_rating`), painel e fila de moderação (S5),
-aferição de idade, limite de envios, política de privacidade da área, paginação e a revisão jurídica.
+Integração descrita em `ADULT-INTEGRATION.md`, aferição de idade aceita juridicamente, aviso à
+equipe, política de privacidade da área e revisão jurídica.

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { requireAdultSection } from "@/lib/adult/gate";
+import { hasAdultAccess, requireAdultSection } from "@/lib/adult/gate";
 import { leaveAdultSection } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +25,7 @@ const NAV = [
 
 export default async function Layout({ children }: { children: ReactNode }) {
   await requireAdultSection();
+  const entered = await hasAdultAccess();
   return (
     <>
       <p className="bg-amber-100 px-4 py-2 text-center text-sm font-semibold text-amber-950">
@@ -35,8 +36,12 @@ export default async function Layout({ children }: { children: ReactNode }) {
           <span className="rounded-full border border-white/40 px-3 py-0.5 text-sm font-bold">
             +18
           </span>
-          <nav aria-label="Área adulta">
-            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          {/* One row that scrolls on small screens, on its own line below the badge. */}
+          <nav
+            aria-label="Área adulta"
+            className="order-last w-full overflow-x-auto sm:order-none sm:w-auto"
+          >
+            <ul className="flex gap-x-4 py-1 text-sm whitespace-nowrap">
               {NAV.map(([href, label]) => (
                 <li key={href}>
                   <Link href={href} prefetch={false} className="hover:underline">
@@ -46,11 +51,13 @@ export default async function Layout({ children }: { children: ReactNode }) {
               ))}
             </ul>
           </nav>
-          <form action={leaveAdultSection} className="ml-auto">
-            <button type="submit" className="text-sm font-semibold underline">
-              Sair da área +18
-            </button>
-          </form>
+          {entered && (
+            <form action={leaveAdultSection} className="ml-auto">
+              <button type="submit" className="text-sm font-semibold underline">
+                Sair da área +18
+              </button>
+            </form>
+          )}
         </div>
       </div>
       {children}
