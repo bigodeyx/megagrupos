@@ -1,8 +1,9 @@
 // The only reader of adult records. General pages never import it (tests/unit/adult.test.ts).
 import { fold } from "../catalog/query.ts";
 import type { CommunityType } from "../catalog/types.ts";
-import { ADULT_CATEGORIES, ADULT_DEMO } from "./demo.ts";
-import { adultRecordExists, reportStore } from "./store.ts";
+import { ADULT_CATEGORIES } from "./demo.ts";
+import { ADULT_RECORDS, adultRecordExists } from "./records.ts";
+import { reportStore } from "./store.ts";
 
 export const adultCategory = (slug: string) => ADULT_CATEGORIES.find((c) => c.slug === slug);
 
@@ -49,7 +50,7 @@ export async function adultList(
 ) {
   const q = fold(filter.q?.trim() ?? "");
   const hidden = await reportStore().hidden();
-  return ADULT_DEMO.filter(
+  return ADULT_RECORDS.filter(
     (c) =>
       !adultCategory(c.category)?.closed &&
       !hidden.has(c.slug) &&

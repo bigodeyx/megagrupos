@@ -15,7 +15,9 @@ import { isAdultSectionEnabled, isProductionRequest } from "@/lib/adult/config";
 import { ADULT_CATEGORIES, ADULT_DEMO } from "@/lib/adult/demo";
 import { MAX_DETAILS, MAX_OTHER_REPORTS, MAX_SUSPENSIONS } from "@/lib/adult/reports";
 import { createMemoryStore } from "@/lib/adult/store-memory";
-import { assertTestDatabase } from "@/lib/adult/store-pg";
+import { adultCatalogueErrors, REVIEW_CHECKS, toRecords } from "@/lib/adult/records";
+import { assertSafeDatabaseUrl } from "@/lib/adult/store-pg";
+import adultCatalogue from "../../data/adult-catalog.json";
 import { extractSpecifiers, listSourceFiles } from "../support/import-graph.ts";
 
 const local = { ADULT_SECTION_ENABLED: "true", NEXT_PUBLIC_SITE_URL: "http://localhost:3000" };
@@ -254,16 +256,66 @@ describe("reports", () => {
     expect((await store.hidden()).has("exemplo-01")).toBe(true);
   });
 
-  it("uses a database only when it is local and disposable", () => {
-    const name = "megagrupos_test_0123456789abcdef";
-    expect(() => assertTestDatabase(`postgres://u:p@localhost:5432/${name}`)).not.toThrow();
+  it("reaches a remote database only over a verified connection", () => {
+    expect(() => assertSafeDatabaseUrl("postgres://u:p@localhost:5432/x")).not.toThrow();
+    expect(() =>
+      assertSafeDatabaseUrl("postgres://u:p@db.example.com/x?sslmode=require"),
+    ).not.toThrow();
     for (const url of [
-      "postgres://u:p@localhost:5432/megagrupos_dev",
-      `postgres://u:p@db.example.com:5432/${name}`,
-      "postgres://u:p@localhost:5432/postgres",
+      "postgres://u:p@db.example.com/x",
+      "postgres://u:p@db.example.com/x?sslmode=disable",
+      "postgres://u:p@db.example.com/x?sslmode=no-verify",
     ]) {
-      expect(() => assertTestDatabase(url)).toThrow();
+      expect(() => assertSafeDatabaseUrl(url)).toThrow();
     }
+  });
+});
+
+describe("real adult entries", () => {
+  const review = {
+    date: "2027-01-05",
+    by: "ana",
+    ...Object.fromEntries(REVIEW_CHECKS.map((check) => [check, true])),
+  };
+  const entry = {
+    slug: "comunidade-teste",
+    type: "group",
+    title: "Comunidade de teste",
+    description: "Entrada usada só neste teste.",
+    category: "geral",
+    telegramUsername: "comunidade_teste",
+    review,
+  };
+  const errors = (change: object) =>
+    adultCatalogueErrors({ communities: [{ ...entry, ...change }] });
+
+  it("accepts an entry with its complete review, and keeps the review out of the page data", () => {
+    expect(errors({})).toEqual([]);
+    const [record] = toRecords({ communities: [entry] });
+    expect(record).toMatchObject({ demo: false, telegramUsername: "comunidade_teste" });
+    expect(record).not.toHaveProperty("review");
+  });
+
+  it.each([...REVIEW_CHECKS])("refuses an entry whose review did not confirm %s", (check) => {
+    expect(errors({ review: { ...review, [check]: false } })).not.toEqual([]);
+  });
+
+  it.each([
+    { review: undefined },
+    { category: "vendas" },
+    { category: "amadoras" },
+    { telegramUsername: "x" },
+    { extra: 1 },
+  ])("refuses %o", (change) => {
+    expect(errors(change)).not.toEqual([]);
+  });
+
+  it("publishes nothing yet, and shares no address with the general catalogue", () => {
+    expect(adultCatalogueErrors(adultCatalogue)).toEqual([]);
+    expect(adultCatalogue.communities).toEqual([]);
+    const general = new Set(catalog.communities.map((c) => c.telegramUsername));
+    const adult = adultCatalogue.communities as { telegramUsername: string }[];
+    expect(adult.filter((c) => general.has(c.telegramUsername))).toEqual([]);
   });
 });
 
@@ -301,7 +353,9 @@ describe("separation from the general catalogue", () => {
         extractSpecifiers(readFileSync(file, "utf8"))
           .filter(
             (s) =>
-              /(catalog\.json|lib\/catalog(?!\/types)|db\/|services\/)/.test(s) && !/adult/.test(s),
+              /(data\/catalog\.json|lib\/catalog(?!\/(types|blocked))|src\/db\/|services\/)/.test(
+                s,
+              ) && !/adult/.test(s),
           )
           .map((s) => `${name} -> ${s}`),
       );

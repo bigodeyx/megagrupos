@@ -1,20 +1,18 @@
-// Which store the running site uses: memory, or a disposable PostgreSQL database when
-// ADULT_TEST_DATABASE_URL points to one that was prepared.
+// Which store the running site uses: PostgreSQL when ADULT_DATABASE_URL is set, memory otherwise.
 import { createHmac, randomBytes } from "node:crypto";
 import { Pool } from "pg";
 import { clientAddress } from "./client-address.ts";
-import { ADULT_DEMO } from "./demo.ts";
+import { adultRecordExists } from "./records.ts";
 import type { ReportStore } from "./reports.ts";
 import { createMemoryStore } from "./store-memory.ts";
-import { assertTestDatabase, createPgStore } from "./store-pg.ts";
-
-export const adultRecordExists = (slug: string) => ADULT_DEMO.some((c) => c.slug === slug);
+import { assertSafeDatabaseUrl, createPgStore } from "./store-pg.ts";
 
 function create(): ReportStore {
-  const url = process.env.ADULT_TEST_DATABASE_URL;
+  const url = process.env.ADULT_DATABASE_URL;
   if (!url) return createMemoryStore(adultRecordExists);
-  assertTestDatabase(url);
-  return createPgStore(new Pool({ connectionString: url, max: 4, connectionTimeoutMillis: 5000 }));
+  assertSafeDatabaseUrl(url);
+  const pool = new Pool({ connectionString: url, max: 4, connectionTimeoutMillis: 5000 });
+  return createPgStore(pool, adultRecordExists);
 }
 
 // On globalThis so that pages and server actions see the same store.

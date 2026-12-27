@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { hasAdultAccess, requireAdultSection } from "@/lib/adult/gate";
+import { SHOWING_DEMO } from "@/lib/adult/records";
 import { leaveAdultSection } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +30,8 @@ export default async function Layout({ children }: { children: ReactNode }) {
   return (
     <>
       <p className="bg-amber-100 px-4 py-2 text-center text-sm font-semibold text-amber-950">
-        Ambiente de desenvolvimento: todos os registros desta área são fictícios.
+        Ambiente de desenvolvimento
+        {SHOWING_DEMO ? ": todos os registros desta área são fictícios." : "."}
       </p>
       <div className="bg-ink text-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">

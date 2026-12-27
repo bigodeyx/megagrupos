@@ -26,9 +26,22 @@ export async function AdultRecord({ type, slug }: { type: CommunityType; slug: s
         </Link>
       </p>
       <p className="text-ink/90 max-w-2xl text-lg">{record.description}</p>
-      <p className="border-line text-muted max-w-md rounded-2xl border border-dashed p-4 text-sm">
-        Sem link para o Telegram: este registro é fictício.
-      </p>
+      {record.telegramUsername ? (
+        <p>
+          <a
+            href={`https://t.me/${record.telegramUsername}`}
+            rel="nofollow noopener noreferrer"
+            target="_blank"
+            className="bg-brand-600 inline-block rounded-xl px-6 py-3 font-semibold text-white"
+          >
+            Abrir no Telegram
+          </a>
+        </p>
+      ) : (
+        <p className="border-line text-muted max-w-md rounded-2xl border border-dashed p-4 text-sm">
+          Sem link para o Telegram: este registro é fictício.
+        </p>
+      )}
       <Link
         href={`/adultos/denunciar?ficha=${record.slug}`}
         className="text-brand-700 font-semibold underline"

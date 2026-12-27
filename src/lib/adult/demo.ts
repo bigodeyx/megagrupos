@@ -1,5 +1,5 @@
 // Fictitious, non-explicit records used to build the interface. Nothing here is a real community:
-// there is no Telegram username and no link. Real records need the review in docs/ADULT-STRUCTURE.md.
+// there is no Telegram username and no link. Real records live in data/adult-catalog.json.
 import type { CommunityType } from "../catalog/types.ts";
 
 export interface AdultCategory {
@@ -18,7 +18,9 @@ export interface AdultCommunity {
   description: string;
   category: string;
   rating: "adult";
-  demo: true;
+  /** Only real, reviewed records have one. */
+  telegramUsername?: string;
+  demo: boolean;
 }
 
 const CLOSED = "Categoria fechada até existirem critérios de comprovação de idade e consentimento.";

@@ -35,6 +35,7 @@
   "scripts": {
     "dev": "next dev",
     "adult:dev": "node scripts/adult-dev.mjs",
+    "adult:reports": "node --no-warnings --experimental-strip-types --env-file-if-exists=.env.local scripts/adult-reports.ts",
     "build": "next build --webpack",
     "start": "next start",
     "admin:dev": "node scripts/admin-next.mjs dev",

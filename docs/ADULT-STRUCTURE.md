@@ -62,7 +62,7 @@ idade** e não pode abrir a seção ao público. `ADULT_AGE_PROVIDER` desconheci
 | Classificação errada, direitos autorais, outro | 4 a 6 | não |
 
 Só quando há endereço confiável (`ADULT_CLIENT_ADDRESS`, ligado no desenvolvimento; ver
-`ADULT-INTEGRATION.md`). Por endereço, em 24 h (guarda-se só um HMAC dele, apagado depois):
+`ADULT-MVP.md`). Por endereço, em 24 h (guarda-se só um HMAC dele, apagado depois):
 
 - denúncia repetida devolve o mesmo protocolo;
 - após 5 fichas suspensas, novas denúncias graves são aceitas e priorizadas, mas não suspendem
@@ -80,12 +80,10 @@ Sem `ADULT_GATE_SECRET`, a chave muda a cada reinício e os limites recomeçam.
 
 ## Onde as denúncias ficam
 
-- Padrão: memória do processo, perdida ao reiniciar.
-- Teste: tabela `reports` mais a proposta de migration 0015, em banco local
-  `megagrupos_test_<16 hex>` já migrado e preparado (`ADULT_TEST_DATABASE_URL`). Qualquer outro
-  banco é recusado. Testes: `pnpm test:integration adult-reports` (precisa dos papéis do banco).
+- Sem `ADULT_DATABASE_URL`: memória do processo, perdida ao reiniciar.
+- Com ela: PostgreSQL (`db/adult/reports.sql`), moderado por `pnpm adult:reports`.
 
-Nada notifica a equipe.
+Nada notifica a equipe ainda.
 
 ## Categorias
 
@@ -94,5 +92,4 @@ material sem consentimento.
 
 ## Falta para uso real
 
-Integração descrita em `ADULT-INTEGRATION.md`, aferição de idade aceita juridicamente, aviso à
-equipe, política de privacidade da área e revisão jurídica.
+Ver `ADULT-MVP.md`.
