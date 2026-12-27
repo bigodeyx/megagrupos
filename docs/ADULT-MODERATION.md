@@ -48,7 +48,9 @@ Refazer quando houver denúncia e a cada 90 dias. O Git guarda quem mudou o quê
 (precisa do `pg_dump`; se não estiver no PATH, definir `PG_DUMP`). Uma vez por semana, copiar para
 outro lugar e apagar o que tiver mais de 30 dias. A frase `ADULT_BACKUP_PASSPHRASE` fica também fora
 do computador: sem ela a cópia não abre. Testar a restauração em um banco vazio antes do lançamento:
-`decrypt <arquivo>`, criar os papéis (`db/adult/roles.sql`) e rodar o `.sql` com `psql`.
+`decrypt <arquivo>`; em um servidor novo, criar antes os logins
+(`CREATE ROLE adult_web LOGIN; CREATE ROLE adult_moderator LOGIN;`); rodar o `.sql` com
+`psql -f` e apagar o arquivo aberto.
 
 ## Segredos
 

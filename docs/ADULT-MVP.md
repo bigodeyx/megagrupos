@@ -76,6 +76,8 @@ até decisão; separação do catálogo geral; segredos fora do repositório.
 
 ## Configurar a Didit
 
+Passo a passo das três contas: `ADULT-SETUP.md`.
+
 No ambiente de testes (chave `sk_test_`, gratuito, não verifica ninguém de verdade): fluxo com prova
 de vida e estimativa de idade, mínimo 18, pedindo documento quando a estimativa ficar abaixo de 25
 (o site recusa estimativa menor que isso sem documento); retenção no menor prazo; região e contrato
