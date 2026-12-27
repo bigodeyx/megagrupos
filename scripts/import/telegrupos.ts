@@ -8,6 +8,7 @@ import { normalizeTelegramUrl } from "../../src/domain/telegram-url.ts";
 import { fold } from "../../src/lib/catalog/query.ts";
 import type { CatalogData, Community, CommunityType } from "../../src/lib/catalog/types.ts";
 import { catalogErrors } from "../../src/lib/catalog/validate.ts";
+import { isBlockedUsername } from "../../src/lib/catalog/blocked.ts";
 import { parseCsv } from "../catalog-import.ts";
 import { hasContactData, screen } from "./screening.ts";
 import { fetchPreview, type Preview } from "./telegram-preview.ts";
@@ -146,10 +147,14 @@ export async function importExport(options: {
     review: [],
     needsDescription: [],
   };
-  const suspended = new Set(options.suspended);
+  const local = new Set(options.suspended);
+  // The committed block list holds on every machine; the private file adds to it.
+  const suspended = { has: (name: string) => local.has(name) || isBlockedUsername(name) };
   const byUsername = new Map(catalog.communities.map((c) => [c.telegramUsername, c]));
   const slugs = new Set(catalog.communities.map((c) => c.slug));
-  for (const username of suspended) byUsername.delete(username);
+  for (const username of byUsername.keys()) {
+    if (suspended.has(username)) byUsername.delete(username);
+  }
   const imported = new Set(options.imported);
   const seen = new Set<string>();
   const present = new Set<string>();
@@ -301,7 +306,7 @@ export async function importExport(options: {
     } else report.absent.push(username);
   }
 
-  for (const username of suspended) imported.delete(username);
+  for (const username of imported) if (suspended.has(username)) imported.delete(username);
 
   const next = { categories: catalog.categories, communities: [...byUsername.values()] };
   const errors = catalogErrors(next);

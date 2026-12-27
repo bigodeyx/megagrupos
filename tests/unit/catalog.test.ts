@@ -6,6 +6,7 @@ import { TELEGRAM_USERNAME_PATTERN } from "../../src/db/schema/catalog-values.ts
 import { SLUG_PATTERN } from "../../src/db/reserved-slugs.ts";
 import { createStaticRepository, loadCatalog, PAGE_SIZE, paginate } from "@/lib/catalog";
 import { catalogErrors, SLUG_REGEX, USERNAME_REGEX } from "@/lib/catalog/validate";
+import { BLOCKED_HASHES, isBlockedUsername, usernameHash } from "@/lib/catalog/blocked";
 import type { CatalogData } from "@/lib/catalog/types";
 import { serializeJsonLd } from "@/lib/seo";
 import published from "../../data/catalog.json";
@@ -161,5 +162,20 @@ describe("spreadsheet import", () => {
   it("the example file has the expected columns", () => {
     const example = readFileSync("data/catalog.exemplo.csv", "utf8");
     expect(importRows(base, example, "2026-12-25").errors).toEqual([]);
+  });
+});
+
+describe("blocked addresses", () => {
+  const entry = published.communities[0]!;
+
+  it("refuses a catalogue that lists one, without naming it in the repository", () => {
+    const blocked = new Set([usernameHash(entry.telegramUsername.toUpperCase())]);
+    expect(catalogErrors(published, blocked)).toEqual([`community ${entry.slug}: blocked address`]);
+  });
+
+  it("holds three hashes, and none is in the published catalogue", () => {
+    expect(BLOCKED_HASHES.size).toBe(3);
+    for (const hash of BLOCKED_HASHES) expect(hash).toMatch(/^[a-f0-9]{64}$/);
+    expect(published.communities.filter((c) => isBlockedUsername(c.telegramUsername))).toEqual([]);
   });
 });

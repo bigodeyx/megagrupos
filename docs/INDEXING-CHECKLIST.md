@@ -3,8 +3,9 @@
 `SITE_INDEXING_ENABLED` continua desligado. Substitui a lista de impedimentos de 26/12.
 
 ## Feito neste PR
-- [x] Três fichas suspensas para revisão. A lista fica em arquivo local; o importador não as traz de
-      volta nesta máquina.
+- [x] Três fichas suspensas para revisão. `data/blocked.json` (só códigos, sem nomes nem motivo)
+      impede que voltem: o importador as recusa em qualquer máquina e o build falha se o catálogo as
+      contiver.
 - [x] Descrição e nome da ficha desatualizada corrigidos.
 - [x] 86 comunidades avaliadas uma a uma: **52 indexáveis, 34 fora dos buscadores** (continuam no site).
 - [x] Descrições das 52 reescritas a partir do que se vê nas publicações ou no perfil público.
@@ -26,22 +27,23 @@
 O número de membros não decidiu sozinho. Grupos não mostram mensagens publicamente: a avaliação deles
 usa apenas o perfil. Vale reavaliar as fichas fora dos buscadores a cada mês.
 
-## Falta, e depende do proprietário
-- [ ] **Nome civil ou razão social do responsável** para Termos e Privacidade
-      (`operatorName` em `src/lib/site.ts`).
-- [ ] CPF/CNPJ e endereço: informar se quiser publicar; a necessidade deve ser confirmada por advogado.
-- [ ] Cidade do foro, se quiser cláusula de foro.
-- [ ] E-mail de contato: confirmar o atual ou informar um do domínio.
-- [ ] Ler e aprovar Sobre, Termos e Privacidade (não houve revisão jurídica).
-- [ ] Decidir sobre as fichas apontadas na lista privada como candidatas a suspensão.
-- [ ] Autorizar o merge e o deploy deste PR.
+## Falta antes de ligar a indexação
+- [ ] Autorizar o merge e o deploy deste PR (`LAUNCH.md`).
 - [ ] Autorizar, em separado, `SITE_INDEXING_ENABLED=true`.
 
+## Decisão do proprietário sobre identificação
+Não publicar nome civil, CPF, CNPJ nem endereço pessoal. `operatorName` fica vazio e nenhuma
+identidade jurídica é inventada. **Não é requisito de busca** e não impede a indexação.
+
+## Para revisão legal (não bloqueia a busca)
+- [ ] A LGPD (art. 9º, III) prevê a identificação do controlador. Levar ao advogado se o contato por
+      e-mail basta, ou que identificação é exigível.
+- [ ] Ler Sobre, Termos e Privacidade (não houve revisão jurídica); decidir sobre cláusula de foro.
+- [ ] Confirmar o e-mail de contato ou criar um do domínio.
+- [ ] Decidir sobre as fichas apontadas na lista privada como candidatas a suspensão.
+
 ## No dia de ligar
-- [ ] Definir a variável na Hostinger, confirmar `NEXT_PUBLIC_SITE_URL=https://megagrupos.com` e fazer
-      novo build.
-- [ ] Conferir em produção `robots.txt`, sitemap, meta `robots` e canonical.
-- [ ] Cadastrar no Google Search Console e enviar o sitemap.
+Passos em `LAUNCH.md`.
 
 ## Pode ficar para depois
 Cinco categorias vazias na navegação; 15 títulos acima de 65 caracteres; `/favicon.ico` 404; descrição
