@@ -1,4 +1,8 @@
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { execFileSync } from "node:child_process";
+import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withDatabaseName } from "../../src/db/config.ts";
 import { ADULT_DEMO } from "../../src/lib/adult/demo.ts";
@@ -34,7 +38,13 @@ describe("adult reports in PostgreSQL", () => {
     const report = await file({ reason: "intimate", contact: "a@example.com" });
     // A new store, as after a restart, sees the same state.
     expect((await store().hidden()).has("exemplo-01")).toBe(true);
-    expect((await store().queue())[0]).toEqual(report);
+    // What the site gets back carries neither text nor contact; the moderator reads both.
+    expect(report.contact).toBe("");
+    expect((await store().queue())[0]).toEqual({
+      ...report,
+      details: expect.any(String),
+      contact: "a@example.com",
+    });
   });
 
   it("does not repeat a report, even when sent at the same time", async () => {
@@ -67,8 +77,8 @@ describe("adult reports in PostgreSQL", () => {
       ["restore", "bia"],
     ]);
     for (const sql of [
-      "DELETE FROM adult_report_history",
-      "UPDATE adult_report_history SET note = 'x'",
+      "DELETE FROM adult.report_history",
+      "UPDATE adult.report_history SET note = 'x'",
     ]) {
       await expect(database.pool.query(sql)).rejects.toThrow(/append-only/);
     }
@@ -84,7 +94,7 @@ describe("adult reports in PostgreSQL", () => {
           encoding: "utf8",
           env: {
             ...process.env,
-            ADULT_DATABASE_URL: withDatabaseName(baseDatabaseUrl(), database.name).href,
+            ADULT_MODERATOR_DATABASE_URL: withDatabaseName(baseDatabaseUrl(), database.name).href,
           },
         },
       );
@@ -94,12 +104,91 @@ describe("adult reports in PostgreSQL", () => {
     expect((await store().hidden()).has(code(15))).toBe(true);
   });
 
+  it("gives the site and the moderator only what each needs", async () => {
+    const as = (role: string) =>
+      new Pool({
+        connectionString: withDatabaseName(baseDatabaseUrl(), database.name).href,
+        options: `-c role=${role}`,
+        max: 1,
+      });
+    const web = as("adult_web");
+    const moderator = as("adult_moderator");
+    try {
+      // The whole public flow works with the site's login.
+      const site = createPgStore(web, known);
+      const sent = await site.file({
+        ...input,
+        slug: code(16),
+        reason: "minor",
+        details: "texto",
+        contact: "a@example.com",
+        reporter: "i",
+      });
+      if (!sent.ok) throw new Error(sent.error);
+      await site.markAlerted(sent.report.protocol);
+      expect((await site.hidden()).has(code(16))).toBe(true);
+      for (const forbidden of [
+        "SELECT details FROM adult.reports",
+        "SELECT contact FROM adult.reports",
+        "UPDATE adult.reports SET status = 'dismissed'",
+        "DELETE FROM adult.reports",
+        "SELECT * FROM adult.report_history",
+        "CREATE TABLE adult.x (n int)",
+      ]) {
+        await expect(web.query(forbidden)).rejects.toMatchObject({ code: "42501" });
+      }
+      const desk = createPgStore(moderator, known);
+      expect(await desk.queue()).toContainEqual(
+        expect.objectContaining({ details: "texto", contact: "a@example.com" }),
+      );
+      expect(await desk.decide(sent.report.protocol, "uphold", "ana")).toMatchObject({ ok: true });
+      for (const forbidden of [
+        "DELETE FROM adult.reports",
+        "UPDATE adult.reports SET details = ''",
+        "DELETE FROM adult.report_history",
+      ]) {
+        await expect(moderator.query(forbidden)).rejects.toMatchObject({ code: "42501" });
+      }
+    } finally {
+      await web.end();
+      await moderator.end();
+    }
+  });
+
+  it("backs up encrypted, readable only with the passphrase", () => {
+    const folder = mkdtempSync(join(tmpdir(), "adult-backup-"));
+    try {
+      const url = withDatabaseName(baseDatabaseUrl(), database.name);
+      const run = (...args: string[]) =>
+        execFileSync(
+          process.execPath,
+          ["--no-warnings", "--experimental-strip-types", "scripts/adult-reports.ts", ...args],
+          {
+            env: {
+              ...process.env,
+              ADULT_MODERATOR_DATABASE_URL: url.href,
+              ADULT_BACKUP_PASSPHRASE: "uma-frase-so-de-teste",
+              ADULT_BACKUP_DIR: folder,
+              PG_DUMP: process.env.PG_DUMP || "pg_dump",
+            },
+          },
+        );
+      run("backup");
+      const file = join(folder, readdirSync(folder)[0]!);
+      expect(readFileSync(file).includes("adult.reports")).toBe(false);
+      run("decrypt", file);
+      expect(readFileSync(`${file}.sql`, "utf8")).toContain("CREATE TABLE adult.reports");
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
   it("forgets the address hash after a day", async () => {
     await file({ slug: code(13), reporter: "f" });
-    await database.pool.query("UPDATE adult_reports SET created_at = now() - interval '2 days'");
+    await database.pool.query("UPDATE adult.reports SET created_at = now() - interval '2 days'");
     await file({ slug: code(14), reporter: "g" });
     const kept = await database.pool.query(
-      "SELECT count(*)::int AS n FROM adult_reports WHERE reporter_hash IS NOT NULL",
+      "SELECT count(*)::int AS n FROM adult.reports WHERE reporter_hash IS NOT NULL",
     );
     expect(kept.rows[0].n).toBe(1);
   });

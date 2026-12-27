@@ -9,6 +9,8 @@ export const REVIEW_CHECKS = [
   "consent", // no leaked or third-party intimate material
   "noSaleOfUnverified", // does not sell material of unknown origin
   "linkAndPostsSeen", // the reviewer opened the community and read what it posts
+  "lawful", // nothing offered there is illegal
+  "adultRating", // the age rating of the community was assessed as 18
 ] as const;
 
 const KEYS = ["slug", "type", "title", "description", "category", "telegramUsername", "review"];
@@ -40,6 +42,8 @@ export function adultCatalogueErrors(value: unknown): string[] {
       bad("review without a date");
     }
     if (typeof review.by !== "string" || !review.by.trim()) bad("review without a reviewer");
+    // Where the link came from, in words.
+    if (typeof review.source !== "string" || !review.source.trim()) bad("review without a source");
     for (const check of REVIEW_CHECKS) {
       if (review[check] !== true) bad(`review did not confirm ${check}`);
     }

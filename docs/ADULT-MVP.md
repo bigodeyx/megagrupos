@@ -6,17 +6,40 @@ Situação em 27/12/2026. Não é parecer jurídico.
 
 | Peça | Como fica | Situação |
 | --- | --- | --- |
-| Layout, categorias, navegação, busca | as páginas em `/adultos` | pronto |
-| Comunidades | `data/adult-catalog.json`, uma ficha por vez, com a revisão registrada | pronto, vazio |
-| Aprovação | manual: cada entrada é um commit revisado | pronto |
-| Denúncias | duas tabelas em um PostgreSQL (`db/adult/reports.sql`) | pronto, falta o banco |
-| Moderação | `pnpm adult:reports`, no computador do responsável | pronto |
-| Idade | fornecedor externo atrás de `AgeAssuranceProvider` | **falta escolher e contratar** |
-| Aviso de denúncia grave | e-mail para o responsável | falta |
+| Layout, categorias, navegação, busca | páginas em `/adultos` | pronto |
+| Comunidades | `data/adult-catalog.json`, revisão individual por entrada | pronto, vazio |
+| Idade | Didit (`src/lib/adult/didit.ts`): estimativa facial, documento abaixo de 25 | escrito; **não testado contra o serviço** |
+| Denúncias | PostgreSQL externo, logins separados para site e moderador | testado em PostgreSQL local |
+| Aviso de denúncia grave | bot do Telegram | escrito; falta criar o bot |
+| Moderação | `pnpm adult:reports` (`ADULT-MODERATION.md`) | pronto |
+| Cópia de segurança | cifrada, por comando | testada localmente |
+| Candidatos à importação | listas privadas em `imports/`, fora do Git | pronto, nada importado |
 
-Sem painel web, sem login e sem as migrations do catálogo geral. O painel central, a permissão de
-escopo adulto e a trilha encadeada ficam para depois; até lá a trilha são o Git (entradas) e
-`adult_report_history` (denúncias). Quem tem a `ADULT_DATABASE_URL` é o moderador.
+Sem painel web. Comunidade real só aparece com aferição `verified`, banco, segredo e aviso
+configurados; senão a área responde 404. Em endereço público ela continua recusada em qualquer caso.
+
+## O que ainda impede o lançamento
+
+| # | Condição | Quem |
+| --- | --- | --- |
+| 1 | Parecer jurídico (dúvidas abaixo) | responsável |
+| 2 | Conta na Didit, fluxo de idade e chaves de teste; percorrer aprovado, recusado e dúvida no ambiente de testes e conferir os nomes dos campos da resposta | responsável, depois eu |
+| 3 | Contrato de tratamento de dados com a Didit (processa fora do Brasil, na União Europeia por padrão) e chave `sk_live_` | responsável |
+| 4 | Projeto PostgreSQL externo; `init`, senhas dos dois logins, TLS conferido, restauração de cópia testada | responsável, depois eu |
+| 5 | Bot do Telegram e `test-alert`; quem olha a fila e em quanto tempo; segunda pessoa para restaurar | responsável |
+| 6 | Cabeçalho do endereço do visitante validado na Hostinger | eu, com acesso publicado em teste |
+| 7 | Regras, privacidade da aferição e canal de remoção revisados | eu redijo, advogado revisa |
+| 8 | Ao menos uma comunidade revisada | responsável |
+| 9 | PR #45 na `main` e bloqueio aplicado às fichas adultas | responsável autoriza |
+| 10 | Trocar a trava de endereço público pela conferência acima e publicar | eu, com autorização |
+
+## Cobertura de testes
+
+Coberto: regras de ativação e separação; quem conta como adulto; sessão, exclusão e falhas do
+fornecedor (com serviço simulado); revisão das entradas; denúncias, limites, concorrência, histórico
+e permissões no PostgreSQL; aviso; cópia cifrada; páginas no navegador sem JavaScript com a
+declaração. **Não coberto:** a Didit de verdade; o botão e o retorno da aferição no navegador; o
+banco hospedado e o TLS dele; o envio real do Telegram; o cabeçalho da Hostinger.
 
 ## O que a lei pede
 
@@ -51,22 +74,21 @@ Fontes: [Lei 15.211](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/le
 revisão individual; categorias de risco fechadas; suspensão imediata em denúncia grave; `noindex`
 até decisão; separação do catálogo geral; segredos fora do repositório.
 
-## Passos até publicar
+## Configurar a Didit
 
-1. **Parecer jurídico** sobre as dúvidas acima. Pode correr em paralelo.
-2. **Fornecedor de idade** (conta, contrato, chaves de teste). Escrevo o adaptador e o retorno.
-   Candidatos encontrados, sem avaliação: Didit, Unico, Yoti. Preços de site de fornecedor, não
-   conferidos: cerca de US$ 0,10 por estimativa facial.
-3. **Banco:** a Hostinger não oferece PostgreSQL gerenciado nos planos web. Usar um externo
-   (por exemplo um projeto novo no Supabase, separado do outro site), com `sslmode=require`,
-   e `pnpm adult:reports init`.
-4. **Plantão:** quem olha a fila, em quanto tempo, e o e-mail de aviso. Restaurar ficha com motivo
-   grave exige uma segunda pessoa; sozinho, ela continua suspensa.
-5. **Endereço do visitante:** validar o cabeçalho da Hostinger e definir `ADULT_CLIENT_ADDRESS`.
-6. **Páginas:** regras, privacidade da aferição e canal de remoção revisados.
-7. **Fichas:** revisar uma a uma. Começar com poucas.
-8. Trocar a trava de endereço público por uma conferência dos itens 2 a 5, testar em endereço de
-   teste protegido e, com autorização, publicar.
+No ambiente de testes (chave `sk_test_`, gratuito, não verifica ninguém de verdade): fluxo com prova
+de vida e estimativa de idade, mínimo 18, pedindo documento quando a estimativa ficar abaixo de 25
+(o site recusa estimativa menor que isso sem documento); retenção no menor prazo; região e contrato
+revisados. O site pede a exclusão da sessão logo após ler a decisão.
 
-Depois que o PR #45 entrar na `main`: trazer a `main` para este ramo e aplicar `data/blocked.json`
-também às fichas adultas.
+## Lista de candidatos
+
+`imports/adult-candidatos.csv` (a revisar, uma a uma) e `imports/adult-excluidos.csv` (com o motivo),
+feitas só a partir do texto da exportação, sem abrir links. A triagem por palavras erra nos dois
+sentidos: estar entre os candidatos não quer dizer que é seguro.
+
+## Banco externo
+
+Usar um projeto separado do outro site, no Brasil se disponível, com `sslmode=verify-full` e o
+certificado do provedor se ele não for de uma autoridade conhecida. Conferir o plano: cópias
+automáticas podem não estar incluídas; por isso há o comando próprio.

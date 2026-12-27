@@ -66,6 +66,8 @@ export interface Report {
   suspends: boolean;
   flag?: Flag;
   createdAt: number;
+  /** When the moderator was told of a grave report. */
+  alertedAt?: number;
 }
 
 export type Decision = "take" | "uphold" | "restore";
@@ -77,12 +79,15 @@ export interface HistoryEntry {
   at: number;
 }
 
-export type ReportResult = { ok: true; report: Report } | { ok: false; error: string };
+/** `created` is false for a repeated report, so that it is not announced twice. */
+export type ReportResult =
+  { ok: true; report: Report; created: boolean } | { ok: false; error: string };
 export type DecisionResult =
   { ok: true; status: ReportStatus; awaitingSecond?: true } | { ok: false; error: string };
 
 export interface ReportStore {
   file(input: ReportInput): Promise<ReportResult>;
+  markAlerted(protocol: string): Promise<void>;
   /** Records that must not be shown. */
   hidden(): Promise<Set<string>>;
   /** Open work: most urgent first, then oldest. */

@@ -24,17 +24,24 @@ export function assertSafeDatabaseUrl(url: string): void {
 }
 
 export async function initReportTables(pool: Pool): Promise<void> {
-  await pool.query(readFileSync(join(process.cwd(), "db/adult/reports.sql"), "utf8"));
+  for (const file of ["reports.sql", "roles.sql"]) {
+    await pool.query(readFileSync(join(process.cwd(), "db/adult", file), "utf8"));
+  }
 }
 
 type Row = Omit<Report, "createdAt" | "flag"> & {
   id: string;
   flag: Report["flag"] | null;
   created_at: Date;
+  alerted_at: Date | null;
 };
 
-const SELECT = `SELECT id, protocol, slug, reason, details, contact, status, priority, suspends,
-    flag, created_at FROM adult_reports`;
+const COLUMNS =
+  "id, protocol, slug, reason, status, priority, suspends, flag, created_at, alerted_at";
+/** What the moderator reads. */
+const SELECT = `SELECT ${COLUMNS}, details, contact FROM adult.reports`;
+/** What the site reads: its database role cannot see the text nor the contact. */
+const SAFE = `SELECT ${COLUMNS}, '' AS details, '' AS contact FROM adult.reports`;
 
 const report = (row: Row): Report => ({
   protocol: row.protocol,
@@ -47,12 +54,13 @@ const report = (row: Row): Report => ({
   suspends: row.suspends,
   ...(row.flag ? { flag: row.flag } : {}),
   createdAt: row.created_at.getTime(),
+  ...(row.alerted_at ? { alertedAt: row.alerted_at.getTime() } : {}),
 });
 
 const historyOf = async (client: Pool | PoolClient, id: string): Promise<HistoryEntry[]> =>
   (
     await client.query(
-      `SELECT action, moderator, note, created_at FROM adult_report_history
+      `SELECT action, moderator, note, created_at FROM adult.report_history
         WHERE report_id = $1 ORDER BY id`,
       [id],
     )
@@ -86,22 +94,23 @@ export function createPgStore(pool: Pool, known: (slug: string) => boolean): Rep
           // One report of an address at a time, so the limits cannot be raced.
           await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [reporter]);
           await client.query(
-            `UPDATE adult_reports SET reporter_hash = NULL
+            `UPDATE adult.reports SET reporter_hash = NULL
               WHERE reporter_hash IS NOT NULL AND created_at < now() - interval '24 hours'`,
           );
-          recent = (await client.query<Row>(`${SELECT} WHERE reporter_hash = $1`, [hash])).rows.map(
+          recent = (await client.query<Row>(`${SAFE} WHERE reporter_hash = $1`, [hash])).rows.map(
             report,
           );
         }
         const decided = triage({ slug, reason }, recent);
         if (decided.kind === "refused") return { ok: false, error: decided.error } as const;
-        if (decided.kind === "duplicate") return { ok: true, report: decided.report } as const;
+        if (decided.kind === "duplicate") {
+          return { ok: true, report: decided.report, created: false } as const;
+        }
         const inserted = await client.query<Row>(
-          `INSERT INTO adult_reports
+          `INSERT INTO adult.reports
              (protocol, slug, reason, details, contact, priority, suspends, flag, reporter_hash)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-           RETURNING id, protocol, slug, reason, details, contact, status, priority, suspends,
-             flag, created_at`,
+           RETURNING ${COLUMNS}, '' AS details, '' AS contact`,
           [
             crypto.randomUUID().slice(0, 8).toUpperCase(),
             slug,
@@ -114,13 +123,19 @@ export function createPgStore(pool: Pool, known: (slug: string) => boolean): Rep
             hash,
           ],
         );
-        return { ok: true, report: report(inserted.rows[0]!) } as const;
+        return { ok: true, report: report(inserted.rows[0]!), created: true } as const;
       });
+    },
+
+    async markAlerted(protocol) {
+      await pool.query("UPDATE adult.reports SET alerted_at = now() WHERE protocol = $1", [
+        protocol,
+      ]);
     },
 
     async hidden() {
       const result = await pool.query<{ slug: string }>(
-        `SELECT DISTINCT slug FROM adult_reports
+        `SELECT DISTINCT slug FROM adult.reports
           WHERE status = 'actioned' OR (suspends AND status <> 'dismissed')`,
       );
       return new Set(result.rows.map((row) => row.slug));
@@ -140,12 +155,12 @@ export function createPgStore(pool: Pool, known: (slug: string) => boolean): Rep
         if (!row) return { ok: false, error: "unknown protocol" } as const;
         const next = nextState(row, step, moderator, await historyOf(client, row.id));
         if (!next.ok) return next;
-        await client.query("UPDATE adult_reports SET status = $2 WHERE id = $1", [
+        await client.query("UPDATE adult.reports SET status = $2 WHERE id = $1", [
           row.id,
           next.status,
         ]);
         await client.query(
-          `INSERT INTO adult_report_history (report_id, action, moderator, note)
+          `INSERT INTO adult.report_history (report_id, action, moderator, note)
            VALUES ($1, $2, $3, $4)`,
           [row.id, next.action, moderator.trim(), note],
         );
@@ -159,7 +174,7 @@ export function createPgStore(pool: Pool, known: (slug: string) => boolean): Rep
 
     async history(protocol) {
       const found = await pool.query<{ id: string }>(
-        "SELECT id FROM adult_reports WHERE protocol = $1",
+        "SELECT id FROM adult.reports WHERE protocol = $1",
         [protocol],
       );
       return found.rows[0] ? historyOf(pool, found.rows[0].id) : [];

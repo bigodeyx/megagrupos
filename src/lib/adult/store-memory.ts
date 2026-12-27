@@ -36,7 +36,9 @@ export function createMemoryStore(
         : [];
       const decided = triage({ slug, reason }, recent);
       if (decided.kind === "refused") return { ok: false, error: decided.error };
-      if (decided.kind === "duplicate") return { ok: true, report: decided.report };
+      if (decided.kind === "duplicate") {
+        return { ok: true, report: decided.report, created: false };
+      }
       const { priority, suspends, flag } = decided;
       const row: Row = {
         protocol: crypto.randomUUID().slice(0, 8).toUpperCase(),
@@ -53,7 +55,11 @@ export function createMemoryStore(
         history: [],
       };
       rows.push(row);
-      return { ok: true, report: publicReport(row) };
+      return { ok: true, report: publicReport(row), created: true };
+    },
+    async markAlerted(protocol) {
+      const row = rows.find((r) => r.protocol === protocol);
+      if (row) row.alertedAt = now();
     },
     async hidden() {
       return new Set(rows.filter(hides).map((r) => r.slug));

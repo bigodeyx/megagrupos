@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { confirmAge } from "@/app/adultos/actions";
+import { confirmAge, verifyAge } from "@/app/adultos/actions";
 import { Container } from "@/components/page-header";
+import { ageProvider } from "@/lib/adult/age";
 
 /** Shown instead of the content: nothing of the section is in the page until access is granted. */
 export function AgeGate({ path }: { path: string }) {
+  const declared = ageProvider().assurance === "declared";
   return (
     <Container>
       <section className="border-line shadow-card mx-auto max-w-md space-y-4 rounded-3xl border bg-white p-8 text-center">
@@ -11,21 +13,23 @@ export function AgeGate({ path }: { path: string }) {
         <p className="text-muted">
           Esta área trata de temas adultos. Menores de 18 anos não podem acessar.
         </p>
-        <form action={confirmAge}>
+        <form action={declared ? confirmAge : verifyAge}>
           <input type="hidden" name="next" value={path} />
-          <input type="hidden" name="declared" value="18" />
+          {declared && <input type="hidden" name="declared" value="18" />}
           <button
             type="submit"
             className="bg-brand-600 hover:bg-brand-700 w-full rounded-2xl px-5 py-3 font-semibold text-white"
           >
-            Tenho 18 anos ou mais
+            {declared ? "Tenho 18 anos ou mais" : "Verificar minha idade"}
           </button>
         </form>
         <Link href="/" className="border-line block rounded-2xl border px-5 py-3 font-semibold">
           Sair
         </Link>
         <p className="text-muted text-xs">
-          Autodeclaração provisória, usada só no desenvolvimento. Não é verificação de idade.
+          {declared
+            ? "Autodeclaração provisória, usada só no desenvolvimento. Não é verificação de idade."
+            : "A verificação é feita pela Didit, fora deste site, com selfie ou documento. Guardamos só o resultado, por uma hora, e pedimos a exclusão das imagens. Se não passar, tente de novo ou saia."}
         </p>
         <p className="text-muted text-sm">
           Precisa retirar algo?{" "}

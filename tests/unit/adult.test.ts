@@ -57,8 +57,8 @@ describe("age assurance", () => {
   });
 
   it("accepts only its own signed and unexpired token", async () => {
-    expect(await provider.verify({ declared: "18" })).toBe(true);
-    expect(await provider.verify({})).toBe(false);
+    expect(await provider.verify!({ declared: "18" })).toBe(true);
+    expect(await provider.verify!({})).toBe(false);
     const token = issueAgeToken(provider, 0);
     expect(isAgeTokenValid(token, provider, 1000)).toBe(true);
     expect(isAgeTokenValid(token, provider, (provider.ttlSeconds + 1) * 1000)).toBe(false);
@@ -275,6 +275,7 @@ describe("real adult entries", () => {
   const review = {
     date: "2027-01-05",
     by: "ana",
+    source: "envio do responsável",
     ...Object.fromEntries(REVIEW_CHECKS.map((check) => [check, true])),
   };
   const entry = {
@@ -302,6 +303,7 @@ describe("real adult entries", () => {
 
   it.each([
     { review: undefined },
+    { review: { ...review, source: " " } },
     { category: "vendas" },
     { category: "amadoras" },
     { telegramUsername: "x" },

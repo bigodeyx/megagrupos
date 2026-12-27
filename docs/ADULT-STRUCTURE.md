@@ -47,10 +47,12 @@ ignorados; página inexistente responde 404.
 
 ## Acesso e idade
 
-`age.ts` define a interface `AgeAssuranceProvider`: um método confere a resposta e diz se é
-`declared` ou `verified`. O cookie leva só o método, a validade (2 h) e uma assinatura, nunca
-documento ou data de nascimento. O único método é a autodeclaração, que **não é verificação de
-idade** e não pode abrir a seção ao público. `ADULT_AGE_PROVIDER` desconhecido é erro.
+`age.ts` define a interface `AgeAssuranceProvider` e diz o que cada método prova: `declared`,
+`test` (ambiente de testes de um fornecedor) ou `verified`. O cookie leva só o método, a validade e
+uma assinatura, nunca documento ou data de nascimento. `declaration` é a autodeclaração do
+desenvolvimento, que **não é verificação de idade**. `didit` (`didit.ts`) leva a pessoa à página do
+fornecedor e lê a decisão no servidor; vale uma hora e só conta como `verified` com chave
+`sk_live_`. Nome desconhecido é erro.
 
 ## Denúncias, fila e proteção contra abuso
 
@@ -81,9 +83,9 @@ Sem `ADULT_GATE_SECRET`, a chave muda a cada reinício e os limites recomeçam.
 ## Onde as denúncias ficam
 
 - Sem `ADULT_DATABASE_URL`: memória do processo, perdida ao reiniciar.
-- Com ela: PostgreSQL (`db/adult/reports.sql`), moderado por `pnpm adult:reports`.
+- Com ela: PostgreSQL (`db/adult/`), moderado por `pnpm adult:reports`.
 
-Nada notifica a equipe ainda.
+Denúncia grave avisa o responsável no Telegram. Processo: `ADULT-MODERATION.md`.
 
 ## Categorias
 
