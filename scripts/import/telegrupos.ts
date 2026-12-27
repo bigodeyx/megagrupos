@@ -8,6 +8,7 @@ import { normalizeTelegramUrl } from "../../src/domain/telegram-url.ts";
 import { fold } from "../../src/lib/catalog/query.ts";
 import type { CatalogData, Community, CommunityType } from "../../src/lib/catalog/types.ts";
 import { catalogErrors } from "../../src/lib/catalog/validate.ts";
+import { isBlockedUsername } from "../../src/lib/catalog/blocked.ts";
 import { parseCsv } from "../catalog-import.ts";
 import { hasContactData, screen } from "./screening.ts";
 import { fetchPreview, type Preview } from "./telegram-preview.ts";
@@ -48,6 +49,10 @@ export interface Curation {
   approve?: boolean;
   type?: CommunityType;
   categories?: string[];
+  /** Replaces the name in the source. */
+  title?: string;
+  /** Published, but kept out of search engines after an individual review. */
+  noindex?: boolean;
 }
 
 export interface Report {
@@ -128,6 +133,8 @@ export async function importExport(options: {
   /** Omitted when running offline: the type must then come from the file or the curation. */
   preview?: (username: string) => Promise<Preview>;
   prune?: boolean;
+  /** Usernames suspended for review: never published, and taken off if already there. */
+  suspended?: string[];
 }): Promise<{ catalog: CatalogData; imported: string[]; report: Report }> {
   const { catalog, rows, curation, today, preview, prune } = options;
   const report: Report = {
@@ -140,8 +147,14 @@ export async function importExport(options: {
     review: [],
     needsDescription: [],
   };
+  const local = new Set(options.suspended);
+  // The committed block list holds on every machine; the private file adds to it.
+  const suspended = { has: (name: string) => local.has(name) || isBlockedUsername(name) };
   const byUsername = new Map(catalog.communities.map((c) => [c.telegramUsername, c]));
   const slugs = new Set(catalog.communities.map((c) => c.slug));
+  for (const username of byUsername.keys()) {
+    if (suspended.has(username)) byUsername.delete(username);
+  }
   const imported = new Set(options.imported);
   const seen = new Set<string>();
   const present = new Set<string>();
@@ -162,8 +175,12 @@ export async function importExport(options: {
       continue;
     }
     seen.add(username);
+    if (suspended.has(username)) {
+      reject("suspensa para revisão");
+      continue;
+    }
     const curated = curation[username] ?? {};
-    const title = clean(row.nome);
+    const title = clean(curated.title ?? row.nome);
     const source = clean(row.descricao);
     const sourceCategories = [row.categoria, row.categoria2].map(clean).filter(Boolean);
     // A withdrawn, unapproved or blocked entry is not "present": --prune takes it off the site.
@@ -268,7 +285,7 @@ export async function importExport(options: {
       categories: categories.slice(0, 3),
       publishedAt,
       updatedAt: existing?.updatedAt ?? today,
-      ...(original ? {} : { indexPolicy: "noindex" as const }),
+      ...(original && !curated.noindex ? {} : { indexPolicy: "noindex" as const }),
     };
     if (!existing) report.added.push(username);
     else if (JSON.stringify(next) === JSON.stringify(existing)) report.unchanged.push(username);
@@ -288,6 +305,8 @@ export async function importExport(options: {
       report.removed.push(username);
     } else report.absent.push(username);
   }
+
+  for (const username of imported) if (suspended.has(username)) imported.delete(username);
 
   const next = { categories: catalog.categories, communities: [...byUsername.values()] };
   const errors = catalogErrors(next);
@@ -338,6 +357,10 @@ async function main() {
     today,
     ...(args.includes("--offline") ? {} : { preview }),
     prune: args.includes("--prune"),
+    // Private list, one username per line: the reasons stay out of the repository.
+    suspended: existsSync(new URL("imports/suspended.txt", root))
+      ? readFileSync(new URL("imports/suspended.txt", root), "utf8").split(/\s+/).filter(Boolean)
+      : [],
   });
   writeJson("imports/report.json", result.report);
   if (!args.includes("--dry-run")) {

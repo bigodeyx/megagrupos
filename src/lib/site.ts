@@ -5,6 +5,8 @@ export const siteConfig = {
   locale: "pt-BR",
   domain: "megagrupos.com",
   email: "drumondeduart@gmail.com",
+  /** Legal name shown in the terms and privacy pages. Only the owner can supply it. */
+  operatorName: "" as string,
   homeTitle: "Grupos Telegram | Encontre Grupos e Canais — MegaGrupos",
   description:
     "Encontre grupos e canais públicos do Telegram por categoria no MegaGrupos, um diretório independente feito para o Brasil.",

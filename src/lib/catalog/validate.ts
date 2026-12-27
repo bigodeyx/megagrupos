@@ -1,3 +1,4 @@
+import { BLOCKED_HASHES, isBlockedUsername } from "./blocked.ts";
 import type { CatalogData } from "./types.ts";
 
 // The same formats the database enforces (src/db); a unit test keeps the two in step.
@@ -24,7 +25,7 @@ const date = (value: unknown): boolean =>
   typeof value === "string" && DATE_REGEX.test(value) && !Number.isNaN(Date.parse(value));
 
 /** Returns every problem found. An invalid catalogue fails the build instead of being published. */
-export function catalogErrors(data: unknown): string[] {
+export function catalogErrors(data: unknown, blocked = BLOCKED_HASHES): string[] {
   const errors: string[] = [];
   const catalog = data as Partial<CatalogData> | null;
   if (!catalog || !Array.isArray(catalog.categories) || !Array.isArray(catalog.communities)) {
@@ -54,6 +55,9 @@ export function catalogErrors(data: unknown): string[] {
     if (!text(entry?.description, 2000)) errors.push(`${where}: invalid description`);
     if (!USERNAME_REGEX.test(entry?.telegramUsername ?? "")) {
       errors.push(`${where}: invalid telegramUsername`);
+    }
+    if (isBlockedUsername(String(entry?.telegramUsername ?? ""), blocked)) {
+      errors.push(`${where}: blocked address`);
     }
     if (usernames.has(entry?.telegramUsername)) errors.push(`${where}: repeated telegramUsername`);
     const list = entry?.categories;

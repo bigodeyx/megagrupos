@@ -31,6 +31,7 @@ function run(
     imported?: string[];
     curation?: Record<string, Curation>;
     prune?: boolean;
+    suspended?: string[];
     preview?: (username: string) => Promise<Preview>;
     today?: string;
   } = {},
@@ -171,5 +172,24 @@ describe("bulk import", () => {
     expect(parsePreview(page("10 members, 2 online"))).toMatchObject({ type: "group" });
     expect(parsePreview(page("@alguem"))).toEqual({ status: "not_community" });
     expect(parsePreview("<html></html>")).toEqual({ status: "missing" });
+  });
+
+  it("never brings back a suspended entry and keeps the reviewed name and noindex", async () => {
+    const lines = [row("Canal Alfa", "canal_alfa"), row("Canal Beta", "canal_beta")];
+    const first = await run(lines);
+    const second = await run(lines, {
+      ...first,
+      suspended: ["canal_alfa"],
+      curation: { canal_beta: { description: written, title: "Nome revisto", noindex: true } },
+    });
+    expect(second.catalog.communities.map((c) => c.telegramUsername)).toEqual(["canal_beta"]);
+    expect(second.catalog.communities[0]).toMatchObject({
+      title: "Nome revisto",
+      indexPolicy: "noindex",
+    });
+    expect(second.imported).toEqual(["canal_beta"]);
+    expect(second.report.rejected).toEqual([
+      expect.objectContaining({ username: "canal_alfa", reason: "suspensa para revisão" }),
+    ]);
   });
 });
