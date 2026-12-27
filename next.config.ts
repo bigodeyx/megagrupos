@@ -41,7 +41,9 @@ const nextConfig: NextConfig = {
         source: "/adultos/:path*",
         headers: [
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
-          { key: "Referrer-Policy", value: "no-referrer" },
+          // Nothing leaves for other sites. "no-referrer" would also blank the Origin header of the
+          // forms, and the server refuses those when JavaScript is off.
+          { key: "Referrer-Policy", value: "same-origin" },
         ],
       },
     ];
