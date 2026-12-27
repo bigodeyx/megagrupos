@@ -16,7 +16,7 @@ Abra `http://localhost:3130/adultos`. O servidor atende só este computador.
 | Rota | Conteúdo | Exige declaração de idade |
 | --- | --- | --- |
 | `/adultos` | categorias e registros | sim |
-| `/adultos/grupos`, `/adultos/canais` | listas por tipo | sim |
+| `/adultos/grupos-18`, `/adultos/canais`, `/adultos/links-grupos-18` | listas por tipo | sim |
 | `/adultos/categoria/[slug]` | lista da categoria | sim |
 | `/adultos/grupo/[slug]`, `/adultos/canal/[slug]` | ficha | sim |
 | `/adultos/busca` | busca só dentro da área | sim |

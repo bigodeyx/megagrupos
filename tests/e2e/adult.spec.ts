@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 test.describe.configure({ mode: "serial" });
 
 test("shows no record before access is granted, and is never indexable", async ({ page }) => {
-  for (const path of ["/adultos", "/adultos/grupos", "/adultos/grupo/exemplo-01"]) {
+  for (const path of ["/adultos", "/adultos/grupos-18", "/adultos/grupo/exemplo-01"]) {
     const response = await page.goto(path);
     expect(response?.status()).toBe(200);
     expect(response?.headers()["x-robots-tag"]).toContain("noindex");
@@ -15,14 +15,14 @@ test("shows no record before access is granted, and is never indexable", async (
 });
 
 test("opens after the declaration, and closes on leaving", async ({ page }) => {
-  await page.goto("/adultos/grupos");
+  await page.goto("/adultos/grupos-18");
   await page.getByRole("button", { name: "Tenho 18 anos ou mais" }).click();
-  await expect(page).toHaveURL(/\/adultos\/grupos$/);
+  await expect(page).toHaveURL(/\/adultos\/grupos-18$/);
   await expect(page.getByRole("link", { name: /Exemplo fictício 01/ })).toBeVisible();
   await page.goto("/adultos/categoria/amadoras");
   await expect(page.getByText("Categoria fechada")).toBeVisible();
   await page.getByRole("button", { name: "Sair da área +18" }).click();
-  await page.goto("/adultos/grupos");
+  await page.goto("/adultos/grupos-18");
   await expect(page.getByRole("button", { name: "Tenho 18 anos ou mais" })).toBeVisible();
 });
 
@@ -65,4 +65,20 @@ test("a repeated report gets the same protocol", async ({ page }) => {
   const first = await send();
   expect(first).not.toContain("suspensa");
   expect(await send()).toBe(first);
+});
+
+test("the two search addresses show their own text and no record before access", async ({
+  page,
+}) => {
+  for (const [path, title] of [
+    ["/adultos/grupos-18", "Grupos de Telegram +18"],
+    ["/adultos/links-grupos-18", "Links de grupos +18 do Telegram"],
+  ] as const) {
+    const response = await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    expect(await response?.text()).not.toContain("Exemplo fictício");
+    await page.getByRole("button", { name: "Tenho 18 anos ou mais" }).click();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await page.getByRole("button", { name: "Sair da área +18" }).click();
+  }
 });

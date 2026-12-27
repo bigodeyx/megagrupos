@@ -4,15 +4,21 @@ import { Container } from "@/components/page-header";
 import { ageProvider } from "@/lib/adult/age";
 
 /** Shown instead of the content: nothing of the section is in the page until access is granted. */
-export function AgeGate({ path }: { path: string }) {
+export function AgeGate({
+  path,
+  title = "Área para maiores de 18 anos",
+  intro = "Esta área trata de temas adultos. Menores de 18 anos não podem acessar.",
+}: {
+  path: string;
+  title?: string;
+  intro?: string;
+}) {
   const declared = ageProvider().assurance === "declared";
   return (
     <Container>
       <section className="border-line shadow-card mx-auto max-w-md space-y-4 rounded-3xl border bg-white p-8 text-center">
-        <h1 className="text-ink text-2xl font-bold">Área para maiores de 18 anos</h1>
-        <p className="text-muted">
-          Esta área trata de temas adultos. Menores de 18 anos não podem acessar.
-        </p>
+        <h1 className="text-ink text-2xl font-bold">{title}</h1>
+        <p className="text-muted">{intro}</p>
         <form action={declared ? confirmAge : verifyAge}>
           <input type="hidden" name="next" value={path} />
           {declared && <input type="hidden" name="declared" value="18" />}

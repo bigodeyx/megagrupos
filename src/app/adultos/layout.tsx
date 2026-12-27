@@ -17,7 +17,8 @@ export const metadata: Metadata = {
 
 const NAV = [
   ["/adultos", "Início +18"],
-  ["/adultos/grupos", "Grupos"],
+  ["/adultos/grupos-18", "Grupos +18"],
+  ["/adultos/links-grupos-18", "Links +18"],
   ["/adultos/canais", "Canais"],
   ["/adultos/busca", "Buscar"],
   ["/adultos/regras", "Regras"],
