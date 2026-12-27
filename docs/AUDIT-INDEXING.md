@@ -1,5 +1,7 @@
 # Auditoria para ativar a indexação (26/12/2026)
 
+Registro da situação em 26/12. A lista atual do que falta está em `INDEXING-CHECKLIST.md`.
+
 Situação: `SITE_INDEXING_ENABLED` continua desligado em produção. Nada foi ativado nesta auditoria.
 
 ## Como foi verificado
@@ -25,7 +27,8 @@ Situação: `SITE_INDEXING_ENABLED` continua desligado em produção. Nada foi a
 
 ## Impedimentos (resolver antes de ligar)
 
-1. **Fichas com sinal de risco.** Três publicadas merecem retirada: um acervo de arquivos de jogos (possível pirataria), um canal que divulga "plataformas" para agentes (perfil comum de afiliado de apostas, não confirmado) e um que vende divulgação automática de links. Uma quarta tem descrição que não corresponde mais ao canal. A triagem automática não os apontou.
+1. **Fichas a revisar.** Algumas publicadas precisam de suspensão ou correção antes de indexar. A lista
+   é mantida fora do repositório.
 2. **Comunidades quase vazias.** 60 das 89 têm menos de 50 membros ou inscritos; 47 têm menos de 10. Indexá-las apresenta ao Google um diretório de fichas sem uso. Recomendação: marcar as de menos de 50 como `noindex` (o catálogo já suporta `indexPolicy`), o que as mantém no site, e indexar as 29 restantes. Alternativas: retirá-las ou indexar todas, assumindo o risco.
 3. **`/sobre` descreve algo que não é mais verdade.** O texto diz que as comunidades são incluídas manualmente; houve uma importação em lote com triagem. Texto proposto: "As comunidades vêm de links públicos, passam por uma triagem e podem ser removidas a pedido. A presença na lista não é recomendação."
 4. **Política de privacidade sem identificação do responsável.** A LGPD (art. 9º) pede a identificação e o contato do controlador. Falta o proprietário informar o nome ou a razão social a publicar e revisar os textos de `/termos` e `/politica-de-privacidade`.
