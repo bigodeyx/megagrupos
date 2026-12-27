@@ -1,7 +1,8 @@
+import * as blocked from "@/lib/catalog/blocked";
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import catalog from "../../data/catalog.json";
 import {
   acceptableForProduction,
@@ -362,5 +363,14 @@ describe("separation from the general catalogue", () => {
           .map((s) => `${name} -> ${s}`),
       );
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("blocked addresses", () => {
+  it("applies the general block list to adult entries", () => {
+    const spy = vi.spyOn(blocked.BLOCKED_HASHES as Set<string>, "has").mockReturnValue(true);
+    const list = { communities: [{ telegramUsername: "qualquer_um" }] };
+    expect(adultCatalogueErrors(list).join()).toContain("blocked telegramUsername");
+    spy.mockRestore();
   });
 });

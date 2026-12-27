@@ -1,6 +1,7 @@
 // The adult listing: data/adult-catalog.json, where every entry carries its individual review.
 // While that file is empty the fictitious records are shown, for development.
 import data from "../../../data/adult-catalog.json" with { type: "json" };
+import { isBlockedUsername } from "../catalog/blocked.ts";
 import { ADULT_CATEGORIES, ADULT_DEMO, type AdultCommunity } from "./demo.ts";
 
 /** Every item must be confirmed, by a person, before an entry can exist. */
@@ -33,6 +34,7 @@ export function adultCatalogueErrors(value: unknown): string[] {
     const username = text("telegramUsername", /^[a-z0-9_]{5,32}$/);
     if (!slug || seen.has(slug)) bad("invalid or repeated slug");
     if (!username || seen.has(`@${username}`)) bad("invalid or repeated telegramUsername");
+    if (username && isBlockedUsername(username)) bad("blocked telegramUsername");
     if (entry.type !== "group" && entry.type !== "channel") bad("invalid type");
     if (!text("title", /^\S.{0,119}$/)) bad("invalid title");
     if (!text("description", /^\S[\s\S]{0,1999}$/)) bad("invalid description");
