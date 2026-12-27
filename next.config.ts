@@ -19,6 +19,8 @@ isAdultSectionEnabled();
 const nextConfig: NextConfig = {
   // Overridden only by the E2E runner to keep several builds side by side.
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
+  // The development server must not rewrite the project instructions in AGENTS.md.
+  agentRules: false,
   poweredByHeader: false,
   reactStrictMode: true,
   // One address per page: "www" moves permanently to the bare domain, keeping path and query.

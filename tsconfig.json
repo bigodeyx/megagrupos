@@ -1,11 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": [
-      "dom",
-      "dom.iterable",
-      "esnext"
-    ],
+    "lib": ["dom", "dom.iterable", "esnext"],
     "allowJs": false,
     "skipLibCheck": true,
     "strict": true,
@@ -27,9 +23,7 @@
       }
     ],
     "paths": {
-      "@/*": [
-        "./src/*"
-      ]
+      "@/*": ["./src/*"]
     },
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true
@@ -47,8 +41,5 @@
     ".next-e2e-adult/types/**/*.ts",
     ".next-e2e-adult/dev/types/**/*.ts"
   ],
-  "exclude": [
-    "node_modules",
-    "admin"
-  ]
+  "exclude": ["node_modules", "admin"]
 }
