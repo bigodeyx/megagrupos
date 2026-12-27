@@ -30,15 +30,21 @@ const NON_PUBLIC_TOKENS = new Set([
   "homolog",
 ]);
 
+/** False for localhost, IP addresses and staging or test host names. */
+export function isPublicHost(address: string): boolean {
+  const host = new URL(address).hostname.toLowerCase();
+  const isIpAddress = /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith("[");
+  const tokens = host.split(/[.-]/);
+  return !(isIpAddress || !host.includes(".") || tokens.some((t) => NON_PUBLIC_TOKENS.has(t)));
+}
+
 /**
  * Best-effort guard against enabling indexing on a non-public deployment by mistake.
  * It complements, and never replaces, authentication and noindex on staging.
  */
 function assertPublicHost(url: URL): void {
   const host = url.hostname.toLowerCase();
-  const isIpAddress = /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith("[");
-  const tokens = host.split(/[.-]/);
-  if (isIpAddress || !host.includes(".") || tokens.some((token) => NON_PUBLIC_TOKENS.has(token))) {
+  if (!isPublicHost(url.href)) {
     throw new Error(
       `SITE_INDEXING_ENABLED=true is not allowed for a non-public host (${host}). ` +
         "Use it only on the public production deployment.",

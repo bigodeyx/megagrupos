@@ -37,7 +37,9 @@
     ".next-e2e-off/types/**/*.ts",
     ".next-e2e-off/dev/types/**/*.ts",
     ".next-e2e-on/types/**/*.ts",
-    ".next-e2e-on/dev/types/**/*.ts"
+    ".next-e2e-on/dev/types/**/*.ts",
+    ".next-e2e-adult/types/**/*.ts",
+    ".next-e2e-adult/dev/types/**/*.ts"
   ],
   "exclude": ["node_modules", "admin"]
 }

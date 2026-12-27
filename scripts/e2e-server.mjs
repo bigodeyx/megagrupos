@@ -5,8 +5,8 @@ import { createRequire } from "node:module";
 import { createServer } from "node:http";
 
 const [mode, portArg] = process.argv.slice(2);
-if ((mode !== "on" && mode !== "off") || !portArg) {
-  console.error("Usage: node scripts/e2e-server.mjs <on|off> <port>");
+if (!["on", "off", "adult"].includes(mode) || !portArg) {
+  console.error("Usage: node scripts/e2e-server.mjs <on|off|adult> <port>");
   process.exit(1);
 }
 const port = Number(portArg);
@@ -15,6 +15,10 @@ process.env.NEXT_DIST_DIR = `.next-e2e-${mode}`;
 process.env.SITE_INDEXING_ENABLED = mode === "on" ? "true" : "false";
 process.env.NEXT_PUBLIC_SITE_URL =
   mode === "on" ? "https://megagrupos.example" : `http://localhost:${port}`;
+// The adult section exists only in its own mode, on localhost.
+process.env.ADULT_SECTION_ENABLED = mode === "adult" ? "true" : "false";
+process.env.ADULT_CLIENT_ADDRESS = mode === "adult" ? "x-forwarded-for:1" : "";
+process.env.ADULT_INDEXING_ENABLED = "false";
 process.env.NEXT_TELEMETRY_DISABLED = "1";
 // Synthetic catalogue: the published one (data/catalog.json) is never used by the tests.
 process.env.CATALOG_FILE = "tests/fixtures/catalog.synthetic.json";

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isAdultSectionEnabled } from "@/lib/adult/config";
 import { siteConfig } from "@/lib/site";
 import { Icon } from "./icons";
 import { Logo } from "./logo";
@@ -84,6 +85,8 @@ const FOOTER = [
 ] as const;
 
 export function SiteFooter() {
+  // One neutral entry, and only where the section is switched on.
+  const adultEntry = isAdultSectionEnabled();
   return (
     <footer className="bg-ink mt-16 text-sm text-slate-300">
       <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-8 px-4 py-12 sm:grid-cols-3 sm:px-6 lg:grid-cols-[2fr_1fr_1fr_1fr]">
@@ -97,7 +100,10 @@ export function SiteFooter() {
           <nav key={title} aria-label={title}>
             <h2 className="font-semibold text-white">{title}</h2>
             <ul className="mt-3 space-y-1">
-              {links.map(([href, label]) => (
+              {[
+                ...links,
+                ...(adultEntry && title === "Explorar" ? [["/adultos", "Área +18"] as const] : []),
+              ].map(([href, label]) => (
                 <li key={href}>
                   <Link href={href} prefetch={false} className="inline-block py-1 hover:text-white">
                     {label}

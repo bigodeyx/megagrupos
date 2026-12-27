@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 const OFF_PORT = 3101;
 const ON_PORT = 3102;
+const ADULT_PORT = 3103;
 const ADMIN_OFF_PORT = 3201;
 const ADMIN_ON_PORT = 3202;
 const ADMIN_PRODUCTION_PORT = 3203;
@@ -29,6 +30,11 @@ export default defineConfig({
       use: { baseURL: `http://localhost:${ON_PORT}` },
     },
     {
+      name: "adult",
+      testMatch: "adult.spec.ts",
+      use: { baseURL: `http://localhost:${ADULT_PORT}` },
+    },
+    {
       name: "admin-off",
       testMatch: "admin-off.spec.ts",
       use: { baseURL: `http://localhost:${ADMIN_OFF_PORT}` },
@@ -51,6 +57,12 @@ export default defineConfig({
     },
   ],
   webServer: [
+    {
+      command: `node scripts/e2e-server.mjs adult ${ADULT_PORT}`,
+      url: `http://localhost:${ADULT_PORT}`,
+      timeout: 240_000,
+      reuseExistingServer: false,
+    },
     {
       command: `node scripts/e2e-server.mjs off ${OFF_PORT}`,
       url: `http://localhost:${OFF_PORT}`,
