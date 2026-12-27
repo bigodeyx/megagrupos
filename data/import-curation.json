@@ -1,269 +1,298 @@
 {
   "brasil_receitas": {
-    "description": "Canal com receitas para ocasiões variadas, das preparações fáceis às mais sofisticadas, acompanhadas de dicas de cozinha para o dia a dia."
+    "description": "Receitas caseiras publicadas com lista de ingredientes e modo de preparo, como bolos, sanduíches e pratos com carne, além de vídeos curtos. O canal também exibe anúncios."
   },
   "conexiamei": {
-    "description": "Grupo voltado a microempreendedores individuais que querem consultar a situação do próprio MEI e entender como fazer a regularização do registro."
+    "description": "Grupo voltado a microempreendedores individuais que querem consultar a situação do próprio MEI e entender como fazer a regularização do registro.",
+    "noindex": true
   },
   "cacadescontos40": {
-    "description": "Alertas de ofertas da Amazon Brasil com desconto a partir de 40%, coletados por um robô. Preços e estoque podem mudar; o canal usa links de afiliado."
+    "description": "Listas com os maiores descontos encontrados na Amazon Brasil, numeradas e separadas por faixa de abatimento, com preço anterior e atual. Útil para quem só quer ver quedas de 35% ou mais."
   },
   "bzl3dinsidercomunidade": {
-    "description": "Comunidade para quem se interessa por impressão 3D, com arquivos STL gratuitos e promoções de filamentos, impressoras e acessórios relacionados."
+    "description": "Comunidade para quem se interessa por impressão 3D, com arquivos STL gratuitos e promoções de filamentos, impressoras e acessórios relacionados.",
+    "noindex": true
   },
   "acholevotech": {
-    "description": "Canal de ofertas de temporada, com foco na Black Friday: links atualizados com frequência, cupons e produtos selecionados pelo custo-benefício."
+    "description": "Canal de ofertas de temporada, com foco na Black Friday: links atualizados com frequência, cupons e produtos selecionados pelo custo-benefício.",
+    "noindex": true
   },
   "ofertascasa_homedecor": {
-    "description": "Ofertas da Shopee para casa, decoração e cozinha, publicadas diariamente. As postagens informam que usam links de afiliado nas compras."
+    "description": "Ofertas da Shopee para casa, decoração e cozinha, publicadas diariamente. As postagens informam que usam links de afiliado nas compras.",
+    "noindex": true
   },
   "cuponzo_esporte": {
-    "description": "Cupons e descontos em roupas esportivas, tênis, suplementos e equipamentos de treino, reunidos de lojas da internet pelo projeto Cuponzo."
+    "description": "Artigos esportivos com desconto, de chuteiras e bolas a acessórios de bicicleta. Cada publicação mostra o preço antes e depois e a loja onde está a oferta."
   },
   "luxecarrentaldubai": {
-    "description": "Canal de uma locadora de carros de luxo e superesportivos em Dubai, com anúncios de modelos disponíveis e de entrega dos veículos. Conteúdo em inglês."
+    "description": "Canal em inglês de uma locadora de carros de luxo em Dubai, com modelos e valores de diária em dirrãs.",
+    "noindex": true
   },
   "atlasgamer_playstation": {
-    "description": "Comunidade para quem joga no PS4 e no PS5: jogos em alta, avisos de queda de preço na PSN e dicas sobre partidas e troféus, para todos os níveis."
+    "description": "Jogos de PS4 e PS5 em promoção na PlayStation Store e em outras lojas, com preço anterior, preço atual e percentual de economia. Também acompanha PS Plus e cartões-presente."
   },
   "achadinhosnatall": {
-    "description": "Seleção de ofertas e cupons de Natal na Shopee e no Mercado Livre, com presentes, brinquedos, decoração e enfeites de luz. Faz parte do GarimPanda."
+    "description": "Recorte natalino do GarimPanda: árvores, enfeites, luzes e ideias de presente no Mercado Livre e na Shopee. Tem caráter sazonal e perde utilidade depois das festas."
   },
   "tiodapromoo": {
-    "description": "Grupo de promoções com publicações diárias de ofertas encontradas em lojas como Amazon e Mercado Livre, compartilhadas ao longo do dia."
+    "description": "Grupo de promoções com publicações diárias de ofertas encontradas em lojas como Amazon e Mercado Livre, compartilhadas ao longo do dia.",
+    "noindex": true
   },
   "techbrasil": {
-    "description": "Canal de tecnologia com novidades sobre inteligência artificial, lançamentos e tutoriais, voltado a desenvolvedores e a quem gosta do assunto."
-  },
-  "centraldecooperacao": {
-    "description": "Canal que divulga lançamentos de origem chinesa. A descrição pública é breve, por isso vale conferir as publicações antes de decidir acompanhar."
+    "description": "Canal da loja Shoptech Brasil, com links para produtos à venda. As publicações visíveis na conferência eram de 2024.",
+    "title": "Shoptech Brasil",
+    "noindex": true
   },
   "garimpodigitalachadinhos": {
-    "description": "Canal de achadinhos que reúne promoções e descontos selecionados, com a proposta de ajudar quem quer economizar nas compras pela internet."
+    "description": "Canal de achadinhos que reúne promoções e descontos selecionados, com a proposta de ajudar quem quer economizar nas compras pela internet.",
+    "noindex": true
   },
   "cuponzo_gamer": {
-    "description": "Cupons e descontos em jogos, consoles, periféricos, cadeiras e itens de setup, selecionados diariamente pelo projeto Cuponzo para o público gamer."
+    "description": "Jogos, mídias, cadeiras e equipamentos para quem joga, com o preço da oferta e o cupom quando houver. Faz parte da família de canais Cuponzo."
   },
   "amizadesofc01": {
-    "description": "Grupo de conversa em português para quem quer conhecer pessoas novas e fazer amizades. As interações acontecem entre os próprios participantes."
+    "description": "Grupo de conversa em português para quem quer conhecer pessoas novas e fazer amizades. As interações acontecem entre os próprios participantes.",
+    "noindex": true
   },
   "cuponzo_ofertas_todas_categorias": {
-    "description": "Canal geral do Cuponzo, que junta cupons e ofertas de várias categorias, como tecnologia, casa, games, beleza, produtos pet e esporte."
+    "description": "Versão geral do Cuponzo, que mistura moda, casa, pet e outros produtos em um único fluxo. Indicado para quem prefere não seguir um canal por assunto."
   },
   "promocar99": {
-    "description": "Ofertas automotivas com alertas diários: multimídia, câmeras veiculares, iluminação LED, produtos de estética, compressores e aspiradores."
+    "description": "Ofertas automotivas com alertas diários: multimídia, câmeras veiculares, iluminação LED, produtos de estética, compressores e aspiradores.",
+    "noindex": true
   },
   "ofertastechb": {
-    "description": "Canal de ofertas de tecnologia, com smartphones, acessórios, produtos para jogos, eletrônicos, periféricos e outros achados selecionados."
+    "description": "Canal de ofertas de tecnologia, com smartphones, acessórios, produtos para jogos, eletrônicos, periféricos e outros achados selecionados.",
+    "noindex": true
   },
   "dellaspromo": {
-    "description": "Canal de achadinhos e descontos pensado para o público feminino, reunindo ofertas para quem quer economizar sem abrir mão do próprio estilo."
+    "description": "Canal de achadinhos e descontos pensado para o público feminino, reunindo ofertas para quem quer economizar sem abrir mão do próprio estilo.",
+    "noindex": true
   },
   "acheicompreitop": {
-    "description": "Ofertas, cupons e achadinhos de diversas lojas, com produtos em preço especial selecionados para quem quer comprar pagando menos."
+    "description": "Achados de lojas como Temu e Mercado Livre apresentados um a um, com foto e preço, entre eletrodomésticos, itens para a casa e utilidades como fechaduras digitais."
   },
   "achadinhospetfree": {
-    "description": "Ofertas e cupons da Shopee e do Mercado Livre para cães e gatos: ração, petiscos, brinquedos e acessórios. Faz parte do projeto GarimPanda."
+    "description": "Antipulgas, vermífugos, camas e outros itens para cães e gatos, com preço anterior e percentual de desconto. É o canal de animais do projeto GarimPanda."
   },
   "radarpet_vip": {
-    "description": "Monitoramento de ofertas e cupons para cães e gatos na Shopee e no Mercado Livre, incluindo ração, antipulgas, tapetes higiênicos, areia e acessórios."
+    "description": "Acompanha preços de ração, sachês e areia higiênica na Shopee e no Mercado Livre, destacando embalagens grandes em promoção para quem cuida de cães e gatos."
   },
   "videosshopeegratisgrupo": {
-    "description": "Grupo com vídeos prontos para divulgar produtos da Shopee, voltado a quem quer compartilhar achadinhos e movimentar as próprias redes sociais."
+    "description": "Grupo com vídeos prontos para divulgar produtos da Shopee, voltado a quem quer compartilhar achadinhos e movimentar as próprias redes sociais.",
+    "noindex": true
   },
   "promosdoml": {
-    "description": "Promoções do Mercado Livre em eletrônicos, casa e cozinha, publicadas com o preço anterior, o preço atual e as condições de pagamento de cada oferta."
+    "description": "Promoções do Mercado Livre em eletrônicos, casa e cozinha, publicadas com o preço anterior, o preço atual e as condições de pagamento de cada oferta.",
+    "noindex": true
   },
   "achadinhosdadinny": {
-    "description": "Canal de achadinhos da Shopee com ofertas atualizadas diariamente, cupons de desconto e avisos de promoções relâmpago por tempo limitado."
-  },
-  "dantegamess": {
-    "description": "Comunidade sobre jogos, com lembranças de clássicos, descoberta de títulos e um acervo de arquivos de games mantido pelos próprios administradores."
+    "description": "Canal de achadinhos da Shopee com ofertas atualizadas diariamente, cupons de desconto e avisos de promoções relâmpago por tempo limitado.",
+    "noindex": true
   },
   "cuponzo_casa": {
-    "description": "Cupons e descontos em móveis, decoração e itens para a casa, garimpados diariamente em lojas da internet pelo projeto Cuponzo, para renovar a casa."
+    "description": "Móveis, colchões, espelhos e decoração em promoção, com preço de referência, valor atual e loja. É o canal da casa dentro do projeto Cuponzo."
   },
   "achadinhosshopeeofertasecupons": {
-    "description": "Ofertas e cupons da Shopee em casa, decoração, beleza, eletrônicos, cozinha e utilidades, reunidos em um só canal com atualizações diárias."
+    "description": "Ofertas da Amazon e da Shopee com o preço riscado e o novo valor, misturando suplementos, papelaria e eletroportáteis. Traz também cupons e avisos de frete."
   },
   "cuponzo_cozinha": {
-    "description": "Cupons e descontos em panelas, utensílios e eletroportáteis, selecionados pelo Cuponzo para quem quer equipar a cozinha gastando menos."
+    "description": "Canecas, garrafas térmicas, filtros de café, panelas e utensílios com desconto. Voltado a quem está montando ou renovando a cozinha."
   },
   "reinocemfronteira": {
-    "description": "Grupo de amizade com base na fé cristã, onde os participantes conversam e compartilham mensagens sobre o amor de Cristo em um ambiente de convivência."
+    "description": "Grupo de amizade de inspiração cristã, voltado a conversar, compartilhar fé e conhecer pessoas. As mensagens são dos próprios participantes, e o ritmo varia ao longo do dia.",
+    "title": "Amizade Reino sem Fronteiras"
   },
   "cupons_ofertas_ferramentas": {
-    "description": "Cupons e descontos em furadeiras, parafusadeiras, jogos de ferramentas, equipamentos de proteção e materiais de obra, reunidos pelo Cuponzo."
+    "description": "Jogos de chaves, rebitadores, níveis a laser e outras ferramentas com preço e cupom, para reparos em casa, oficina ou obra."
   },
   "acheibaratoachadinhos": {
-    "description": "Ofertas do Mercado Livre, Shopee e Amazon em eletrônicos, utilidades e produtos do cotidiano, com conferência diária dos preços publicados."
+    "description": "Seleção variada do Mercado Livre, de beleza a presentes, em publicações que sinalizam ofertas relâmpago e mostram o preço antigo ao lado do atual."
   },
   "numistabr": {
-    "description": "Grupo para colecionadores de moedas, cédulas e medalhas, com identificação de peças, compra, venda, trocas e conversas sobre história e curiosidades."
+    "description": "Grupo para colecionadores de moedas, cédulas e medalhas, com identificação de peças, compra, venda, trocas e conversas sobre história e curiosidades.",
+    "noindex": true
   },
   "clipsstream": {
-    "description": "Grupo com cortes e clipes de streamers brasileiros da atualidade, para rever momentos de transmissões ao vivo e comentar com outros espectadores."
+    "description": "Grupo com cortes e clipes de streamers brasileiros da atualidade, para rever momentos de transmissões ao vivo e comentar com outros espectadores.",
+    "noindex": true
   },
   "primeiropassodigitalbo": {
-    "description": "Apresenta um e-book de introdução ao mercado digital, com noções de produtos digitais, programas de afiliados e tráfego orgânico e pago."
+    "description": "Apresenta um e-book de introdução ao mercado digital, com noções de produtos digitais, programas de afiliados e tráfego orgânico e pago.",
+    "noindex": true
   },
   "cuponzo_so_pet": {
-    "description": "Cupons e descontos para cães e gatos, com ração, petiscos, camas, brinquedos e acessórios, selecionados diariamente pelo projeto Cuponzo."
+    "description": "Ofertas apenas para animais de estimação, como tapete gelado, escova deslanadora e filtros para aquário, com o nome do vendedor e o preço em cada publicação."
   },
   "aieuviachados": {
-    "description": "Ofertas, cupons e achadinhos da Shopee, do Magalu e de outras lojas online, com oportunidades em tecnologia, moda, beleza e utilidades."
+    "description": "Achados de beleza, perfumaria e decoração do Mercado Livre, com texto de apresentação de cada produto. As publicações são identificadas como publicidade com link de afiliado."
   },
   "compreeaproveite": {
-    "description": "Canal que seleciona todos os dias cupons, descontos e ofertas relâmpago das principais lojas online, com foco em economia nas compras."
+    "description": "Canal que seleciona todos os dias cupons, descontos e ofertas relâmpago das principais lojas online, com foco em economia nas compras.",
+    "noindex": true
   },
   "achadinhosacademiaa": {
-    "description": "Achadinhos de esporte e academia na Shopee e no Mercado Livre: roupas, tênis, halteres e acessórios de treino. Faz parte do GarimPanda."
-  },
-  "canalmaquinadetrafego24horas": {
-    "description": "Canal ligado a uma ferramenta de divulgação automática de links, voltado a quem quer promover páginas, produtos ou canais de forma contínua."
+    "description": "Tênis de corrida, bicicletas ergométricas e acessórios de treino com desconto. É o recorte de esporte e academia do projeto GarimPanda."
   },
   "ofertas_brazil": {
-    "description": "Comunidade gratuita com sistema automatizado que acompanha preços e cupons na Amazon, Mercado Livre e Shopee em eletrônicos, casa, beleza e moda."
+    "description": "Ofertas de eletrodomésticos, informática e suplementos com o preço no Pix já no título da publicação, o que facilita comparar antes de abrir o link."
   },
   "prosaamigos": {
-    "description": "Espaço de amizade e boas conversas, com risadas e a proposta de convivência respeitosa entre os participantes que querem bater papo."
+    "description": "Grupo de bate-papo para fazer amizades, com conversa livre e proposta de respeito entre os participantes. Não é um canal de avisos: quem entra participa da conversa.",
+    "title": "Amigos & Prosa",
+    "categories": ["entretenimento"]
   },
   "achadinhosbelezafree": {
-    "description": "Ofertas de beleza e cuidados pessoais na Shopee e no Mercado Livre: perfumes, maquiagem, skincare e produtos para cabelo. Parte do GarimPanda."
+    "description": "Perfumes, maquiagem e cuidados com o cabelo em promoção, com preço anterior e percentual de desconto. Faz parte do projeto GarimPanda."
   },
   "clubedosachadinhos10": {
-    "description": "Clube de achadinhos com ofertas dos principais canais de venda, reunindo produtos selecionados em preço especial para o dia a dia."
+    "description": "Clube de achadinhos com ofertas dos principais canais de venda, reunindo produtos selecionados em preço especial para o dia a dia.",
+    "noindex": true
   },
   "radarcerto": {
-    "description": "Ofertas e cupons de casa, cozinha e organização no Mercado Livre, Shopee e Amazon Brasil, em um canal gratuito com publicações identificadas como publicidade."
+    "description": "Um achado por publicação, identificado por categoria, sobretudo casa, cozinha e organização no Mercado Livre, com o preço de e o preço por."
   },
   "cuponzo_bebes": {
-    "description": "Cupons e descontos para bebês e maternidade, incluindo fraldas, enxoval, carrinhos e brinquedos, garimpados diariamente pelo Cuponzo."
+    "description": "Cadeirinhas, brinquedos educativos, calçados infantis e itens de maternidade em oferta, com preço de referência e loja em cada publicação."
   },
   "ofestagb": {
-    "description": "Radar de promoções da Shopee, Mercado Livre, Amazon, AliExpress e TikTok Shop, com ofertas de moda, beleza, eletrônicos, casa e itens automotivos."
+    "description": "Radar de promoções da Shopee, Mercado Livre, Amazon, AliExpress e TikTok Shop, com ofertas de moda, beleza, eletrônicos, casa e itens automotivos.",
+    "noindex": true
   },
   "vitrinedaspromosgiane": {
-    "description": "Vitrine diária de promoções, cupons e achadinhos pesquisados em lojas da internet, voltada a quem quer economizar nas compras."
+    "description": "Grupo de promoções e cupons compartilhados ao longo do dia, para quem quer acompanhar achados de lojas online e trocar indicações com outras pessoas."
   },
   "achadinhosdosdiaas": {
-    "description": "Achadinhos, ofertas e cupons postados várias vezes ao longo do dia. Ativar as notificações ajuda a ver as promoções antes que acabem."
+    "description": "Ofertas da Shopee publicadas várias vezes ao dia em tom descontraído, com toalhas, suplementos e outros campeões de venda."
   },
   "segredinhosdacozinha": {
-    "description": "Canal de receitas fáceis, com doces, salgados e dicas de preparo para quem quer variar o cardápio sem complicação em casa."
+    "description": "Receitas rápidas de doces e salgados, como patês e pratos cremosos, com ingredientes listados e fotos do resultado. Parte das publicações leva a um site de receitas."
   },
   "achadinhosdopotter": {
-    "description": "Canal de ofertas, cupons e achadinhos em tecnologia, casa, games e moda, com a proposta de destacar preços que compensam a compra."
+    "description": "Canal de ofertas, cupons e achadinhos em tecnologia, casa, games e moda, com a proposta de destacar preços que compensam a compra.",
+    "noindex": true
   },
   "sheinofertastop": {
-    "description": "Achados da SHEIN Brasil em um só lugar, com cupons, descontos e oportunidades pontuais para economizar nas compras da loja."
+    "description": "Roupas e moda praia da SHEIN e da Temu, apresentadas peça a peça com link. Indicado para quem acompanha novidades de vestuário com preço baixo."
   },
   "acheibarato_suplementos": {
-    "description": "Ofertas de whey, creatina, pré-treino e outros suplementos no Mercado Livre, Shopee e Amazon, com conferência diária dos preços."
+    "description": "Whey, creatina, ômega 3 e outros suplementos com o menor preço que o canal diz ter visto, o valor anterior e o atual, principalmente no Mercado Livre."
   },
   "ofertasdovini": {
-    "description": "Ofertas e achadinhos do Mercado Livre publicados ao longo do dia, com descontos que variam conforme a disponibilidade dos produtos."
+    "description": "Ofertas do Mercado Livre em moda, material escolar e itens de mesa, sempre com o preço antigo, o novo e o percentual de queda."
   },
   "atlasgamer_nintendo": {
-    "description": "Comunidade para quem joga no Nintendo Switch: jogos em alta, avisos de promoções na eShop brasileira, dicas e novidades para todos os perfis."
+    "description": "Jogos de Nintendo Switch na eShop brasileira e em mídia física, com preço anterior e atual. Avisa também sobre cartões-presente."
   },
   "cuponzo_beleza": {
-    "description": "Cupons e descontos em maquiagem, perfumes, skincare e produtos para cabelo, selecionados diariamente pelo projeto Cuponzo."
+    "description": "Barbeadores, colágeno, shampoo e cosméticos com desconto, com o nome do vendedor quando a loja é oficial. Canal de beleza do projeto Cuponzo."
   },
   "acheibarato_casa": {
-    "description": "Ofertas de casa, cozinha, limpeza e organização no Mercado Livre, Shopee e Amazon, com preços conferidos diariamente pelo canal."
+    "description": "Ventiladores, produtos de limpeza e panelas em promoção, com indicação de menor preço observado pelo canal. Recorte de casa do Achei Barato."
   },
   "brasilnews24h": {
-    "description": "Canal de notícias do Brasil e do mundo com atualizações ao longo do dia, para acompanhar os principais acontecimentos direto no Telegram."
+    "description": "Canal que compartilha textos e links sobre política e atualidades no Brasil. Confira a informação em outras fontes antes de repassar.",
+    "noindex": true
   },
   "promosachado": {
-    "description": "Ofertas e cupons diários da Shopee, Amazon e Mercado Livre, com preços conferidos antes da publicação e avisos por notificação."
+    "description": "Achados do dia na Amazon, Shopee e Mercado Livre, como prateleiras, fones para capacete e relógios, com o preço antigo e o promocional."
   },
   "promobot99": {
-    "description": "Alertas de ofertas de tecnologia: hardware, peças de computador, periféricos e itens de setup, com avisos de queda de preço para upgrades."
+    "description": "Alertas de queda de preço em tecnologia na Amazon, de teclados mecânicos a celulares, com texto curto explicando cada oferta."
   },
   "atlasgamer_pc": {
-    "description": "Comunidade de jogos para PC e Steam, com títulos em alta, avisos de promoções na Steam, Nuuvem e GOG, dicas de jogatina e novidades."
+    "description": "Jogos de PC em promoção na Steam, Nuuvem e Epic Games, com o desconto e a comparação com o menor preço já registrado pelo projeto."
   },
   "promorelampago": {
-    "description": "Canal de promoções relâmpago com cupons, ofertas e achadinhos da Amazon, do Mercado Livre e de outras lojas conhecidas na internet."
+    "description": "Canal de promoções relâmpago com cupons, ofertas e achadinhos da Amazon, do Mercado Livre e de outras lojas conhecidas na internet.",
+    "noindex": true
   },
   "achadinhosautomotivoss": {
-    "description": "Achadinhos para carros e motos na Shopee e no Mercado Livre: acessórios, ferramentas, equipamentos e produtos de cuidado. Parte do GarimPanda."
+    "description": "Óleo de motor, lâmpadas e acessórios para carro e moto com desconto no Mercado Livre. Canal automotivo do GarimPanda."
   },
   "ofertaspromocoesdodia": {
-    "description": "Ofertas e produtos da Shopee reunidos em um só canal, com as promoções do dia disponíveis enquanto durarem os preços anunciados."
+    "description": "Ofertas e produtos da Shopee reunidos em um só canal, com as promoções do dia disponíveis enquanto durarem os preços anunciados.",
+    "noindex": true
   },
   "seperpromoco": {
-    "description": "Canal de super promoções com produtos em desconto e ofertas publicadas todos os dias, para quem acompanha oportunidades de compra."
+    "description": "Canal de super promoções com produtos em desconto e ofertas publicadas todos os dias, para quem acompanha oportunidades de compra.",
+    "noindex": true
   },
   "oferta24hrsall": {
-    "description": "Ofertas e cupons de tecnologia, games e casa publicados com links de afiliado. Os preços podem mudar, então confira o valor na loja antes de comprar."
+    "description": "Ofertas e cupons de tecnologia, games e casa publicados com links de afiliado. Os preços podem mudar, então confira o valor na loja antes de comprar.",
+    "noindex": true
   },
   "achadinhoseletronicoss": {
-    "description": "Ofertas de eletrônicos na Shopee e no Mercado Livre: smartphones, notebooks, fones e acessórios selecionados pelo projeto GarimPanda."
+    "description": "Power banks, câmeras de segurança, suportes de TV e outros eletrônicos com desconto. Faz parte do projeto GarimPanda."
   },
   "achadinhosrelampagox": {
-    "description": "Achadinhos da Shopee com cupons e promoções relâmpago em casa, moda, beleza, eletrônicos e produtos para animais, atualizados todos os dias."
+    "description": "Achadinhos da Shopee com cupons e promoções relâmpago em casa, moda, beleza, eletrônicos e produtos para animais, atualizados todos os dias.",
+    "noindex": true
   },
   "achadinhoscasafree": {
-    "description": "Ofertas para casa, cozinha e decoração na Shopee e no Mercado Livre, com preços especiais garimpados pelo projeto GarimPanda."
+    "description": "Frigobar, lixeira automática, cafeteira e outros itens para casa e cozinha em promoção, no recorte doméstico do GarimPanda."
   },
   "saiuemconta": {
-    "description": "Publica ofertas da Amazon, Shopee, Mercado Livre e Magalu somente quando ficam abaixo do preço habitual registrado, com itens de casa e compras do mês."
+    "description": "Publica ofertas comparadas ao preço habitual, além de cupons conferidos na loja e listas de mais vendidos, com produtos de casa e infantis."
   },
   "enem2026": {
-    "description": "Canal de estudos para o Enem, com materiais de apoio, simulados e dicas para quem está se preparando para a prova e busca aprovação."
+    "description": "Canal sobre preparação para o Enem. As publicações visíveis na conferência eram de 2025.",
+    "noindex": true
   },
   "openchatbrasil": {
-    "description": "Espaço brasileiro de conversa, resenha e amizade, com conversas leves e convivência baseada no respeito mútuo e nas diretrizes do grupo."
+    "description": "Grupo brasileiro grande para conversa e resenha, com regras de convivência e respeito. Costuma ter dezenas de pessoas conectadas ao mesmo tempo."
   },
   "buzzcripto": {
-    "description": "Notícias sobre o mercado de criptomoedas e Bitcoin em português, para acompanhar os acontecimentos do setor. Não é recomendação de investimento."
+    "description": "Notícias curtas sobre Bitcoin e o mercado de criptomoedas em português, incluindo movimentos de preço e temas técnicos. Não é recomendação de investimento."
   },
   "musicanova": {
-    "description": "Canal de lançamentos musicais nacionais e internacionais, com novidades publicadas semanalmente para quem gosta de descobrir músicas."
+    "description": "Canal de lançamentos musicais nacionais e internacionais, com novidades publicadas semanalmente para quem gosta de descobrir músicas.",
+    "noindex": true
   },
   "srgatinhoofertas": {
-    "description": "Canal só de ofertas e cupons da Shopee, com achadinhos de casa, cozinha, beleza e eletrônicos e link direto para cada produto."
+    "description": "Ofertas da Shopee com o mascote Sr. Gatinho: fitas de LED, ventiladores portáteis e utilidades para a casa, com o produto descrito em cada publicação."
   },
   "amizades90": {
-    "description": "Grupo de resenha e amizade com humor, piadas e brincadeiras entre os participantes, respeitando o espaço de cada um nas conversas."
+    "description": "Grupo de resenha e amizade com mais de mil participantes. As regras publicadas proíbem pornografia, links e anúncios sem permissão."
   },
   "escolaministrostekiah": {
-    "description": "Devocional diário e ensino sobre louvor, adoração e shofar, voltado a ministros de música e a quem serve em adoração na igreja."
+    "description": "Devocional diário e ensino sobre louvor, adoração e shofar, voltado a ministros de música e a quem serve em adoração na igreja.",
+    "noindex": true
   },
   "devocionalkidsofcial": {
-    "description": "Devocional infantil cristão, com momentos de oração e ensino para que crianças aprendam a conversar com Deus, acompanhadas pela família."
+    "description": "Canal com proposta de devocional infantil cristão. O MegaGrupos ainda está conferindo as publicações: acompanhe crianças e não abra links desconhecidos.",
+    "noindex": true
   },
   "cuponzo_informatica": {
-    "description": "Cupons e descontos em notebooks, computadores, monitores, acessórios e componentes, selecionados diariamente pelo projeto Cuponzo."
+    "description": "Capas com teclado, impressoras, fones e periféricos com preço e percentual de desconto. Canal de informática do projeto Cuponzo."
   },
   "atlasgamer_hardware": {
-    "description": "Comunidade sobre setup e hardware para jogos, com periféricos, dicas de montagem e avisos quando itens acompanhados entram em promoção."
+    "description": "Controles, mouses, headsets e outros equipamentos para jogos, com descrição do modelo antes do preço. Recorte de hardware do Atlas Gamer."
   },
   "felixtechachados": {
-    "description": "Achados de tecnologia, jogos e ferramentas, com ofertas e cupons reunidos para quem quer pesquisar antes de comprar equipamentos."
+    "description": "Achados de tecnologia, jogos e ferramentas, com ofertas e cupons reunidos para quem quer pesquisar antes de comprar equipamentos.",
+    "noindex": true
   },
   "cacaofertas_brasil": {
-    "description": "Ofertas e cupons de lojas como Amazon, Magalu e Shopee, em categorias variadas, com links diretos e publicações diárias no canal."
+    "description": "Ofertas da Amazon em itens variados, como copos térmicos, sanduicheiras e jogos de cartas, sempre com preço anterior e atual."
   },
   "divulgacoesgratisnotelegran": {
-    "description": "Grupo de divulgação gratuita onde participantes apresentam trabalhos, produtos, serviços e outros grupos para alcançar novas pessoas."
+    "description": "Espaço para os próprios participantes divulgarem trabalhos, produtos, grupos e serviços sem pagar. Espere muitas mensagens promocionais e avalie cada link antes de abrir."
   },
   "garimpeigames": {
-    "description": "Promoções de jogos, consoles, hardware, computadores gamer, periféricos e acessórios em lojas como Amazon, Shopee e Nuuvem."
+    "description": "Jogos, periféricos e colecionáveis para PC e consoles, comparando o preço anterior com o da Nuuvem, da Amazon e de outras lojas."
   },
   "achadinhosinfantiss": {
-    "description": "Achadinhos infantis na Shopee e no Mercado Livre: brinquedos, bonecas, carrinhos, jogos, mochilas e produtos para bebês. Parte do GarimPanda."
+    "description": "Brinquedos de montar, mochilas escolares e itens infantis com desconto. É o canal das crianças dentro do GarimPanda, voltado a pais e responsáveis."
   },
   "fiscaldowhey": {
-    "description": "Acompanha preços de whey, creatina e pré-treino e avisa somente quando o valor cai abaixo do histórico medido pelo próprio projeto."
+    "description": "Acompanha preços de whey, creatina e pré-treino e avisa somente quando o valor cai abaixo do histórico medido pelo próprio projeto.",
+    "noindex": true
   },
   "capycupons": {
-    "description": "Canal dedicado a cupons de desconto de várias lojas e categorias, reunidos para quem quer conferir um código antes de fechar a compra."
+    "description": "Só cupons, sem lista de produtos: cada publicação traz o código, o valor do desconto, a compra mínima e o limite, para lojas como Mercado Livre e Shopee."
   },
   "achadinhosgarimpanda": {
-    "description": "Canal principal do GarimPanda, com ofertas, cupons e achadinhos variados da Shopee e do Mercado Livre pesquisados todos os dias."
+    "description": "Canal principal do GarimPanda, reunindo na Amazon itens de treino, pet, informática e outras categorias em um só lugar."
   }
 }
