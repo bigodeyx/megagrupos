@@ -61,7 +61,8 @@ idade** e não pode abrir a seção ao público. `ADULT_AGE_PROVIDER` desconheci
 | Outro conteúdo ilegal | 3 | sim |
 | Classificação errada, direitos autorais, outro | 4 a 6 | não |
 
-Por endereço, em 24 h (guarda-se só um HMAC dele, apagado depois):
+Só quando há endereço confiável (`ADULT_CLIENT_ADDRESS`, ligado no desenvolvimento; ver
+`ADULT-INTEGRATION.md`). Por endereço, em 24 h (guarda-se só um HMAC dele, apagado depois):
 
 - denúncia repetida devolve o mesmo protocolo;
 - após 5 fichas suspensas, novas denúncias graves são aceitas e priorizadas, mas não suspendem
@@ -74,13 +75,13 @@ duas pessoas diferentes. Cada passo fica num histórico que não aceita alteraç
 de moderador ainda não são autenticados.
 
 Limites conhecidos: quem troca de endereço contorna os limites, e uma única denúncia de menor derruba
-qualquer ficha (escolha deliberada). O cabeçalho de endereço da hospedagem ainda não foi conferido.
+qualquer ficha (escolha deliberada). O cabeçalho da hospedagem ainda não foi validado.
 Sem `ADULT_GATE_SECRET`, a chave muda a cada reinício e os limites recomeçam.
 
 ## Onde as denúncias ficam
 
 - Padrão: memória do processo, perdida ao reiniciar.
-- Teste: tabela `reports` do projeto mais `db/experimental/adult-report-triage.sql`, em banco local
+- Teste: tabela `reports` mais a proposta de migration 0015, em banco local
   `megagrupos_test_<16 hex>` já migrado e preparado (`ADULT_TEST_DATABASE_URL`). Qualquer outro
   banco é recusado. Testes: `pnpm test:integration adult-reports` (precisa dos papéis do banco).
 

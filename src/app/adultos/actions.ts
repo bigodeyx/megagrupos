@@ -24,12 +24,13 @@ export async function leaveAdultSection() {
 
 export async function sendReport(form: FormData) {
   await requireAdultSection();
+  const sent = await headers();
   const result = await reportStore().file({
     slug: field(form, "slug"),
     reason: field(form, "reason"),
     details: field(form, "details"),
     contact: field(form, "contact"),
-    reporter: reporterKey((await headers()).get("x-forwarded-for")),
+    reporter: reporterKey((name) => sent.get(name)),
   });
   const query = result.ok
     ? new URLSearchParams({

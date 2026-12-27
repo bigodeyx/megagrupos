@@ -48,8 +48,11 @@ export interface ReportInput {
   reason: string;
   details: string;
   contact: string;
-  /** Keyed hash of the address, never the address. */
-  reporter: string;
+  /**
+   * Keyed hash of the address, never the address. Null when no trusted source of it is configured:
+   * then nothing is limited or merged, because one shared bucket would let anyone use it up.
+   */
+  reporter: string | null;
 }
 
 export interface Report {

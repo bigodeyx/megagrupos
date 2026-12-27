@@ -12,7 +12,7 @@ import {
   type ReportStore,
 } from "./reports.ts";
 
-type Row = Report & { reporter: string; history: HistoryEntry[] };
+type Row = Report & { reporter: string | null; history: HistoryEntry[] };
 
 function publicReport(row: Row): Report {
   const report: Partial<Row> = { ...row };
@@ -31,7 +31,9 @@ export function createMemoryStore(
       const checked = validateReport(input, known);
       if (!checked.ok) return checked;
       const { slug, reason, details, contact, reporter } = checked.value;
-      const recent = rows.filter((r) => r.reporter === reporter && r.createdAt > now() - WINDOW_MS);
+      const recent = reporter
+        ? rows.filter((r) => r.reporter === reporter && r.createdAt > now() - WINDOW_MS)
+        : [];
       const decided = triage({ slug, reason }, recent);
       if (decided.kind === "refused") return { ok: false, error: decided.error };
       if (decided.kind === "duplicate") return { ok: true, report: decided.report };

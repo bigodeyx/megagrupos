@@ -1,4 +1,4 @@
-// PostgreSQL store on the existing `reports` table, plus the experimental triage tables. TEST ENVIRONMENT ONLY: it refuses any database that is not a local disposable one.
+// PostgreSQL store on the existing `reports` table, with the proposed migration 0015. TEST ENVIRONMENT ONLY: it refuses any database that is not a local disposable one.
 // Moderator names here are not authenticated, so nothing is written to `moderation_events`: that
 // trail only accepts authorised human decisions, which arrive with the administrative panel.
 import { readFileSync } from "node:fs";
@@ -9,26 +9,13 @@ import {
   byUrgency,
   MAX_NOTE,
   nextState,
-  triage,
   validateReport,
   type HistoryEntry,
   type Report,
-  type ReportReason,
   type ReportStore,
 } from "./reports.ts";
 
 const DISPOSABLE = /^megagrupos_test_[a-f0-9]{16}$/;
-
-/** Reason stored in `reports`, whose closed list and legal holds already exist. */
-const DB_REASON: Record<ReportReason, string> = {
-  minor: "minors",
-  intimate: "non_consensual_intimate",
-  exploitation: "illegal",
-  illegal: "illegal",
-  copyright: "copyright",
-  rating: "wrong_age_rating",
-  other: "other",
-};
 
 export function assertTestDatabase(url: string): void {
   const { hostname, pathname } = new URL(url);
@@ -41,9 +28,15 @@ export function assertTestDatabase(url: string): void {
 export async function prepareAdultTestDatabase(pool: Pool): Promise<void> {
   const name = (await pool.query("SELECT current_database() AS name")).rows[0].name as string;
   if (!DISPOSABLE.test(name)) throw new Error("Only a disposable test database may be prepared.");
-  await pool.query(
-    readFileSync(join(process.cwd(), "db/experimental/adult-report-triage.sql"), "utf8"),
-  );
+  const ready = await pool.query("SELECT to_regclass('adult_report_triage') IS NOT NULL AS yes");
+  if (!ready.rows[0].yes) {
+    for (const file of [
+      "proposals/0015_adult_report_triage.sql",
+      "experimental/adult-report-history.sql",
+    ]) {
+      await pool.query(readFileSync(join(process.cwd(), "db", file), "utf8"));
+    }
+  }
   for (const [index, record] of ADULT_DEMO.entries()) {
     const username = `ficticio_adulto_${String(index + 1).padStart(2, "0")}`;
     await pool.query(
@@ -113,48 +106,24 @@ export function createPgStore(pool: Pool): ReportStore {
       const checked = validateReport(input, (slug) => ADULT_DEMO.some((c) => c.slug === slug));
       if (!checked.ok) return checked;
       const { slug, reason, details, contact, reporter } = checked.value;
-      return transaction(async (client) => {
-        const hash = Buffer.from(reporter);
-        // One report of an address at a time, so the limits cannot be raced.
-        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [reporter]);
-        await client.query(
-          `UPDATE adult_report_triage t SET reporter_hash = NULL FROM reports r
-            WHERE r.id = t.report_id AND t.reporter_hash IS NOT NULL
-              AND r.created_at < now() - interval '24 hours'`,
-        );
-        const recent = (
-          await client.query<Row>(`${SELECT} WHERE t.reporter_hash = $1`, [hash])
-        ).rows.map(report);
-        const decided = triage({ slug, reason }, recent);
-        if (decided.kind === "refused") return { ok: false, error: decided.error } as const;
-        if (decided.kind === "duplicate") return { ok: true, report: decided.report } as const;
-        const inserted = await client.query<{ id: string }>(
-          `INSERT INTO reports (community_id, reason, details, reporter_contact)
-           SELECT id, $2, nullif($3, ''), nullif($4, '') FROM communities
-            WHERE slug = $1 AND age_rating = 'adult' AND is_synthetic
-           RETURNING id`,
-          [slug, DB_REASON[reason], details, contact],
-        );
-        const id = inserted.rows[0]?.id;
-        if (!id) return { ok: false, error: "Escolha uma ficha da lista." } as const;
-        const protocol = crypto.randomUUID().slice(0, 8).toUpperCase();
-        await client.query(
-          `INSERT INTO adult_report_triage
-             (report_id, protocol, ui_reason, priority, suspends, flag, reporter_hash)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-          [id, protocol, reason, decided.priority, decided.suspends, decided.flag ?? null, hash],
-        );
-        const row = (await client.query<Row>(`${SELECT} WHERE r.id = $1`, [id])).rows[0]!;
-        return { ok: true, report: report(row) } as const;
-      });
+      // The limits live in the database function of the proposed migration.
+      const sent = (
+        await pool.query<{ out_protocol: string | null; out_refused: boolean }>(
+          "SELECT * FROM adult_file_report($1, $2, $3, $4, $5)",
+          [slug, reason, details, contact, reporter ? Buffer.from(reporter) : null],
+        )
+      ).rows[0]!;
+      if (sent.out_refused) {
+        return { ok: false, error: "Limite diário atingido. Envie o pedido por e-mail." };
+      }
+      const row = (await pool.query<Row>(`${SELECT} WHERE t.protocol = $1`, [sent.out_protocol]))
+        .rows[0]!;
+      return { ok: true, report: report(row) };
     },
 
     async hidden() {
       const result = await pool.query<{ slug: string }>(
-        `SELECT DISTINCT c.slug FROM reports r
-           JOIN adult_report_triage t ON t.report_id = r.id
-           JOIN communities c ON c.id = r.community_id
-          WHERE r.status = 'actioned' OR (t.suspends AND r.status <> 'dismissed')`,
+        "SELECT slug FROM adult_hidden_communities",
       );
       return new Set(result.rows.map((row) => row.slug));
     },

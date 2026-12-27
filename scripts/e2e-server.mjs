@@ -17,6 +17,7 @@ process.env.NEXT_PUBLIC_SITE_URL =
   mode === "on" ? "https://megagrupos.example" : `http://localhost:${port}`;
 // The adult section exists only in its own mode, on localhost.
 process.env.ADULT_SECTION_ENABLED = mode === "adult" ? "true" : "false";
+process.env.ADULT_CLIENT_ADDRESS = mode === "adult" ? "x-forwarded-for:1" : "";
 process.env.ADULT_INDEXING_ENABLED = "false";
 process.env.NEXT_TELEMETRY_DISABLED = "1";
 // Synthetic catalogue: the published one (data/catalog.json) is never used by the tests.

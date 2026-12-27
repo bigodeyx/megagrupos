@@ -1,8 +1,13 @@
+import { readFileSync } from "node:fs";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withDatabaseName } from "../../src/db/config.ts";
 import { runMigrations } from "../../src/db/migrate.ts";
+import { ADULT_DEMO } from "../../src/lib/adult/demo.ts";
+import { createMemoryStore } from "../../src/lib/adult/store-memory.ts";
 import { createPgStore, prepareAdultTestDatabase } from "../../src/lib/adult/store-pg.ts";
+import { resolveGraveReportAs } from "../../src/services/two-person-decisions.ts";
+import { createModerationKit } from "./moderation-kit.ts";
 import { baseDatabaseUrl, createDisposableDatabase, type DisposableDatabase } from "./helpers.ts";
 
 let database: DisposableDatabase;
@@ -106,6 +111,69 @@ describe("adult reports in PostgreSQL", () => {
     expect(events.rows[0].n).toBe(0);
   });
 
+  it("applies the same limits in the database as in memory", async () => {
+    const memory = createMemoryStore((slug) => ADULT_DEMO.some((c) => c.slug === slug));
+    const persisted = createPgStore(pool);
+    const sent = [
+      ...[15, 16, 17, 18, 19, 20].map((n) => [n, "illegal"] as const),
+      [15, "illegal"] as const,
+      [21, "minor"] as const,
+      [16, "intimate"] as const,
+      ...Array.from({ length: 11 }, (_, i) => [i + 1, "rating"] as const),
+    ];
+    for (const [n, reason] of sent) {
+      const change = { ...input, slug: code(n), reason, reporter: "parity" };
+      const summary = async (store: typeof memory) => {
+        const result = await store.file(change);
+        if (!result.ok) return result.error;
+        const { suspends, flag, priority } = result.report;
+        return { suspends, flag, priority };
+      };
+      expect(await summary(persisted)).toEqual(await summary(memory));
+    }
+  });
+
+  it("gives the public role the function and the hidden list, nothing else", async () => {
+    const client = await pool.connect();
+    try {
+      await client.query("SET ROLE megagrupos_app_public");
+      const filed = await client.query(
+        "SELECT * FROM adult_file_report('exemplo-22', 'minor', '', '', NULL)",
+      );
+      expect(filed.rows[0].out_refused).toBe(false);
+      const hidden = await client.query("SELECT slug FROM adult_hidden_communities");
+      expect(hidden.rows.map((row) => row.slug)).toContain("exemplo-22");
+      for (const forbidden of [
+        "SELECT * FROM adult_report_triage",
+        "SELECT * FROM reports",
+        "UPDATE reports SET status = 'dismissed'",
+        "DELETE FROM adult_report_triage",
+      ]) {
+        await expect(client.query(forbidden)).rejects.toMatchObject({ code: "42501" });
+      }
+    } finally {
+      await client.query("RESET ROLE");
+      client.release();
+    }
+  });
+
+  it("cannot yet be decided through the official moderation, which is closed to adult", async () => {
+    const people = createModerationKit(() => pool, "adult");
+    const report = await file({ slug: code(23), reason: "illegal", reporter: "h" });
+    const id = await pool.query("SELECT report_id FROM adult_report_triage WHERE protocol = $1", [
+      report.protocol,
+    ]);
+    const moderator = await people.person("trust_safety", "general");
+    const result = await resolveGraveReportAs(
+      pool,
+      { reportId: Number(id.rows[0].report_id), outcome: "actioned", reason: "confirmed" },
+      moderator.session,
+    );
+    expect(result).toMatchObject({ ok: false, error: { code: "report_not_found" } });
+    await expect(people.person("trust_safety", "adult")).rejects.toThrow();
+    expect((await createPgStore(pool).hidden()).has(code(23))).toBe(true);
+  });
+
   it("forgets the address hash after a day", async () => {
     await file({ slug: code(13), reporter: "f" });
     const admin = new Pool({
@@ -123,5 +191,24 @@ describe("adult reports in PostgreSQL", () => {
       "SELECT count(*)::int AS n FROM adult_report_triage WHERE reporter_hash IS NOT NULL",
     );
     expect(kept.rows[0].n).toBe(1);
+  });
+});
+
+describe("reverting proposed migration 0015", () => {
+  it("refuses while there are records, and removes everything once they are gone", async () => {
+    const revert = readFileSync("db/proposals/0015_adult_report_triage_revert.sql", "utf8");
+    await expect(pool.query(revert)).rejects.toThrow(/export them/);
+    const empty = await createDisposableDatabase();
+    try {
+      await runMigrations(empty.db);
+      await empty.pool.query(readFileSync("db/proposals/0015_adult_report_triage.sql", "utf8"));
+      await empty.pool.query(revert);
+      const left = await empty.pool.query(
+        "SELECT to_regclass('adult_report_triage') AS t, to_regclass('adult_hidden_communities') AS v",
+      );
+      expect(left.rows[0]).toEqual({ t: null, v: null });
+    } finally {
+      await empty.drop();
+    }
   });
 });

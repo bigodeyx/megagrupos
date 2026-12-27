@@ -9,6 +9,7 @@ import {
   isAgeTokenValid,
   issueAgeToken,
 } from "@/lib/adult/age";
+import { clientAddress, trustedSource } from "@/lib/adult/client-address";
 import { adultHref, adultList, adultQuery } from "@/lib/adult/catalog";
 import { isAdultSectionEnabled, isProductionRequest } from "@/lib/adult/config";
 import { ADULT_CATEGORIES, ADULT_DEMO } from "@/lib/adult/demo";
@@ -64,6 +65,36 @@ describe("age assurance", () => {
     for (const forged of [undefined, "", "self-declared", "a.b", `${token}.x`]) {
       expect(isAgeTokenValid(forged, provider, 1000)).toBe(false);
     }
+  });
+});
+
+describe("visitor address", () => {
+  const headers = (value: string | null) => (name: string) =>
+    name === "x-forwarded-for" ? value : null;
+  const source = { header: "x-forwarded-for", proxies: 1 };
+
+  it("reads nothing until a source is configured", () => {
+    expect(trustedSource("")).toBeNull();
+    expect(clientAddress(headers("203.0.113.7"), null)).toBeNull();
+    expect(() => trustedSource("x-forwarded-for")).toThrow();
+    expect(() => trustedSource("x-forwarded-for:0")).toThrow();
+  });
+
+  it("ignores what the visitor wrote to the left of the trusted proxies", () => {
+    expect(clientAddress(headers("1.2.3.4, 203.0.113.7"), source)).toBe("203.0.113.7");
+    const two = { ...source, proxies: 2 };
+    expect(clientAddress(headers("9.9.9.9, 203.0.113.7, 10.0.0.1"), two)).toBe("203.0.113.7");
+  });
+
+  it.each([null, "", "unknown", "203.0.113.7, lixo"])("refuses %o", (value) => {
+    expect(clientAddress(headers(value), source)).toBeNull();
+  });
+
+  it("counts an IPv6 /64 as one address", () => {
+    const one = clientAddress(headers("2001:db8:1:2::1"), source);
+    expect(one).toBe("2001:db8:1:2::/64");
+    expect(clientAddress(headers("2001:0DB8:0001:0002:ffff::9"), source)).toBe(one);
+    expect(clientAddress(headers("::ffff:203.0.113.7"), source)).toBe("203.0.113.7");
   });
 });
 
@@ -162,6 +193,20 @@ describe("reports", () => {
     const first = await file(store);
     expect((await file(store)).protocol).toBe(first.protocol);
     expect(await store.queue()).toHaveLength(1);
+  });
+
+  it("limits and merges nothing without a trusted address", async () => {
+    const store = createMemoryStore(known);
+    for (let n = 1; n <= MAX_SUSPENSIONS + 1; n++) {
+      expect(await file(store, { slug: code(n), reason: "illegal", reporter: null })).toMatchObject(
+        {
+          suspends: true,
+        },
+      );
+    }
+    const again = await file(store, { slug: code(1), reason: "illegal", reporter: null });
+    expect(await store.queue()).toContainEqual(again);
+    expect(await store.queue()).toHaveLength(MAX_SUSPENSIONS + 2);
   });
 
   it("limits how much one address can take down, except for reports of a minor", async () => {

@@ -10,6 +10,8 @@ const child = spawn(process.execPath, [next, "dev", "--webpack", "-H", "localhos
     ...process.env,
     ADULT_SECTION_ENABLED: "true",
     ADULT_INDEXING_ENABLED: "false",
+    // No proxy here: Next fills this header from the connection itself.
+    ADULT_CLIENT_ADDRESS: "x-forwarded-for:1",
     SITE_INDEXING_ENABLED: "false",
     NEXT_PUBLIC_SITE_URL: `http://localhost:${port}`,
     NEXT_TELEMETRY_DISABLED: "1",
