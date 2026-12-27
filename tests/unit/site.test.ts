@@ -1,3 +1,4 @@
+import { excerpt } from "@/lib/seo";
 import { describe, expect, it } from "vitest";
 import { absoluteUrl, getSiteUrl, isIndexingEnabled } from "@/lib/site";
 
@@ -86,5 +87,16 @@ describe("absoluteUrl", () => {
 
   it("rejects paths without a leading slash", () => {
     expect(() => absoluteUrl("grupos", env)).toThrow();
+  });
+});
+
+describe("excerpt", () => {
+  it("cuts at the end of a sentence, or else of a word", () => {
+    expect(excerpt("Curto.")).toBe("Curto.");
+    const sentences = `${"a ".repeat(50)}fim. ${"b ".repeat(60)}`;
+    expect(excerpt(sentences).endsWith("fim.")).toBe(true);
+    const words = excerpt("palavra ".repeat(40));
+    expect(words.length).toBeLessThanOrEqual(160);
+    expect(words.endsWith("palavra...")).toBe(true);
   });
 });

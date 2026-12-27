@@ -29,6 +29,15 @@ export function pageMetadata(options: {
   };
 }
 
+/** A meta description: whole sentences when they fit, otherwise whole words. */
+export function excerpt(text: string, max = 160): string {
+  if (text.length <= max) return text;
+  const head = text.slice(0, max - 2);
+  const sentence = head.lastIndexOf(". ");
+  if (sentence >= max / 2) return head.slice(0, sentence + 1);
+  return `${head.slice(0, head.lastIndexOf(" ")).replace(/[,;:.]$/, "")}...`;
+}
+
 export function breadcrumbJsonLd(trail: { name: string; path: string }[]) {
   return {
     "@context": "https://schema.org",

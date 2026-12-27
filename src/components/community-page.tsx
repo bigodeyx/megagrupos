@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { communityPath, getCatalog, typeLabel, type CommunityType } from "@/lib/catalog";
-import { pageMetadata } from "@/lib/seo";
+import { excerpt, pageMetadata } from "@/lib/seo";
 import { siteConfig } from "@/lib/site";
 import { Breadcrumbs } from "./breadcrumbs";
 import { Avatar, CommunityGrid, TypeBadge } from "./community-card";
@@ -22,7 +22,7 @@ export async function communityMetadata(type: CommunityType, slug: string): Prom
   const text = community.description;
   return pageMetadata({
     title: `${community.title} – ${typeLabel[type]} no Telegram`,
-    description: text.length > 160 ? `${text.slice(0, 157).trimEnd()}...` : text,
+    description: excerpt(text),
     path: communityPath(community),
     noindex: community.indexPolicy === "noindex",
   });
