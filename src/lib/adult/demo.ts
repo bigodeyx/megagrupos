@@ -50,13 +50,63 @@ const demo = (
   };
 };
 
-export const ADULT_DEMO: AdultCommunity[] = [
-  demo(1, "group", "geral", "Conversa entre adultos"),
-  demo(2, "channel", "geral", "Avisos e novidades"),
-  demo(3, "group", "casais", "Troca de ideias para casais"),
-  demo(4, "channel", "casais", "Dicas de convivência"),
-  demo(5, "group", "lgbt", "Encontro da comunidade"),
-  demo(6, "channel", "lgbt", "Agenda de eventos"),
-  demo(7, "group", "fetiches", "Debate sobre limites e respeito"),
-  demo(8, "channel", "fetiches", "Guia de segurança"),
+// Enough records to exercise pages and filters. Ids 01 to 08 keep their category.
+const SUBJECTS: [string, string[]][] = [
+  [
+    "geral",
+    [
+      "Conversa entre adultos",
+      "Avisos e novidades",
+      "Indicações de leitura",
+      "Bem-estar e saúde",
+      "Humor para adultos",
+      "Debates da semana",
+    ],
+  ],
+  [
+    "casais",
+    [
+      "Troca de ideias para casais",
+      "Dicas de convivência",
+      "Viagens a dois",
+      "Conversa sobre relacionamento",
+      "Encontros em grupo",
+      "Perguntas e respostas",
+    ],
+  ],
+  [
+    "lgbt",
+    [
+      "Encontro da comunidade",
+      "Agenda de eventos",
+      "Acolhimento",
+      "Cultura e cinema",
+      "Notícias da comunidade",
+      "Rede de apoio",
+    ],
+  ],
+  [
+    "fetiches",
+    [
+      "Debate sobre limites e respeito",
+      "Guia de segurança",
+      "Consentimento na prática",
+      "Eventos e etiqueta",
+      "Dúvidas de iniciantes",
+      "Regras de convivência",
+    ],
+  ],
 ];
+
+// Interleaved so that the first records cover every category, two by two.
+export const ADULT_DEMO: AdultCommunity[] = SUBJECTS[0]![1]
+  .flatMap((_, pair) =>
+    pair % 2
+      ? []
+      : SUBJECTS.flatMap(([category, list]) =>
+          [list[pair]!, list[pair + 1]!].map((subject) => [category, subject] as const),
+        ),
+  )
+  .map(([category, subject], index) =>
+    demo(index + 1, index % 2 ? "channel" : "group", category, subject),
+  );

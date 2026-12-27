@@ -16,7 +16,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
   await requireAdultSection();
   const query = await searchParams;
   const chosen = adultRecordExists(one(query.ficha)) ? one(query.ficha) : "";
-  const codes = [...new Set([...adultList().map((c) => c.slug), ...(chosen ? [chosen] : [])])];
+  const visible = (await adultList()).map((c) => c.slug);
+  const codes = [...new Set([...visible, ...(chosen ? [chosen] : [])])];
   const protocol = one(query.protocolo);
   const field = "border-line w-full rounded-xl border px-4 py-2.5";
   return (

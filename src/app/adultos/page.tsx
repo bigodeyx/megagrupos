@@ -1,12 +1,16 @@
 import Link from "next/link";
 import { AgeGate } from "@/components/adult/age-gate";
-import { AdultGrid, AdultPage } from "@/components/adult/listing";
-import { adultList } from "@/lib/adult/catalog";
+import { AdultBrowse } from "@/components/adult/browse";
+import { AdultPage } from "@/components/adult/listing";
+import { adultList, adultQuery } from "@/lib/adult/catalog";
 import { ADULT_CATEGORIES } from "@/lib/adult/demo";
 import { hasAdultAccess } from "@/lib/adult/gate";
 
-export default async function Page() {
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+export default async function Page({ searchParams }: Props) {
   if (!(await hasAdultAccess())) return <AgeGate path="/adultos" />;
+  const visible = await adultList();
   return (
     <AdultPage
       title="Grupos e canais para adultos"
@@ -23,12 +27,14 @@ export default async function Page() {
               {category.name}
             </Link>
             <p className="text-muted text-sm">
-              {category.closed ? "Fechada" : category.description}
+              {category.closed
+                ? "Fechada"
+                : `${visible.filter((c) => c.category === category.slug).length} registros · ${category.description}`}
             </p>
           </li>
         ))}
       </ul>
-      <AdultGrid items={adultList()} />
+      <AdultBrowse path="/adultos" query={adultQuery(await searchParams)} />
     </AdultPage>
   );
 }

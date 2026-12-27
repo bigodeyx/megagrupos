@@ -1,13 +1,20 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import catalog from "../../data/catalog.json";
-import { adultList } from "@/lib/adult/catalog";
+import {
+  acceptableForProduction,
+  ageProvider,
+  isAgeTokenValid,
+  issueAgeToken,
+} from "@/lib/adult/age";
+import { adultHref, adultList, adultQuery } from "@/lib/adult/catalog";
 import { isAdultSectionEnabled, isProductionRequest } from "@/lib/adult/config";
 import { ADULT_CATEGORIES, ADULT_DEMO } from "@/lib/adult/demo";
-import { verifier } from "@/lib/adult/gate";
-import { clearReports, fileReport, isSuspended, MAX_DETAILS } from "@/lib/adult/reports";
+import { MAX_DETAILS, MAX_OTHER_REPORTS, MAX_SUSPENSIONS } from "@/lib/adult/reports";
+import { createMemoryStore } from "@/lib/adult/store-memory";
+import { assertTestDatabase } from "@/lib/adult/store-pg";
 import { extractSpecifiers, listSourceFiles } from "../support/import-graph.ts";
 
 const local = { ADULT_SECTION_ENABLED: "true", NEXT_PUBLIC_SITE_URL: "http://localhost:3000" };
@@ -35,10 +42,28 @@ describe("activation switches", () => {
     }
     expect(isProductionRequest("localhost:3130")).toBe(false);
   });
+});
 
-  it("has no age check that could open it to the public", () => {
-    expect(verifier.acceptableForProduction).toBe(false);
-    expect(verifier.isVerified(undefined)).toBe(false);
+describe("age assurance", () => {
+  const provider = ageProvider("declaration");
+
+  it("has no method that could open the section to the public", () => {
+    expect(acceptableForProduction(provider)).toBe(false);
+    expect(() => ageProvider("outro")).toThrow();
+    expect(() => ageProvider("constructor")).toThrow();
+  });
+
+  it("accepts only its own signed and unexpired token", async () => {
+    expect(await provider.verify({ declared: "18" })).toBe(true);
+    expect(await provider.verify({})).toBe(false);
+    const token = issueAgeToken(provider, 0);
+    expect(isAgeTokenValid(token, provider, 1000)).toBe(true);
+    expect(isAgeTokenValid(token, provider, (provider.ttlSeconds + 1) * 1000)).toBe(false);
+    expect(isAgeTokenValid(token.replace(/\.\d+\./, ".9999999999."), provider, 1000)).toBe(false);
+    expect(isAgeTokenValid(token, { ...provider, id: "outro" }, 1000)).toBe(false);
+    for (const forged of [undefined, "", "self-declared", "a.b", `${token}.x`]) {
+      expect(isAgeTokenValid(forged, provider, 1000)).toBe(false);
+    }
   });
 });
 
@@ -49,6 +74,7 @@ describe("demo data", () => {
       expect(record.title).toMatch(/^Exemplo fictício/);
       expect(JSON.stringify(record)).not.toMatch(/t\.me|telegramUsername|https?:/);
     }
+    expect(new Set(ADULT_DEMO.map((c) => c.slug)).size).toBe(ADULT_DEMO.length);
   });
 
   it("puts nothing in a closed category", () => {
@@ -58,17 +84,68 @@ describe("demo data", () => {
   });
 });
 
-describe("reports", () => {
-  afterEach(clearReports);
-  const known = (slug: string) => slug === "exemplo-01";
-  const report = { slug: "exemplo-01", reason: "other", details: "", contact: "" };
+describe("filters and pages", () => {
+  it("ignores unknown values in the address", () => {
+    expect(adultQuery({ tipo: "x", categoria: "vendas", pagina: "0", q: ["a", "b"] })).toEqual({
+      q: "",
+      page: 1,
+    });
+    expect(adultQuery({ tipo: "canal", categoria: "lgbt", pagina: "2", q: " a " })).toEqual({
+      type: "channel",
+      category: "lgbt",
+      q: "a",
+      page: 2,
+    });
+  });
 
-  it("suspends at once for the severe reasons only", () => {
-    expect(fileReport(report, known)).toMatchObject({ ok: true, report: { suspends: false } });
-    expect(isSuspended("exemplo-01")).toBe(false);
-    fileReport({ ...report, reason: "minor" }, known);
-    expect(isSuspended("exemplo-01")).toBe(true);
-    expect(adultList().map((c) => c.slug)).not.toContain("exemplo-01");
+  it("writes only what differs from the plain list", () => {
+    expect(adultHref("/adultos", { q: "", page: 1 })).toBe("/adultos");
+    expect(adultHref("/adultos", { type: "group", q: "a b", page: 3 })).toBe(
+      "/adultos?q=a+b&tipo=grupo&pagina=3",
+    );
+  });
+
+  it("combines type, category and text", async () => {
+    const result = await adultList({ type: "channel", category: "casais", q: "FICTICIO" });
+    expect(result.length).toBeGreaterThan(0);
+    expect(result.every((c) => c.type === "channel" && c.category === "casais")).toBe(true);
+    expect(await adultList({ category: "vendas" })).toEqual([]);
+  });
+});
+
+describe("reports", () => {
+  const known = (slug: string) => ADULT_DEMO.some((c) => c.slug === slug);
+  const report = { slug: "exemplo-01", reason: "other", details: "", contact: "", reporter: "a" };
+  const code = (n: number) => `exemplo-${String(n).padStart(2, "0")}`;
+
+  async function file(store: ReturnType<typeof createMemoryStore>, change = {}) {
+    const result = await store.file({ ...report, ...change });
+    if (!result.ok) throw new Error(result.error);
+    return result.report;
+  }
+
+  it("suspends at once for the potentially illegal reasons only", async () => {
+    const store = createMemoryStore(known);
+    for (const reason of ["other", "copyright", "rating"]) await file(store, { reason });
+    expect(await store.hidden()).toEqual(new Set());
+    for (const [n, reason] of ["minor", "intimate", "exploitation", "illegal"].entries()) {
+      await file(store, { slug: code(n + 2), reason, reporter: reason });
+    }
+    expect([...(await store.hidden())].sort()).toEqual([2, 3, 4, 5].map(code));
+  });
+
+  it("orders the queue by gravity, then age", async () => {
+    let clock = 0;
+    const store = createMemoryStore(known, () => ++clock);
+    for (const [n, reason] of ["other", "illegal", "minor", "intimate"].entries()) {
+      await file(store, { slug: code(n + 1), reason });
+    }
+    expect((await store.queue()).map((r) => r.reason)).toEqual([
+      "minor",
+      "intimate",
+      "illegal",
+      "other",
+    ]);
   });
 
   it.each([
@@ -76,33 +153,111 @@ describe("reports", () => {
     { reason: "constructor" },
     { details: "x".repeat(MAX_DETAILS + 1) },
     { contact: "sem-arroba" },
-  ])("refuses %o", (bad) => {
-    expect(fileReport({ ...report, ...bad }, known).ok).toBe(false);
+  ])("refuses %o", async (bad) => {
+    expect((await createMemoryStore(known).file({ ...report, ...bad })).ok).toBe(false);
   });
 
-  it("never refuses a severe report because the queue is full", () => {
-    for (let i = 0; i < 200; i++) fileReport(report, known);
-    expect(fileReport(report, known).ok).toBe(false);
-    expect(fileReport({ ...report, reason: "intimate" }, known).ok).toBe(true);
+  it("answers a repeated report with the first one", async () => {
+    const store = createMemoryStore(known);
+    const first = await file(store);
+    expect((await file(store)).protocol).toBe(first.protocol);
+    expect(await store.queue()).toHaveLength(1);
+  });
+
+  it("limits how much one address can take down, except for reports of a minor", async () => {
+    const store = createMemoryStore(known);
+    for (let n = 1; n <= MAX_SUSPENSIONS; n++) {
+      await file(store, { slug: code(n), reason: "illegal" });
+    }
+    const over = await file(store, { slug: code(20), reason: "intimate" });
+    expect(over).toMatchObject({ suspends: false, flag: "limit", priority: 2 });
+    expect(await store.queue()).toContainEqual(over);
+    expect(await file(store, { slug: code(21), reason: "minor" })).toMatchObject({
+      suspends: true,
+    });
+  });
+
+  it("limits the other reasons per day, not the severe ones", async () => {
+    let clock = 0;
+    const store = createMemoryStore(known, () => clock);
+    for (let n = 1; n <= MAX_OTHER_REPORTS; n++) await file(store, { slug: code(n) });
+    expect((await store.file({ ...report, slug: code(20) })).ok).toBe(false);
+    expect((await store.file({ ...report, slug: code(20), reason: "illegal" })).ok).toBe(true);
+    clock = 25 * 60 * 60 * 1000;
+    expect((await store.file({ ...report, slug: code(21) })).ok).toBe(true);
+  });
+
+  it("restores a severe record only with two different moderators", async () => {
+    const store = createMemoryStore(known);
+    const { protocol } = await file(store, { reason: "minor" });
+    expect(await store.decide(protocol, "restore", "ana")).toMatchObject({ awaitingSecond: true });
+    expect((await store.decide(protocol, "restore", "ANA")).ok).toBe(false);
+    expect((await store.hidden()).has("exemplo-01")).toBe(true);
+    expect(await store.decide(protocol, "restore", "bia")).toMatchObject({ status: "dismissed" });
+    expect((await store.hidden()).size).toBe(0);
+    expect((await store.decide(protocol, "uphold", "bia")).ok).toBe(false);
+    expect((await store.history(protocol)).map((h) => h.action)).toEqual([
+      "propose_restore",
+      "restore",
+    ]);
+  });
+
+  it("keeps an upheld report hidden", async () => {
+    const store = createMemoryStore(known);
+    const { protocol } = await file(store, { reason: "other" });
+    await store.decide(protocol, "uphold", "ana");
+    expect((await store.hidden()).has("exemplo-01")).toBe(true);
+  });
+
+  it("uses a database only when it is local and disposable", () => {
+    const name = "megagrupos_test_0123456789abcdef";
+    expect(() => assertTestDatabase(`postgres://u:p@localhost:5432/${name}`)).not.toThrow();
+    for (const url of [
+      "postgres://u:p@localhost:5432/megagrupos_dev",
+      `postgres://u:p@db.example.com:5432/${name}`,
+      "postgres://u:p@localhost:5432/postgres",
+    ]) {
+      expect(() => assertTestDatabase(url)).toThrow();
+    }
   });
 });
 
 describe("separation from the general catalogue", () => {
   const root = fileURLToPath(new URL("../..", import.meta.url));
+  const sources = listSourceFiles(root)
+    .map((file) => [relative(root, file).replaceAll("\\", "/"), file] as const)
+    .filter(([name]) => name.startsWith("src/"));
+  const isAdultFile = (name: string) => /(^|\/)(adult|adultos)\//.test(name);
 
   it("shares no record with it", () => {
     const general = new Set(catalog.communities.map((c) => c.slug));
     expect(ADULT_DEMO.filter((c) => general.has(c.slug))).toEqual([]);
     expect(catalog.categories.map((c) => c.slug)).not.toContain("adultos");
+    expect(catalog.communities.filter((c) => /^ficticio_adulto/.test(c.telegramUsername))).toEqual(
+      [],
+    );
   });
 
   it("general code imports only the activation switch", () => {
-    const offenders = listSourceFiles(root)
-      .map((file) => [relative(root, file).replaceAll("\\", "/"), file] as const)
-      .filter(([name]) => name.startsWith("src/") && !/(^|\/)(adult|adultos)\//.test(name))
+    const offenders = sources
+      .filter(([name]) => !isAdultFile(name))
       .flatMap(([name, file]) =>
         extractSpecifiers(readFileSync(file, "utf8"))
           .filter((s) => /adult/.test(s) && !/adult\/config(\.ts)?$/.test(s))
+          .map((s) => `${name} -> ${s}`),
+      );
+    expect(offenders).toEqual([]);
+  });
+
+  it("adult code never reads the general catalogue", () => {
+    const offenders = sources
+      .filter(([name]) => isAdultFile(name))
+      .flatMap(([name, file]) =>
+        extractSpecifiers(readFileSync(file, "utf8"))
+          .filter(
+            (s) =>
+              /(catalog\.json|lib\/catalog(?!\/types)|db\/|services\/)/.test(s) && !/adult/.test(s),
+          )
           .map((s) => `${name} -> ${s}`),
       );
     expect(offenders).toEqual([]);

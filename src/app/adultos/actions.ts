@@ -1,9 +1,9 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { adultRecordExists } from "@/lib/adult/catalog";
 import { grantAdultAccess, requireAdultSection, revokeAdultAccess } from "@/lib/adult/gate";
-import { fileReport } from "@/lib/adult/reports";
+import { reporterKey, reportStore } from "@/lib/adult/store";
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? "");
 
@@ -12,7 +12,7 @@ const inside = (path: string) => (/^\/adultos(\/[a-z0-9-]+)*$/.test(path) ? path
 
 export async function confirmAge(form: FormData) {
   await requireAdultSection();
-  await grantAdultAccess();
+  await grantAdultAccess({ declared: field(form, "declared") });
   redirect(inside(field(form, "next")));
 }
 
@@ -24,15 +24,13 @@ export async function leaveAdultSection() {
 
 export async function sendReport(form: FormData) {
   await requireAdultSection();
-  const result = fileReport(
-    {
-      slug: field(form, "slug"),
-      reason: field(form, "reason"),
-      details: field(form, "details"),
-      contact: field(form, "contact"),
-    },
-    adultRecordExists,
-  );
+  const result = await reportStore().file({
+    slug: field(form, "slug"),
+    reason: field(form, "reason"),
+    details: field(form, "details"),
+    contact: field(form, "contact"),
+    reporter: reporterKey((await headers()).get("x-forwarded-for")),
+  });
   const query = result.ok
     ? new URLSearchParams({
         protocolo: result.report.protocol,

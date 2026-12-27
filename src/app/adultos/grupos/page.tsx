@@ -1,13 +1,20 @@
 import { AgeGate } from "@/components/adult/age-gate";
-import { AdultGrid, AdultPage } from "@/components/adult/listing";
-import { adultList } from "@/lib/adult/catalog";
+import { AdultBrowse } from "@/components/adult/browse";
+import { AdultPage } from "@/components/adult/listing";
+import { adultQuery } from "@/lib/adult/catalog";
 import { hasAdultAccess } from "@/lib/adult/gate";
 
-export default async function Page() {
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+export default async function Page({ searchParams }: Props) {
   if (!(await hasAdultAccess())) return <AgeGate path="/adultos/grupos" />;
   return (
     <AdultPage title="Grupos para adultos">
-      <AdultGrid items={adultList({ type: "group" })} />
+      <AdultBrowse
+        path="/adultos/grupos"
+        query={adultQuery(await searchParams)}
+        fixed={{ type: "group" }}
+      />
     </AdultPage>
   );
 }

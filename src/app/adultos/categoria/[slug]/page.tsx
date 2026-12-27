@@ -1,10 +1,16 @@
 import { notFound } from "next/navigation";
 import { AgeGate } from "@/components/adult/age-gate";
-import { AdultGrid, AdultPage } from "@/components/adult/listing";
-import { adultCategory, adultList } from "@/lib/adult/catalog";
+import { AdultBrowse } from "@/components/adult/browse";
+import { AdultPage } from "@/components/adult/listing";
+import { adultCategory, adultQuery } from "@/lib/adult/catalog";
 import { hasAdultAccess } from "@/lib/adult/gate";
 
-export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
+type Props = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default async function Page({ params, searchParams }: Props) {
   const { slug } = await params;
   const allowed = await hasAdultAccess();
   const category = adultCategory(slug);
@@ -17,7 +23,11 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
           {category.closed}
         </p>
       ) : (
-        <AdultGrid items={adultList({ category: category.slug })} />
+        <AdultBrowse
+          path={`/adultos/categoria/${category.slug}`}
+          query={adultQuery(await searchParams)}
+          fixed={{ category: category.slug }}
+        />
       )}
     </AdultPage>
   );

@@ -1,20 +1,9 @@
-// Access control. The only method today is a self-declaration, good for building the interface and
-// NOT an age verification. A real method replaces `verifier` after the legal review.
+// Access control of the section. The method of age assurance lives in age.ts.
 import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getSiteUrl } from "../site.ts";
+import { ageProvider, isAgeTokenValid, issueAgeToken } from "./age.ts";
 import { ADULT_PATH, isAdultSectionEnabled, isProductionRequest } from "./config.ts";
-
-export interface AgeVerifier {
-  /** False while the method cannot be used to open the section to the public. */
-  acceptableForProduction: boolean;
-  isVerified(cookieValue: string | undefined): boolean;
-}
-
-export const verifier: AgeVerifier = {
-  acceptableForProduction: false,
-  isVerified: (value) => value === "self-declared",
-};
 
 const COOKIE = "mg_adult_gate";
 
@@ -26,16 +15,21 @@ export async function requireAdultSection(): Promise<void> {
 
 export async function hasAdultAccess(): Promise<boolean> {
   await requireAdultSection();
-  return verifier.isVerified((await cookies()).get(COOKIE)?.value);
+  return isAgeTokenValid((await cookies()).get(COOKIE)?.value, ageProvider());
 }
 
-export async function grantAdultAccess(): Promise<void> {
-  (await cookies()).set(COOKIE, "self-declared", {
+/** Sets the cookie only when the current provider accepts what was sent. */
+export async function grantAdultAccess(input: Record<string, string>): Promise<boolean> {
+  const provider = ageProvider();
+  if (!(await provider.verify(input))) return false;
+  (await cookies()).set(COOKIE, issueAgeToken(provider), {
+    maxAge: provider.ttlSeconds,
     httpOnly: true,
     sameSite: "strict",
     secure: getSiteUrl().startsWith("https://"),
     path: ADULT_PATH,
   });
+  return true;
 }
 
 export async function revokeAdultAccess(): Promise<void> {

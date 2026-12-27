@@ -41,3 +41,28 @@ test("a severe report is accepted without entering and suspends the record", asy
   const response = await page.goto("/adultos/canal/exemplo-08");
   expect(response?.status()).toBe(404);
 });
+
+test("filters and pages work without JavaScript", async ({ page }) => {
+  await page.goto("/adultos");
+  await page.getByRole("button", { name: "Tenho 18 anos ou mais" }).click();
+  await page.getByRole("link", { name: "Página 2" }).click();
+  await expect(page).toHaveURL(/\/adultos\?pagina=2$/);
+  await page.getByRole("navigation", { name: "Categorias" }).getByText("Casais").click();
+  await expect(page).toHaveURL(/\/adultos\?categoria=casais$/);
+  await page.getByRole("link", { name: "Só canais" }).click();
+  await expect(page).toHaveURL(/\/adultos\?tipo=canal&categoria=casais$/);
+  await expect(page.getByText("3 registros", { exact: true })).toBeVisible();
+  expect((await page.goto("/adultos?pagina=99"))?.status()).toBe(404);
+});
+
+test("a repeated report gets the same protocol", async ({ page }) => {
+  const send = async () => {
+    await page.goto("/adultos/denunciar?ficha=exemplo-03");
+    await page.getByLabel("Motivo").selectOption("copyright");
+    await page.getByRole("button", { name: "Enviar denúncia" }).click();
+    return page.getByRole("status").innerText();
+  };
+  const first = await send();
+  expect(first).not.toContain("suspensa");
+  expect(await send()).toBe(first);
+});

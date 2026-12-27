@@ -13,6 +13,7 @@ export function AgeGate({ path }: { path: string }) {
         </p>
         <form action={confirmAge}>
           <input type="hidden" name="next" value={path} />
+          <input type="hidden" name="declared" value="18" />
           <button
             type="submit"
             className="bg-brand-600 hover:bg-brand-700 w-full rounded-2xl px-5 py-3 font-semibold text-white"

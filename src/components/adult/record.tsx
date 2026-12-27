@@ -10,7 +10,7 @@ import type { CommunityType } from "@/lib/catalog/types";
 export async function AdultRecord({ type, slug }: { type: CommunityType; slug: string }) {
   const allowed = await hasAdultAccess();
   // Suspended and closed records are not in the list, so they answer 404.
-  const record = adultList({ type }).find((c) => c.slug === slug);
+  const record = (await adultList({ type })).find((c) => c.slug === slug);
   if (!record) notFound();
   if (!allowed) return <AgeGate path={adultPath(record)} />;
   const category = adultCategory(record.category)!;
