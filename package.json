@@ -34,6 +34,7 @@
   },
   "scripts": {
     "dev": "next dev",
+    "adult:dev": "node scripts/adult-dev.mjs",
     "build": "next build --webpack",
     "start": "next start",
     "admin:dev": "node scripts/admin-next.mjs dev",
