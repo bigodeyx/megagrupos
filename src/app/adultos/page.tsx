@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { AgeGate } from "@/components/adult/age-gate";
+import { AdultSoon } from "@/components/adult/soon";
 import { AdultBrowse } from "@/components/adult/browse";
 import { AdultPage } from "@/components/adult/listing";
 import { adultList, adultQuery } from "@/lib/adult/catalog";
 import { ADULT_CATEGORIES } from "@/lib/adult/demo";
-import { hasAdultAccess } from "@/lib/adult/gate";
+import { hasAdultAccess, isAdultSectionOpen } from "@/lib/adult/gate";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function Page({ searchParams }: Props) {
+  if (!(await isAdultSectionOpen())) return <AdultSoon />;
   if (!(await hasAdultAccess())) return <AgeGate path="/adultos" />;
   const visible = await adultList();
   return (

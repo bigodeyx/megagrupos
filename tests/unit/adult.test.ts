@@ -1,3 +1,4 @@
+import { isAdultOpen, launchBlockers } from "@/lib/adult/launch";
 import * as blocked from "@/lib/catalog/blocked";
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
@@ -31,16 +32,11 @@ describe("activation switches", () => {
     expect(isAdultSectionEnabled(local)).toBe(true);
   });
 
-  it.each([
-    ["the public site", { NEXT_PUBLIC_SITE_URL: "https://megagrupos.com" }],
-    ["any public host", { NEXT_PUBLIC_SITE_URL: "https://outro.example.com" }],
-    ["an indexed site", { SITE_INDEXING_ENABLED: "true" }],
-    ["adult indexing", { ADULT_INDEXING_ENABLED: "true" }],
-  ])("fails the build for %s", (_label, extra) => {
-    expect(() => isAdultSectionEnabled({ ...local, ...extra })).toThrow();
+  it("fails the build for adult indexing", () => {
+    expect(() => isAdultSectionEnabled({ ...local, ADULT_INDEXING_ENABLED: "true" })).toThrow();
   });
 
-  it("answers nothing on the public domain", () => {
+  it("recognizes the public domain", () => {
     for (const host of ["megagrupos.com", "WWW.MEGAGRUPOS.COM:443", "megagrupos.com."]) {
       expect(isProductionRequest(host)).toBe(true);
     }
@@ -372,5 +368,58 @@ describe("blocked addresses", () => {
     const list = { communities: [{ telegramUsername: "qualquer_um" }] };
     expect(adultCatalogueErrors(list).join()).toContain("blocked telegramUsername");
     spy.mockRestore();
+  });
+});
+
+describe("conditions to open to the public", () => {
+  const ready = {
+    ADULT_SECTION_ENABLED: "true",
+    NEXT_PUBLIC_SITE_URL: "https://megagrupos.com",
+    ADULT_AGE_PROVIDER: "didit",
+    ADULT_DIDIT_API_KEY: "sk_live_x",
+    ADULT_DIDIT_WORKFLOW_ID: "fluxo",
+    ADULT_GATE_SECRET: "s".repeat(32),
+    ADULT_DATABASE_URL: "postgres://u:p@db.example.com/x?sslmode=verify-full",
+    ADULT_ALERT_BOT_TOKEN: "t",
+    ADULT_ALERT_CHAT_ID: "1",
+  };
+  const open = (env: Record<string, string | undefined>, demo = false) => {
+    // The provider reads the key from the process, as it does in the server.
+    vi.stubEnv("ADULT_DIDIT_API_KEY", env.ADULT_DIDIT_API_KEY ?? "");
+    const result = isAdultOpen("megagrupos.com", env, demo);
+    vi.unstubAllEnvs();
+    return result;
+  };
+
+  it("opens only with all of them", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(open(ready)).toBe(true);
+  });
+
+  it.each([
+    { ADULT_SECTION_ENABLED: undefined },
+    { ADULT_AGE_PROVIDER: undefined },
+    { ADULT_AGE_PROVIDER: "declaration" },
+    { ADULT_AGE_PROVIDER: "outro" },
+    { ADULT_DIDIT_API_KEY: "sk_test_x" },
+    { ADULT_DIDIT_WORKFLOW_ID: undefined },
+    { ADULT_GATE_SECRET: "curto" },
+    { ADULT_DATABASE_URL: undefined },
+    { ADULT_DATABASE_URL: "postgres://u:p@db.example.com/x" },
+    { ADULT_ALERT_BOT_TOKEN: undefined },
+    { ADULT_ALERT_CHAT_ID: undefined },
+  ])("stays closed with %o", (change) => {
+    expect(open({ ...ready, ...change })).toBe(false);
+  });
+
+  it("never shows fictitious records to the public", () => {
+    expect(open(ready, true)).toBe(false);
+    expect(launchBlockers({}, true)).toContain("at least one individually reviewed community");
+  });
+
+  it("judges a request for the public domain as public, whatever the variables say", () => {
+    const local = { ADULT_SECTION_ENABLED: "true", NEXT_PUBLIC_SITE_URL: "http://localhost:3000" };
+    expect(isAdultOpen("localhost:3000", local, true)).toBe(true);
+    expect(isAdultOpen("megagrupos.com", local, true)).toBe(false);
   });
 });

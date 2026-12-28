@@ -53,10 +53,20 @@ test.describe("catalogue without JavaScript", () => {
       "/grupos/pagina/3",
       "/grupos/pagina/abc",
       "/canais/pagina/2",
-      "/adultos",
+      "/adultos/grupos-18",
+      "/adultos/denunciar",
     ]) {
       expect((await request.get(path)).status(), path).toBe(404);
     }
+  });
+
+  test("shows only a neutral entry page while the adult section is closed", async ({ page }) => {
+    const response = await page.goto("/adultos");
+    expect(response?.status()).toBe(200);
+    expect(response?.headers()["x-robots-tag"]).toContain("noindex");
+    await expect(page.getByRole("heading", { name: "Área +18 em preparação" })).toBeVisible();
+    await expect(page.locator('a[href^="/adultos"]')).toHaveCount(0);
+    await expect(page.locator("main button")).toHaveCount(0);
   });
 
   test("has no horizontal scroll on a small phone", async ({ page }) => {

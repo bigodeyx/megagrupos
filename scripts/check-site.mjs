@@ -95,7 +95,16 @@ if (previous) {
   }
   console.log(`${removed.length} removed entries checked`);
 }
-for (const route of ["/adultos", "/adultos/grupos", "/painel", "/nao-existe"]) {
+// The adult entry page may answer, but never indexable and, while closed, with nothing to browse.
+const entry = await fetch(new URL("/adultos", base));
+const html = await entry.text();
+check(entry.status === 200, `/adultos: status ${entry.status}, expected 200`);
+check(
+  (entry.headers.get("x-robots-tag") ?? "").includes("noindex"),
+  "/adultos: without the noindex header",
+);
+check(!/href="\/adultos\/(grupo|canal|categoria)/.test(html), "/adultos: links to adult content");
+for (const route of ["/adultos/grupos-18", "/adultos/links-grupos-18", "/painel", "/nao-existe"]) {
   const { status } = await get(route);
   check(status === 404, `${route}: status ${status}, expected 404`);
 }
