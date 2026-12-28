@@ -20,6 +20,7 @@ export interface AdultCommunity {
   rating: "adult";
   /** Only real, reviewed records have one. */
   telegramUsername?: string;
+  inviteCode?: string;
   demo: boolean;
 }
 

@@ -14,6 +14,8 @@ export async function AdultRecord({ type, slug }: { type: CommunityType; slug: s
   if (!record) notFound();
   if (!allowed) return <AgeGate path={adultPath(record)} />;
   const category = adultCategory(record.category)!;
+  const address =
+    record.telegramUsername ?? (record.inviteCode ? `+${record.inviteCode}` : undefined);
   return (
     <AdultPage title={record.title}>
       <p className="flex flex-wrap items-center gap-3">
@@ -26,10 +28,10 @@ export async function AdultRecord({ type, slug }: { type: CommunityType; slug: s
         </Link>
       </p>
       <p className="text-ink/90 max-w-2xl text-lg">{record.description}</p>
-      {record.telegramUsername ? (
+      {address ? (
         <p>
           <a
-            href={`https://t.me/${record.telegramUsername}`}
+            href={`https://t.me/${address}`}
             rel="nofollow noopener noreferrer"
             target="_blank"
             className="bg-brand-600 inline-block rounded-xl px-6 py-3 font-semibold text-white"
