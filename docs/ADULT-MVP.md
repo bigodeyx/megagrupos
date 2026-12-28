@@ -18,6 +18,12 @@ Situação em 27/12/2026. Não é parecer jurídico.
 Sem painel web. Comunidade real só aparece com aferição `verified`, banco, segredo e aviso
 configurados; senão a área responde 404. Em endereço público ela continua recusada em qualquer caso.
 
+## Decisão de 28/12/2026: sem verificação facial
+
+O responsável suspendeu a Didit. O código fica, sem configuração. O aviso de maioridade é uma
+autodeclaração, que a Lei 15.211/2025 não aceita como verificação: a seção continua fechada ao
+público até um parecer definir o que se exige de um diretório de links.
+
 ## Condições conferidas pelo código
 
 A trava de endereço público foi trocada por `src/lib/adult/launch.ts`: chave `sk_live_` e fluxo

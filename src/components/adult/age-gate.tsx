@@ -30,7 +30,7 @@ export function AgeGate({
           </button>
         </form>
         <Link href="/" className="border-line block rounded-2xl border px-5 py-3 font-semibold">
-          Sair
+          Não tenho 18 anos
         </Link>
         <p className="text-muted text-xs">
           {declared

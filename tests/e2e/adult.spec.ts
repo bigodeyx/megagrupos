@@ -82,3 +82,13 @@ test("the two search addresses show their own text and no record before access",
     await page.getByRole("button", { name: "Sair da área +18" }).click();
   }
 });
+
+test("who says they are under 18 leaves for the home page, with nothing shown", async ({
+  page,
+}) => {
+  await page.goto("/adultos");
+  await page.getByRole("link", { name: "Não tenho 18 anos" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/adultos");
+  await expect(page.getByRole("button", { name: "Tenho 18 anos ou mais" })).toBeVisible();
+});
