@@ -98,6 +98,10 @@ revisados. O site pede a exclusão da sessão logo após ler a decisão.
 
 ## Lista de candidatos
 
+A planilha privada `imports/adult-revisao.csv` recebe `sim`, revisor e data; `sim` confirma os
+seis itens da revisão para aquela comunidade. `pnpm adult:import` grava só essas em
+`data/adult-catalog.json`. O repositório é público: envie esse arquivo apenas perto da publicação.
+
 `imports/adult-candidatos.csv` (a revisar, uma a uma) e `imports/adult-excluidos.csv` (com o motivo),
 feitas só a partir do texto da exportação, sem abrir links. A triagem por palavras erra nos dois
 sentidos: estar entre os candidatos não quer dizer que é seguro.
