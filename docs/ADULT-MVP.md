@@ -18,6 +18,13 @@ Situação em 27/12/2026. Não é parecer jurídico.
 Sem painel web. Comunidade real só aparece com aferição `verified`, banco, segredo e aviso
 configurados; senão a área responde 404. Em endereço público ela continua recusada em qualquer caso.
 
+## Condições conferidas pelo código
+
+A trava de endereço público foi trocada por `src/lib/adult/launch.ts`: chave `sk_live_` e fluxo
+da Didit, `ADULT_GATE_SECRET` de 32 caracteres, banco com TLS, bot de aviso e ao menos uma
+comunidade revisada, além de `ADULT_SECTION_ENABLED=true`. Faltando algo, `/adultos` mostra só a
+página de entrada. O código não confere parecer jurídico, contratos nem plantão.
+
 ## O que ainda impede o lançamento
 
 | # | Condição | Quem |

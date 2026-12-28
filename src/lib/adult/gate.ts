@@ -3,7 +3,6 @@ import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getSiteUrl } from "../site.ts";
 import {
-  acceptableForProduction,
   ageProvider,
   isAgeTokenValid,
   issueAgeToken,
@@ -11,9 +10,9 @@ import {
   sealPending,
   type AgeAssuranceProvider,
 } from "./age.ts";
-import { ADULT_PATH, isAdultSectionEnabled, isProductionRequest } from "./config.ts";
+import { ADULT_PATH } from "./config.ts";
 import { checkSession, createSession, diditConfig } from "./didit.ts";
-import { SHOWING_DEMO } from "./records.ts";
+import { isAdultOpen } from "./launch.ts";
 
 const COOKIE = "mg_adult_gate";
 const PENDING = "mg_adult_check";
@@ -28,25 +27,14 @@ const cookie = (maxAge: number) => ({
   path: ADULT_PATH,
 });
 
-/**
- * Real communities are never shown behind a declaration or a sandbox, with reports that would be
- * lost, or with nobody told of a grave one.
- */
-export function readyForRealRecords(env: Record<string, string | undefined> = process.env) {
-  return Boolean(
-    acceptableForProduction(ageProvider(env.ADULT_AGE_PROVIDER)) &&
-    env.ADULT_GATE_SECRET &&
-    env.ADULT_DATABASE_URL &&
-    env.ADULT_ALERT_BOT_TOKEN &&
-    env.ADULT_ALERT_CHAT_ID,
-  );
+/** Whether the section may show itself to this request. */
+export async function isAdultSectionOpen(): Promise<boolean> {
+  return isAdultOpen((await headers()).get("host"));
 }
 
-/** Every page and action of the section starts here: 404 unless it is switched on. */
+/** Every page and action behind the entry page starts here: 404 while the section is closed. */
 export async function requireAdultSection(): Promise<void> {
-  const host = (await headers()).get("host");
-  if (!isAdultSectionEnabled() || isProductionRequest(host)) notFound();
-  if (!SHOWING_DEMO && !readyForRealRecords()) notFound();
+  if (!(await isAdultSectionOpen())) notFound();
 }
 
 export async function hasAdultAccess(): Promise<boolean> {

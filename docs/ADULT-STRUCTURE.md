@@ -25,13 +25,9 @@ Abra `http://localhost:3130/adultos`. O servidor atende só este computador.
 
 ## Ativação
 
-| Variável | Efeito |
-| --- | --- |
-| `ADULT_SECTION_ENABLED` | só o valor `true`, e só em endereço não público e sem indexação; fora disso o build falha |
-| `ADULT_INDEXING_ENABLED` | `true` é sempre recusado nesta fase |
-
-Segunda trava: pedido para `megagrupos.com` recebe 404, quaisquer que sejam as variáveis. Desligada,
-toda rota `/adultos` responde 404 e o rodapé não a menciona.
+`ADULT_SECTION_ENABLED=true` liga; em endereço público só abre com as condições de
+`src/lib/adult/launch.ts` (ver `ADULT-MVP.md`). Fechada, `/adultos` mostra uma página de entrada
+sem conteúdo e as demais rotas respondem 404. `ADULT_INDEXING_ENABLED=true` é sempre recusado.
 
 ## Separação
 
