@@ -31,20 +31,52 @@ da Didit, `ADULT_GATE_SECRET` de 32 caracteres, banco com TLS, bot de aviso e ao
 comunidade revisada, além de `ADULT_SECTION_ENABLED=true`. Faltando algo, `/adultos` mostra só a
 página de entrada. O código não confere parecer jurídico, contratos nem plantão.
 
-## O que ainda impede o lançamento
+## O que ainda impede o lançamento (28/12/2026)
 
-| # | Condição | Quem |
+| # | Impedimento | Quem |
 | --- | --- | --- |
-| 1 | Parecer jurídico (dúvidas abaixo) | responsável |
-| 2 | Conta na Didit, fluxo de idade e chaves de teste; percorrer aprovado, recusado e dúvida no ambiente de testes e conferir os nomes dos campos da resposta | responsável, depois eu |
-| 3 | Contrato de tratamento de dados com a Didit (processa fora do Brasil, na União Europeia por padrão) e chave `sk_live_` | responsável |
-| 4 | Projeto PostgreSQL externo; `init`, senhas dos dois logins, TLS conferido, restauração de cópia testada | responsável, depois eu |
-| 5 | Bot do Telegram e `test-alert`; quem olha a fila e em quanto tempo; segunda pessoa para restaurar | responsável |
-| 6 | Cabeçalho do endereço do visitante validado na Hostinger | eu, com acesso publicado em teste |
-| 7 | Regras, privacidade da aferição e canal de remoção revisados | eu redijo, advogado revisa |
-| 8 | Ao menos uma comunidade revisada | responsável |
-| 9 | PR #45 na `main` e bloqueio aplicado às fichas adultas | responsável autoriza |
-| 10 | Trocar a trava de endereço público pela conferência acima e publicar | eu, com autorização |
+| 1 | Verificação de idade: a lei não aceita autodeclaração; falta decidir o método ou obter parecer de que um diretório de links está fora | responsável |
+| 2 | Aprovar de 5 a 10 comunidades em `pnpm adult:review` | responsável |
+| 3 | Ligar `Enforce SSL on incoming connections` no Supabase (conferido: ainda aceita conexão sem TLS) | responsável |
+| 4 | Variáveis no hPanel e validação do cabeçalho de endereço do visitante | responsável, depois eu |
+
+Recomendado: contrato com o fornecedor de aferição, regras e privacidade revisadas, e uma segunda
+pessoa na moderação (restaurar uma ficha suspensa por motivo grave exige dois nomes).
+
+Conferido em 28/12/2026: denúncia de teste pela página gravada no Supabase, ficha suspensa, aviso
+enviado ao Telegram, denúncia encerrada e cópia cifrada gerada; 712 testes de integração em um
+PostgreSQL temporário.
+
+### Alternativa sem selfie
+
+O guia da ANPD de 9/12/2026 exige, para pornografia, verificação de idade de alta confiabilidade
+(documento oficial ou credencial digital verificável) e recusa autodeclaração, inclusive CPF ou
+número de documento apenas digitado. Ele recomenda credencial reutilizável para não repetir o
+processo, e prazo de adaptação até 17/03/2027. O caminho já pronto é um fluxo da Didit só com
+documento, sem prova de vida: o site aceita pela data de nascimento. Ressalvas: a pessoa fotografa o
+documento (mais atrito que a selfie) e, sem conferir o titular, um documento de outra pessoa passa;
+o guia pede medidas complementares conforme o risco. Confirmar com o advogado.
+
+## Publicar na Hostinger
+
+No hPanel, variáveis do aplicativo (valores nunca no chat nem no Git):
+
+| Variável | Valor |
+| --- | --- |
+| `ADULT_SECTION_ENABLED` | `true`, por último |
+| `ADULT_AGE_PROVIDER` | `didit` |
+| `ADULT_DIDIT_API_KEY` | chave `sk_live_` |
+| `ADULT_DIDIT_WORKFLOW_ID` | código do fluxo |
+| `ADULT_GATE_SECRET` | um segredo novo, de 64 caracteres |
+| `ADULT_DATABASE_URL` | a do usuário `adult_web`, com `sslmode=verify-full&sslrootcert=db/adult/db-ca.crt` |
+| `ADULT_ALERT_BOT_TOKEN`, `ADULT_ALERT_CHAT_ID` | as do bot |
+| `ADULT_CLIENT_ADDRESS` | só depois de conferir o cabeçalho na Hostinger; vazio deixa a denúncia sem limite por endereço |
+
+Não entram: `ADULT_ADMIN_DATABASE_URL`, `ADULT_MODERATOR_DATABASE_URL`, `ADULT_BACKUP_PASSPHRASE`.
+`ADULT_INDEXING_ENABLED` fica vazio: a seção é publicada com `noindex`, sem tráfego de busca.
+
+Ordem: aprovar as comunidades, `pnpm adult:import`, PR com `data/adult-catalog.json`, merge, variáveis,
+redeploy e conferência das páginas. Para desligar: `ADULT_SECTION_ENABLED=false` e redeploy.
 
 ## Cobertura de testes
 
@@ -66,7 +98,7 @@ banco hospedado e o TLS dele; o envio real do Telegram; o cabeçalho da Hostinge
   "títulos ou legendas", o que sugere que sim); representante legal (art. 40) e identificação do
   responsável; se estimativa facial basta para pornografia; o que significa "a cada acesso"; e os
   prazos. O guia da ANPD de 9/12/2026 é citado por terceiros com adaptação até 17/03/2027; não
-  consegui ler o PDF. Não tratar isso como licença para abrir antes sem aferição.
+  consegui ler o PDF na primeira consulta (lido depois; ver acima). Não tratar isso como licença para abrir antes sem aferição.
 
 Fontes: [Lei 15.211](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/L15211.htm),
 [Decreto 12.880](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/decreto/D12880.htm),
@@ -103,9 +135,7 @@ separando problema técnico, link inativo, duplicata e quarentena. `pnpm adult:r
 comunidade por vez; aprovar exige os seis itens e o nome do revisor, e não há aprovação em lote.
 `pnpm adult:import` grava as aprovadas em `data/adult-catalog.json`. O repositório é público: envie esse arquivo apenas perto da publicação.
 
-`imports/adult-candidatos.csv` (a revisar, uma a uma) e `imports/adult-excluidos.csv` (com o motivo),
-feitas só a partir do texto da exportação, sem abrir links. A triagem por palavras erra nos dois
-sentidos: estar entre os candidatos não quer dizer que é seguro.
+A triagem por palavras erra nos dois sentidos: estar entre as pendentes não quer dizer que é seguro.
 
 ## Banco externo
 
