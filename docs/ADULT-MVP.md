@@ -58,11 +58,15 @@ selfie e confirmada para este caso:
 | --- | --- |
 | Atributo de idade pelo gov.br | não achei disponível para sites privados; a imprensa cita testes no começo de 2027 |
 | AgeKey / OpenAge | credencial reutilizável (chave de acesso). Criar por documento inclui selfie na documentação lida; o método por CPF não comprova o titular. Preço e aceitação de conteúdo adulto não informados |
-| Didit só com documento | o site já aceita a data de nascimento de um documento, mas **não confirmei** que a Didit permita o fluxo sem prova de vida (a página deles começa pela selfie) |
+| Didit só com documento | a documentação mostra o fluxo só de documento, US$ 0,15 por verificação em fluxo; não testado por nós; sem conferir o rosto, documento de outra pessoa passa |
 | APIs de consulta de CPF | equivalem a autodeclaração: não servem |
 
-Próximo passo: perguntar à Didit e à OpenAge se há verificação por documento ou credencial, sem
-selfie, para site adulto no Brasil, com preço. Fontes:
+Próximo passo: criar o fluxo só de documento no ambiente de testes (`ADULT-SETUP.md`) e levar ao
+advogado se ele atende sem comprovação do titular. A credencial reutilizável da Didit exige conferir
+o rosto a cada reuso, por isso fica fora. Os termos comerciais deles não citam conteúdo adulto:
+confirmar por escrito. Fontes:
+[fluxos](https://docs.didit.me/console/workflows), [preços](https://docs.didit.me/getting-started/pricing),
+[termos](https://didit.me/terms/business/),
 [ANPD](https://www.gov.br/anpd/pt-br/assuntos/noticias/anpd-publica-guia-sobre-mecanismos-de-afericao-de-idade-e-estende-prazo-para-plataformas-se-adaptarem-a-implantacao-dessas-solucoes),
 [OpenAge](https://docs.ageapi.org/verification-methods),
 [Didit](https://didit.me/pt-BR/blog/brazil-digital-eca-age-verification/),

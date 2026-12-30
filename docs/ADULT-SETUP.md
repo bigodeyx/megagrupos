@@ -72,13 +72,12 @@ $t = ((Get-Content .env.local) -match '^ADULT_ALERT_BOT_TOKEN=') -replace '^[^=]
 corepack pnpm adult:reports test-alert
 ```
 
-## 3. Didit (modo de teste)
+## 3. Didit (modo de teste): só documento, sem selfie
 
 1. Crie a conta em <https://business.didit.me>. No seletor de aplicação, ligue **Test mode**.
-2. `Workflows` → `New workflow` → `Verifying users`: verificação de idade por selfie
-   (`Age verification`, ou o tipo `Adaptive Age Verification`), idade mínima **18**, e **documento
-   quando a estimativa ficar abaixo de 25**. Os nomes exatos desses campos no painel não estão na
-   documentação; se não achar, me diga o que aparece na tela.
+2. `Workflows` → novo fluxo, começando do zero com **somente verificação de documento (ID
+   Verification)**: sem prova de vida, sem comparação de rosto e sem estimativa de idade. Ligue a
+   restrição de idade, mínimo **18**, com recusa abaixo disso.
 3. `Developers` → `API keys`: copie a chave de teste (`sk_test_...`; só aparece uma vez).
 4. Na mesma tela, `Redirects and domains`: se preencher alguma lista, inclua
    `http://localhost:3130/adultos/idade/retorno`. A documentação não diz se aceitam `localhost`.
