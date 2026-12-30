@@ -67,7 +67,8 @@ export function approvedEntries(base: BaseRecord[], decisions: Decisions) {
     if (decision?.status !== "approved" || decisionProblem(record, decision)) return [];
     return [
       {
-        slug: record.slug,
+        // The report page is open without the age check and lists codes: they must not tell names.
+        slug: `comunidade-${record.id}`,
         type: record.type,
         title: record.title,
         description: decision.description,

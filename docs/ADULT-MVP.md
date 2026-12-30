@@ -47,36 +47,30 @@ Conferido em 28/12/2026: denúncia de teste pela página gravada no Supabase, fi
 enviado ao Telegram, denúncia encerrada e cópia cifrada gerada; 712 testes de integração em um
 PostgreSQL temporário.
 
-### Alternativa sem selfie
+### Alternativa sem selfie (pesquisa de 29/12/2026)
 
-O guia da ANPD de 9/12/2026 exige, para pornografia, verificação de idade de alta confiabilidade
-(documento oficial ou credencial digital verificável) e recusa autodeclaração, inclusive CPF ou
-número de documento apenas digitado. Ele recomenda credencial reutilizável para não repetir o
-processo, e prazo de adaptação até 17/03/2027. O caminho já pronto é um fluxo da Didit só com
-documento, sem prova de vida: o site aceita pela data de nascimento. Ressalvas: a pessoa fotografa o
-documento (mais atrito que a selfie) e, sem conferir o titular, um documento de outra pessoa passa;
-o guia pede medidas complementares conforme o risco. Confirmar com o advogado.
+O guia da ANPD de 9/12/2026 exige, para pornografia, verificação de alta confiabilidade (documento
+oficial ou credencial digital verificável) e recusa autodeclaração, inclusive CPF apenas digitado.
+Prazo de adaptação citado pela ANPD: 17/03/2027. Não encontrei opção pronta, reutilizável, sem
+selfie e confirmada para este caso:
+
+| Opção | O que achei |
+| --- | --- |
+| Atributo de idade pelo gov.br | não achei disponível para sites privados; a imprensa cita testes no começo de 2027 |
+| AgeKey / OpenAge | credencial reutilizável (chave de acesso). Criar por documento inclui selfie na documentação lida; o método por CPF não comprova o titular. Preço e aceitação de conteúdo adulto não informados |
+| Didit só com documento | o site já aceita a data de nascimento de um documento, mas **não confirmei** que a Didit permita o fluxo sem prova de vida (a página deles começa pela selfie) |
+| APIs de consulta de CPF | equivalem a autodeclaração: não servem |
+
+Próximo passo: perguntar à Didit e à OpenAge se há verificação por documento ou credencial, sem
+selfie, para site adulto no Brasil, com preço. Fontes:
+[ANPD](https://www.gov.br/anpd/pt-br/assuntos/noticias/anpd-publica-guia-sobre-mecanismos-de-afericao-de-idade-e-estende-prazo-para-plataformas-se-adaptarem-a-implantacao-dessas-solucoes),
+[OpenAge](https://docs.ageapi.org/verification-methods),
+[Didit](https://didit.me/pt-BR/blog/brazil-digital-eca-age-verification/),
+[JOTA](https://www.jota.info/executivo/com-ou-sem-ministerio-digital-tera-maior-centralidade-no-lula-4-diz-secretario-do-mgi).
 
 ## Publicar na Hostinger
 
-No hPanel, variáveis do aplicativo (valores nunca no chat nem no Git):
-
-| Variável | Valor |
-| --- | --- |
-| `ADULT_SECTION_ENABLED` | `true`, por último |
-| `ADULT_AGE_PROVIDER` | `didit` |
-| `ADULT_DIDIT_API_KEY` | chave `sk_live_` |
-| `ADULT_DIDIT_WORKFLOW_ID` | código do fluxo |
-| `ADULT_GATE_SECRET` | um segredo novo, de 64 caracteres |
-| `ADULT_DATABASE_URL` | a do usuário `adult_web`, com `sslmode=verify-full&sslrootcert=db/adult/db-ca.crt` |
-| `ADULT_ALERT_BOT_TOKEN`, `ADULT_ALERT_CHAT_ID` | as do bot |
-| `ADULT_CLIENT_ADDRESS` | só depois de conferir o cabeçalho na Hostinger; vazio deixa a denúncia sem limite por endereço |
-
-Não entram: `ADULT_ADMIN_DATABASE_URL`, `ADULT_MODERATOR_DATABASE_URL`, `ADULT_BACKUP_PASSPHRASE`.
-`ADULT_INDEXING_ENABLED` fica vazio: a seção é publicada com `noindex`, sem tráfego de busca.
-
-Ordem: aprovar as comunidades, `pnpm adult:import`, PR com `data/adult-catalog.json`, merge, variáveis,
-redeploy e conferência das páginas. Para desligar: `ADULT_SECTION_ENABLED=false` e redeploy.
+Passo a passo e variáveis: `ADULT-HOSTINGER.md`.
 
 ## Cobertura de testes
 

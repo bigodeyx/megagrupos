@@ -23,8 +23,7 @@ uma vez por dia**, mesmo sem aviso.
 2. `take <protocolo> --by <nome>`.
 3. Procede: `uphold`. Não procede: `restore --note "motivo"`. Restaurar motivo grave exige uma
    segunda pessoa; sem ela, a ficha continua fora.
-4. Procede: apagar também a ficha de `data/adult-catalog.json` e, depois do PR #45, incluir o usuário
-   em `data/blocked.json`.
+4. Procede: apagar também a ficha de `data/adult-catalog.json` e incluir o usuário em `data/blocked.json`.
 5. Responder a quem deixou contato, citando o protocolo.
 
 ## Indício de abuso ou exploração de criança ou adolescente

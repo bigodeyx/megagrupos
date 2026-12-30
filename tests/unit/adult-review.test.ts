@@ -105,6 +105,7 @@ describe("local review screen", () => {
     const entries = approvedEntries(state.base, state.decisions);
     expect(adultCatalogueErrors({ communities: entries })).toEqual([]);
     expect(entries[0]).not.toHaveProperty("alerts");
+    expect(entries[0]!.slug).toBe("comunidade-alfa");
     expect(toRecords({ communities: entries })[1]).toMatchObject({ inviteCode: "AbCdEf123456" });
     // A record that later enters quarantine leaves the import, whatever was decided before.
     state.base[0]!.security.push("x");
