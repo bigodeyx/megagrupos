@@ -20,6 +20,18 @@ process.env.ADULT_SECTION_ENABLED = mode === "adult" ? "true" : "false";
 process.env.ADULT_CLIENT_ADDRESS = mode === "adult" ? "x-forwarded-for:1" : "";
 process.env.ADULT_INDEXING_ENABLED = "false";
 process.env.NEXT_TELEMETRY_DISABLED = "1";
+// Real services configured in .env.local are never used by the tests: a variable that is already
+// set, even empty, is not replaced by the file.
+for (const name of [
+  "ADULT_DATABASE_URL",
+  "ADULT_AGE_PROVIDER",
+  "ADULT_DIDIT_API_KEY",
+  "ADULT_ALERT_BOT_TOKEN",
+  "ADULT_ALERT_CHAT_ID",
+  "ADULT_GATE_SECRET",
+]) {
+  process.env[name] = "";
+}
 // Synthetic catalogue: the published one (data/catalog.json) is never used by the tests.
 process.env.CATALOG_FILE = "tests/fixtures/catalog.synthetic.json";
 

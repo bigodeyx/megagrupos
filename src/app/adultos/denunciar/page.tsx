@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AdultPage } from "@/components/adult/listing";
 import { MailLink } from "@/components/mail-link";
 import { adultList, adultRecordExists } from "@/lib/adult/catalog";
@@ -67,6 +68,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
           <span className="font-semibold">Seu e-mail (opcional)</span>
           <input name="contact" type="email" maxLength={254} className={field} />
         </label>
+        <p className="text-muted text-sm">
+          O que guardamos está nas{" "}
+          <Link href="/adultos/regras" prefetch={false} className="underline">
+            regras e privacidade
+          </Link>
+          .
+        </p>
         <button
           type="submit"
           className="bg-brand-600 rounded-xl px-6 py-3 font-semibold text-white"

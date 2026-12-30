@@ -14,7 +14,16 @@ export const REVIEW_CHECKS = [
   "adultRating", // the age rating of the community was assessed as 18
 ] as const;
 
-const KEYS = ["slug", "type", "title", "description", "category", "telegramUsername", "review"];
+const KEYS = [
+  "slug",
+  "type",
+  "title",
+  "description",
+  "category",
+  "telegramUsername",
+  "inviteCode",
+  "review",
+];
 
 /** Every problem found; a file with any of them fails the build. */
 export function adultCatalogueErrors(value: unknown): string[] {
@@ -31,10 +40,18 @@ export function adultCatalogueErrors(value: unknown): string[] {
       typeof entry[key] === "string" && pattern.test(entry[key]) ? entry[key] : "";
     for (const key of Object.keys(entry)) if (!KEYS.includes(key)) bad(`unknown field ${key}`);
     const slug = text("slug", /^[a-z0-9]+(-[a-z0-9]+)*$/);
-    const username = text("telegramUsername", /^[a-z0-9_]{5,32}$/);
+    // A public username or an invite link, never both.
+    const hasInvite = entry.inviteCode !== undefined;
+    const username = hasInvite ? "" : text("telegramUsername", /^[a-z0-9_]{5,32}$/);
+    const invite = hasInvite ? text("inviteCode", /^[A-Za-z0-9_-]{10,40}$/) : "";
+    const address = username ? `@${username}` : invite ? `+${invite}` : "";
     if (!slug || seen.has(slug)) bad("invalid or repeated slug");
-    if (!username || seen.has(`@${username}`)) bad("invalid or repeated telegramUsername");
+    if (hasInvite && entry.telegramUsername !== undefined) bad("two addresses");
+    if (!address || seen.has(address)) {
+      bad(`invalid or repeated ${hasInvite ? "inviteCode" : "telegramUsername"}`);
+    }
     if (username && isBlockedUsername(username)) bad("blocked telegramUsername");
+    if (invite && isBlockedUsername(`+${invite}`)) bad("blocked inviteCode");
     if (entry.type !== "group" && entry.type !== "channel") bad("invalid type");
     if (!text("title", /^\S.{0,119}$/)) bad("invalid title");
     if (!text("description", /^\S[\s\S]{0,1999}$/)) bad("invalid description");
@@ -50,7 +67,7 @@ export function adultCatalogueErrors(value: unknown): string[] {
       if (review[check] !== true) bad(`review did not confirm ${check}`);
     }
     seen.add(slug);
-    seen.add(`@${username}`);
+    seen.add(address);
   }
   return errors;
 }
@@ -61,13 +78,14 @@ export function toRecords(value: unknown): AdultCommunity[] {
     throw new Error(`Invalid adult catalogue:\n${errors.slice(0, 20).join("\n")}`);
   }
   const { communities } = value as { communities: AdultCommunity[] };
-  return communities.map(({ slug, type, title, description, category, telegramUsername }) => ({
-    slug,
-    type,
-    title,
-    description,
-    category,
-    ...(telegramUsername ? { telegramUsername } : {}),
+  return communities.map((c) => ({
+    slug: c.slug,
+    type: c.type,
+    title: c.title,
+    description: c.description,
+    category: c.category,
+    ...(c.telegramUsername ? { telegramUsername: c.telegramUsername } : {}),
+    ...(c.inviteCode ? { inviteCode: c.inviteCode } : {}),
     rating: "adult" as const,
     demo: false,
   }));

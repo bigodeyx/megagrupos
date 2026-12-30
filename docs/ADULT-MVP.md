@@ -18,6 +18,12 @@ Situação em 27/12/2026. Não é parecer jurídico.
 Sem painel web. Comunidade real só aparece com aferição `verified`, banco, segredo e aviso
 configurados; senão a área responde 404. Em endereço público ela continua recusada em qualquer caso.
 
+## Decisão de 28/12/2026: sem verificação facial
+
+O responsável suspendeu a Didit. O código fica, sem configuração. O aviso de maioridade é uma
+autodeclaração, que a Lei 15.211/2025 não aceita como verificação: a seção continua fechada ao
+público até um parecer definir o que se exige de um diretório de links.
+
 ## Condições conferidas pelo código
 
 A trava de endereço público foi trocada por `src/lib/adult/launch.ts`: chave `sk_live_` e fluxo
@@ -25,20 +31,50 @@ da Didit, `ADULT_GATE_SECRET` de 32 caracteres, banco com TLS, bot de aviso e ao
 comunidade revisada, além de `ADULT_SECTION_ENABLED=true`. Faltando algo, `/adultos` mostra só a
 página de entrada. O código não confere parecer jurídico, contratos nem plantão.
 
-## O que ainda impede o lançamento
+## O que ainda impede o lançamento (28/12/2026)
 
-| # | Condição | Quem |
+| # | Impedimento | Quem |
 | --- | --- | --- |
-| 1 | Parecer jurídico (dúvidas abaixo) | responsável |
-| 2 | Conta na Didit, fluxo de idade e chaves de teste; percorrer aprovado, recusado e dúvida no ambiente de testes e conferir os nomes dos campos da resposta | responsável, depois eu |
-| 3 | Contrato de tratamento de dados com a Didit (processa fora do Brasil, na União Europeia por padrão) e chave `sk_live_` | responsável |
-| 4 | Projeto PostgreSQL externo; `init`, senhas dos dois logins, TLS conferido, restauração de cópia testada | responsável, depois eu |
-| 5 | Bot do Telegram e `test-alert`; quem olha a fila e em quanto tempo; segunda pessoa para restaurar | responsável |
-| 6 | Cabeçalho do endereço do visitante validado na Hostinger | eu, com acesso publicado em teste |
-| 7 | Regras, privacidade da aferição e canal de remoção revisados | eu redijo, advogado revisa |
-| 8 | Ao menos uma comunidade revisada | responsável |
-| 9 | PR #45 na `main` e bloqueio aplicado às fichas adultas | responsável autoriza |
-| 10 | Trocar a trava de endereço público pela conferência acima e publicar | eu, com autorização |
+| 1 | Verificação de idade: a lei não aceita autodeclaração; falta decidir o método ou obter parecer de que um diretório de links está fora | responsável |
+| 2 | Aprovar de 5 a 10 comunidades em `pnpm adult:review` | responsável |
+| 3 | Ligar `Enforce SSL on incoming connections` no Supabase (conferido: ainda aceita conexão sem TLS) | responsável |
+| 4 | Variáveis no hPanel e validação do cabeçalho de endereço do visitante | responsável, depois eu |
+
+Recomendado: contrato com o fornecedor de aferição, regras e privacidade revisadas, e uma segunda
+pessoa na moderação (restaurar uma ficha suspensa por motivo grave exige dois nomes).
+
+Conferido em 28/12/2026: denúncia de teste pela página gravada no Supabase, ficha suspensa, aviso
+enviado ao Telegram, denúncia encerrada e cópia cifrada gerada; 712 testes de integração em um
+PostgreSQL temporário.
+
+### Alternativa sem selfie (pesquisa de 29/12/2026)
+
+O guia da ANPD de 9/12/2026 exige, para pornografia, verificação de alta confiabilidade (documento
+oficial ou credencial digital verificável) e recusa autodeclaração, inclusive CPF apenas digitado.
+Prazo de adaptação citado pela ANPD: 17/03/2027. Não encontrei opção pronta, reutilizável, sem
+selfie e confirmada para este caso:
+
+| Opção | O que achei |
+| --- | --- |
+| Atributo de idade pelo gov.br | não achei disponível para sites privados; a imprensa cita testes no começo de 2027 |
+| AgeKey / OpenAge | credencial reutilizável (chave de acesso). Criar por documento inclui selfie na documentação lida; o método por CPF não comprova o titular. Preço e aceitação de conteúdo adulto não informados |
+| Didit só com documento | a documentação mostra o fluxo só de documento, US$ 0,15 por verificação em fluxo; não testado por nós; sem conferir o rosto, documento de outra pessoa passa |
+| APIs de consulta de CPF | equivalem a autodeclaração: não servem |
+
+Próximo passo: criar o fluxo só de documento no ambiente de testes (`ADULT-SETUP.md`) e levar ao
+advogado se ele atende sem comprovação do titular. A credencial reutilizável da Didit exige conferir
+o rosto a cada reuso, por isso fica fora. Os termos comerciais deles não citam conteúdo adulto:
+confirmar por escrito. Fontes:
+[fluxos](https://docs.didit.me/console/workflows), [preços](https://docs.didit.me/getting-started/pricing),
+[termos](https://didit.me/terms/business/),
+[ANPD](https://www.gov.br/anpd/pt-br/assuntos/noticias/anpd-publica-guia-sobre-mecanismos-de-afericao-de-idade-e-estende-prazo-para-plataformas-se-adaptarem-a-implantacao-dessas-solucoes),
+[OpenAge](https://docs.ageapi.org/verification-methods),
+[Didit](https://didit.me/pt-BR/blog/brazil-digital-eca-age-verification/),
+[JOTA](https://www.jota.info/executivo/com-ou-sem-ministerio-digital-tera-maior-centralidade-no-lula-4-diz-secretario-do-mgi).
+
+## Publicar na Hostinger
+
+Passo a passo e variáveis: `ADULT-HOSTINGER.md`.
 
 ## Cobertura de testes
 
@@ -60,7 +96,7 @@ banco hospedado e o TLS dele; o envio real do Telegram; o cabeçalho da Hostinge
   "títulos ou legendas", o que sugere que sim); representante legal (art. 40) e identificação do
   responsável; se estimativa facial basta para pornografia; o que significa "a cada acesso"; e os
   prazos. O guia da ANPD de 9/12/2026 é citado por terceiros com adaptação até 17/03/2027; não
-  consegui ler o PDF. Não tratar isso como licença para abrir antes sem aferição.
+  consegui ler o PDF na primeira consulta (lido depois; ver acima). Não tratar isso como licença para abrir antes sem aferição.
 
 Fontes: [Lei 15.211](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/L15211.htm),
 [Decreto 12.880](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/decreto/D12880.htm),
@@ -92,9 +128,12 @@ revisados. O site pede a exclusão da sessão logo após ler a decisão.
 
 ## Lista de candidatos
 
-`imports/adult-candidatos.csv` (a revisar, uma a uma) e `imports/adult-excluidos.csv` (com o motivo),
-feitas só a partir do texto da exportação, sem abrir links. A triagem por palavras erra nos dois
-sentidos: estar entre os candidatos não quer dizer que é seguro.
+`pnpm adult:migrate` monta `imports/adult-base.json` com todos os registros adultos da exportação,
+separando problema técnico, link inativo, duplicata e quarentena. `pnpm adult:review` abre, só neste computador (`http://127.0.0.1:3140`), uma tela com uma
+comunidade por vez; aprovar exige os seis itens e o nome do revisor, e não há aprovação em lote.
+`pnpm adult:import` grava as aprovadas em `data/adult-catalog.json`. O repositório é público: envie esse arquivo apenas perto da publicação.
+
+A triagem por palavras erra nos dois sentidos: estar entre as pendentes não quer dizer que é seguro.
 
 ## Banco externo
 
